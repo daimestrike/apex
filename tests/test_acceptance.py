@@ -128,6 +128,19 @@ class CompatibilityTests(Base):
             self.assertTrue(search(qs, q).exists(), q)
         self.assertFalse(search(qs, "нетакого").exists())
 
+    def test_search_finds_body_by_any_of_its_codes(self):
+        from catalog.services import search
+
+        merc = Brand.objects.create(name="Mercedes Benz", slug="mercedes-benz")
+        a_class = CarModel.objects.create(brand=merc, name="A-Class", aliases="а-класс")
+        body = Body.objects.create(model=a_class, code="W177 / V177")
+        version = BodyVersion.objects.create(body=body, restyling=Restyling.PRE, code="mercedes-a-w177-pre")
+        self.product("A-LIP", versions=[version])
+        qs = storefront_products()
+        for q in ("W177", "v177", "а-класс"):
+            self.assertTrue(search(qs, q).exists(), q)
+        self.assertFalse(search(qs, "177").exists())
+
 
 class CarDirectoryTests(Base):
     def test_used_version_cannot_be_deleted(self):
@@ -633,3 +646,58 @@ class LeadFormTests(Base):
             "photos": [SimpleUploadedFile("fake.jpg", b"not an image", content_type="image/jpeg")],
         })
         self.assertFalse(Lead.objects.exists())
+
+
+class CrmWorkspaceTests(Base):
+    """Сводка, поиск и фильтры CRM: задачи сотрудника, показатели, просрочки."""
+
+    def setUp(self):
+        super().setUp()
+        self.mgr = self.user("mgr@test.local", groups=[MANAGER], staff=True)
+        self.client.login(username=self.mgr.username, password="pass-12345")
+        self.lamp = self.product("LAMP", versions=[self.g30_rest], price=50000_00)
+
+    def test_dashboard_shows_my_tasks_kpi_and_overdue(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from crm.models import Lead
+
+        other = self.user("other@test.local", groups=[MANAGER], staff=True)
+        mine = self.make_order(self.lamp)
+        mine.manager, mine.next_action_at, mine.next_action_note = self.mgr, timezone.now() - timedelta(hours=1), "Перезвонить"
+        mine.payment_status = PaymentStatus.PAID
+        mine.save()
+        foreign = self.make_order(self.lamp)
+        foreign.manager, foreign.next_action_at = other, timezone.now() - timedelta(hours=1)
+        foreign.save()
+        Lead.objects.create(name="Новый", phone="+79180000001", task="Подбор")
+        ctx = self.client.get(reverse("crm:dashboard")).context
+        tasks = ctx["tasks"]
+        self.assertEqual([t.title for t in tasks if t.kind == "order"], [f"Заказ {mine.number}"])  # чужой заказ не в моих задачах
+        self.assertTrue(tasks[0].overdue)
+        self.assertTrue(any(t.kind == "lead" for t in tasks))  # новое обращение без ответственного — тоже задача
+        self.assertEqual(ctx["kpi"]["revenue"], 50000_00)
+        self.assertEqual(ctx["kpi"]["avg"], 50000_00)
+        overdue = next(a for a in ctx["attention"] if "просроч" in a["label"])
+        self.assertEqual(overdue["n"], 2)
+        listed = self.client.get(reverse("crm:orders") + "?overdue=1").context["page"]
+        self.assertEqual({o.pk for o in listed}, {mine.pk, foreign.pk})
+
+    def test_search_jumps_to_exact_order_and_finds_by_phone(self):
+        order = self.make_order(self.lamp)
+        self.assertRedirects(self.client.get(reverse("crm:search"), {"q": order.number}), reverse("crm:order", args=[order.pk]))
+        resp = self.client.get(reverse("crm:search"), {"q": "8 918 111-11-11"})
+        self.assertEqual([o.pk for o in resp.context["orders"]], [order.pk])
+        self.assertEqual(self.client.get(reverse("crm:search"), {"q": "нетакого"}).context["total"], 0)
+
+    def test_order_card_shows_progress_and_content_role_sees_only_catalog(self):
+        order = self.make_order(self.lamp)
+        steps = self.client.get(reverse("crm:order", args=[order.pk])).context["steps"]
+        self.assertEqual([s["state"] for s in steps][:2], ["current", "todo"])
+        content = self.user("content@test.local", groups=[CONTENT], staff=True)
+        self.client.login(username=content.username, password="pass-12345")
+        resp = self.client.get(reverse("crm:dashboard"))
+        self.assertNotIn("tasks", resp.context)
+        self.assertEqual(self.client.get(reverse("crm:search"), {"q": order.number}).status_code, 200)  # без доступа к заказам — без перехода

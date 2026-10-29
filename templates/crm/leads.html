@@ -12,10 +12,10 @@
   {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}<button class="btn secondary small">Найти</button></form>
 <div class="card table-wrap" style="padding:0"><table class="data">
   <thead><tr><th>#</th><th>Тип</th><th>Клиент</th><th>Автомобиль</th><th>Задача</th><th>Этап</th><th>Ответственный</th></tr></thead>
-  <tbody>{% for l in page %}<tr>
+  <tbody>{% for l in page %}<tr data-href="{% url 'crm:lead' l.pk %}">
     <td><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a><div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td>
     <td>{{ l.get_kind_display }}{% if l.sku %}<div class="small muted">{{ l.sku }}</div>{% endif %}</td>
-    <td>{{ l.name }}<div class="small muted">{{ l.phone }}</div></td>
+    <td>{{ l.name }}<div class="small muted nowrap">{{ l.phone|phone }}</div></td>
     <td class="small">{{ l.car_display|default:"—" }}</td>
     <td class="small">{{ l.task|truncatechars:80 }}</td>
     <td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td>

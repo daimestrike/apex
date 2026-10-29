@@ -160,7 +160,7 @@
     document.querySelectorAll("[data-garage]").forEach(initGarage);
     // На телефоне фильтры свёрнуты, чтобы товары были видны сразу.
     if (window.innerWidth < 900) {
-      document.querySelectorAll("details.mobile-filters").forEach(function (d) { d.removeAttribute("open"); });
+      document.querySelectorAll("details.mobile-filters, details[data-mobile-collapse]").forEach(function (d) { d.removeAttribute("open"); });
     }
     document.querySelectorAll("[data-picker]").forEach(initPicker);
     document.querySelectorAll("[data-gallery]").forEach(initGallery);
@@ -190,6 +190,23 @@
       document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.open = false; });
     });
+    // CRM: строка таблицы открывает карточку; ссылки, кнопки и поля внутри строки работают как обычно.
+    document.querySelectorAll("tr[data-href]").forEach(function (row) {
+      row.addEventListener("click", function (e) {
+        if (e.target.closest("a, button, input, select, textarea, label, summary")) return;
+        if (e.metaKey || e.ctrlKey) window.open(row.dataset.href, "_blank");
+        else location.href = row.dataset.href;
+      });
+    });
+    // CRM: «/» — к поиску.
+    var crmSearch = document.querySelector("[data-crm-search]");
+    if (crmSearch) {
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "/" || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+        e.preventDefault();
+        crmSearch.focus();
+      });
+    }
     document.querySelectorAll("[data-confirm]").forEach(function (el) {
       el.addEventListener("click", function (e) { if (!confirm(el.dataset.confirm)) e.preventDefault(); });
     });

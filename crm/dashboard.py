@@ -1,0 +1,176 @@
+"""Сводка CRM: задачи сотрудника, показатели продаж, воронка заказов и то, что требует внимания."""
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import List, Optional
+
+from django.db.models import Count, Q, Sum
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Outbox
+from crm.models import Lead, PartnerApplication
+from orders.models import Order, OrderStatus, PaymentStatus
+
+CLOSED_ORDERS = [OrderStatus.FULFILLED, OrderStatus.CANCELLED]
+CLOSED_LEADS = [Lead.Status.WON, Lead.Status.CLOSED]
+PAID = [PaymentStatus.PAID, PaymentStatus.PARTIAL, PaymentStatus.PARTIAL_REFUND]
+PIPELINE = [OrderStatus.NEW, OrderStatus.CHECKING, OrderStatus.CONFIRMED, OrderStatus.PICKING, OrderStatus.READY]
+
+
+@dataclass
+class Task:
+    kind: str  # order | lead
+    title: str
+    subtitle: str
+    note: str
+    due: Optional[datetime]
+    url: str
+    overdue: bool
+    mine: bool
+
+
+def tasks_for(user, now=None, limit=12) -> List[Task]:
+    """Следующие действия до конца дня: свои и ничьи, просроченные сверху. Новые обращения без ответственного — тоже задача."""
+    now = now or timezone.now()
+    end_of_day = timezone.localtime(now).replace(hour=23, minute=59, second=59)
+    mine_or_free = Q(manager=user) | Q(manager__isnull=True)
+    tasks = []
+    orders = (Order.objects.filter(mine_or_free, next_action_at__lte=end_of_day).exclude(status__in=CLOSED_ORDERS)
+              .select_related("manager")[:limit])
+    for o in orders:
+        tasks.append(Task("order", f"Заказ {o.number}", f"{o.name} · {o.get_status_display().lower()}",
+                          o.next_action_note or "Следующее действие", o.next_action_at,
+                          reverse("crm:order", args=[o.pk]), o.next_action_at < now, o.manager_id == user.pk))
+    leads = (Lead.objects.filter(Q(assignee=user) | Q(assignee__isnull=True))
+             .filter(Q(next_action_at__lte=end_of_day) | Q(status=Lead.Status.NEW, assignee__isnull=True))
+             .exclude(status__in=CLOSED_LEADS)[:limit])
+    for lead in leads:
+        due = lead.next_action_at
+        tasks.append(Task("lead", f"Обращение #{lead.pk}", f"{lead.name} · {lead.get_kind_display().lower()}",
+                          lead.next_action_note or ("Взять в работу и связаться" if lead.status == Lead.Status.NEW else
+                                                    "Следующее действие"),
+                          due, reverse("crm:lead", args=[lead.pk]), bool(due and due < now), lead.assignee_id == user.pk))
+    far = now + timedelta(days=365)
+    tasks.sort(key=lambda t: (not t.overdue, t.due or far))
+    return tasks[:limit]
+
+
+def sales_kpi(days=30, now=None):
+    """Выручка (оплаченные заказы), число заказов, средний чек и конверсия обращений — с изменением к прошлому периоду."""
+    now = now or timezone.now()
+    since, before = now - timedelta(days=days), now - timedelta(days=2 * days)
+
+    def period(start, end):
+        orders = Order.objects.filter(created__gte=start, created__lt=end).exclude(status=OrderStatus.CANCELLED)
+        paid = orders.filter(payment_status__in=PAID)
+        revenue = paid.aggregate(s=Sum("items_total"))["s"] or 0
+        leads = Lead.objects.filter(created__gte=start, created__lt=end)
+        won = leads.filter(status=Lead.Status.WON).count()
+        n_leads = leads.count()
+        return {"revenue": revenue, "orders": orders.count(), "paid": paid.count(),
+                "avg": round(revenue / paid.count() / 100) * 100 if paid.count() else 0,  # до рубля
+                "leads": n_leads, "conversion": round(100 * won / n_leads) if n_leads else 0}
+
+    cur, prev = period(since, now), period(before, since)
+
+    def delta(key):
+        if not prev[key]:
+            return None
+        return round(100 * (cur[key] - prev[key]) / prev[key])
+
+    return {"days": days, **cur, "revenue_delta": delta("revenue"), "orders_delta": delta("orders")}
+
+
+def daily_chart(days=14, now=None):
+    """Заказы по дням: число и сумма; высота столбца — доля от максимума."""
+    now = timezone.localtime(now or timezone.now())
+    start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = {d: {"n": 0, "sum": 0} for d in (start.date() + timedelta(days=i) for i in range(days))}
+    for created, total in (Order.objects.filter(created__gte=start).exclude(status=OrderStatus.CANCELLED)
+                           .values_list("created", "items_total")):
+        day = timezone.localtime(created).date()
+        if day in rows:
+            rows[day]["n"] += 1
+            rows[day]["sum"] += total
+    top = max([r["sum"] for r in rows.values()] + [1])
+    return [{"day": d, "n": r["n"], "sum": r["sum"], "pct": max(3, round(100 * r["sum"] / top)) if r["sum"] else 0,
+             "today": d == now.date()} for d, r in rows.items()]
+
+
+def pipeline():
+    counts = dict(Order.objects.filter(status__in=PIPELINE).values_list("status").annotate(n=Count("id")))
+    sums = dict(Order.objects.filter(status__in=PIPELINE).values_list("status").annotate(s=Sum("items_total")))
+    url = reverse("crm:orders")
+    return [{"status": s, "label": OrderStatus(s).label, "n": counts.get(s, 0), "sum": sums.get(s) or 0,
+             "url": f"{url}?status={s}"} for s in PIPELINE]
+
+
+def attention(now=None):
+    """Что требует реакции — только ненулевые пункты, от важного к фоновому."""
+    now = now or timezone.now()
+    orders_url, leads_url = reverse("crm:orders"), reverse("crm:leads")
+    items = [
+        ("bad", Order.objects.filter(next_action_at__lt=now).exclude(status__in=CLOSED_ORDERS).count(),
+         "заказов с просроченным действием", f"{orders_url}?overdue=1"),
+        ("bad", Outbox.objects.filter(status=Outbox.Status.FAILED).count(), "писем не отправлено",
+         reverse("crm:outbox") + "?failed=1"),
+        ("accent", Lead.objects.filter(status=Lead.Status.NEW).count(), "новых обращений", f"{leads_url}?status=new"),
+        ("accent", Order.objects.filter(status=OrderStatus.NEW).count(), "новых заказов", f"{orders_url}?status=new"),
+        ("warn", Order.objects.filter(delivery_cost__isnull=True).exclude(status__in=CLOSED_ORDERS).count(),
+         "заказов без расчёта доставки", f"{orders_url}?delivery=unknown"),
+        ("warn", Order.objects.filter(payment_status=PaymentStatus.AWAITING).exclude(status=OrderStatus.CANCELLED).count(),
+         "ждут оплаты", f"{orders_url}?pay=awaiting"),
+        ("muted", PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(), "заявок партнёров",
+         reverse("crm:partners") + "?status=new"),
+    ]
+    return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
+
+
+def catalog_attention():
+    from catalog.models import Product, Publication
+
+    url = reverse("crm:products")
+    items = [
+        ("muted", Product.objects.filter(publication=Publication.DRAFT).count(), "черновиков товаров",
+         f"{url}?publication=draft"),
+        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, sale_mode="in_stock", stock=0).count(),
+         "в наличии с нулевым остатком", f"{url}?publication=published&zero_stock=1"),
+        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, compatibility__isnull=True,
+                                        is_universal=False).count(),
+         "опубликованных без привязки к кузову", f"{url}?publication=published&nocompat=1"),
+    ]
+    return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
+
+
+def sidebar_counters():
+    """Счётчики в меню CRM: что ждёт первого касания."""
+    return {
+        "leads": Lead.objects.filter(status=Lead.Status.NEW).count(),
+        "orders": Order.objects.filter(status=OrderStatus.NEW).count(),
+        "partners": PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(),
+        "outbox": Outbox.objects.filter(status=Outbox.Status.FAILED).count(),
+    }
+
+
+STEPS = PIPELINE + [OrderStatus.FULFILLED]
+
+
+def order_steps(order):
+    """Путь заказа для шкалы в карточке: пройдено, текущий шаг, впереди. Отменённый заказ шкалу не показывает."""
+    if order.status == OrderStatus.CANCELLED:
+        return []
+    current = STEPS.index(order.status) if order.status in STEPS else 0
+    return [{"label": OrderStatus(s).label, "state": "done" if i < current else "current" if i == current else "todo"}
+            for i, s in enumerate(STEPS)]
+
+
+LEAD_STEPS = [Lead.Status.NEW, Lead.Status.IN_PROGRESS, Lead.Status.OFFER, Lead.Status.AGREEMENT, Lead.Status.WON]
+
+
+def lead_steps(lead):
+    """Этапы обращения; закрытое без заказа шкалу не показывает."""
+    if lead.status == Lead.Status.CLOSED:
+        return []
+    current = LEAD_STEPS.index(lead.status)
+    return [{"label": Lead.Status(s).label, "state": "done" if i < current or s == Lead.Status.WON == lead.status
+             else "current" if i == current else "todo"} for i, s in enumerate(LEAD_STEPS)]

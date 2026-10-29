@@ -60,7 +60,12 @@ def require(check="staff"):
 
 
 def context(user):
-    return {
+    ctx = {
         "can_sales": can_sales(user), "can_prices": can_prices(user),
         "can_content": can_content(user), "can_admin": can_admin(user),
     }
+    if ctx["can_sales"]:
+        from crm.dashboard import sidebar_counters
+
+        ctx["counters"] = sidebar_counters()
+    return ctx

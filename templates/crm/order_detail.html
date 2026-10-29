@@ -6,6 +6,9 @@
   <div class="row"><span class="status {{ order.status }}">{{ order.get_status_display }}</span><span class="status {{ order.payment_status }}">{{ order.get_payment_status_display }}</span><span class="status {{ order.delivery_status }}">{{ order.get_delivery_status_display }}</span>
   <a class="btn small secondary" href="{{ order.get_absolute_url }}" target="_blank">Как видит клиент ↗</a></div>
 </div>
+{% if steps %}<ol class="steps" aria-label="Этапы заказа">{% for st in steps %}<li class="{{ st.state }}"{% if st.state == 'current' %} aria-current="step"{% endif %}><i aria-hidden="true"></i><span>{{ st.label }}</span></li>{% endfor %}</ol>
+{% elif order.status == 'cancelled' %}<div class="note bad">Заказ отменён{% if order.cancel_reason %}: {{ order.cancel_reason }}{% endif %}.</div>{% endif %}
+{% if order.next_action_at %}<div class="note {% if order.next_action_at < now %}bad{% endif %}">Следующее действие {{ order.next_action_at|date:"d.m H:i" }}{% if order.next_action_note %}: {{ order.next_action_note }}{% endif %} · {{ order.manager|staff_name }}</div>{% endif %}
 <div class="split right">
   <div class="stack">
     <div class="card table-wrap">

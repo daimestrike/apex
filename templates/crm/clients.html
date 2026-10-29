@@ -5,7 +5,7 @@
 <form class="filters-bar"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Имя, телефон, email"><button class="btn secondary small">Найти</button></form>
 <div class="card table-wrap" style="padding:0"><table class="data">
   <thead><tr><th>Клиент</th><th>Контакты</th><th>Город</th><th class="num">Машин</th><th class="num">Заказов</th><th>Создан</th></tr></thead>
-  <tbody>{% for c in page %}<tr><td><a href="{% url 'crm:client' c.pk %}"><b>{{ c }}</b></a>{% if c.user_id %} <span class="tag ok">аккаунт</span>{% endif %}{% if c.is_partner %} <span class="tag dark">партнёр</span>{% endif %}</td>
+  <tbody>{% for c in page %}<tr data-href="{% url 'crm:client' c.pk %}"><td><a href="{% url 'crm:client' c.pk %}"><b>{{ c }}</b></a>{% if c.user_id %} <span class="tag ok">аккаунт</span>{% endif %}{% if c.is_partner %} <span class="tag dark">партнёр</span>{% endif %}</td>
     <td>{{ c.phone|phone }}<div class="small muted">{{ c.email }}</div></td><td>{{ c.city|default:"—" }}</td><td class="num">{{ c.n_cars }}</td><td class="num">{{ c.n_orders }}</td><td class="small">{{ c.created|date:"d.m.Y" }}</td></tr>
   {% empty %}<tr><td colspan="6" class="muted">Нет клиентов</td></tr>{% endfor %}</tbody></table></div>
 {% include "includes/pagination.html" %}

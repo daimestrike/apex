@@ -43,6 +43,10 @@ def products(request):
             qs = qs.filter(**{key: request.GET[key]})
     if request.GET.get("category"):
         qs = qs.filter(category__slug=request.GET["category"])
+    if request.GET.get("nocompat"):
+        qs = qs.filter(n_compat=0, is_universal=False)
+    if request.GET.get("zero_stock"):
+        qs = qs.filter(sale_mode="in_stock", stock=0)
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(supplier_article__icontains=q))

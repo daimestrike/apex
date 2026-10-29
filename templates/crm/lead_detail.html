@@ -4,6 +4,9 @@
 <div class="crm-top"><div><a href="{% url 'crm:leads' %}">← Обращения</a><h1 style="margin:4px 0 0">#{{ lead.pk }} · {{ lead.get_kind_display }}</h1></div>
   <div class="row"><span class="status {{ lead.status }}">{{ lead.get_status_display }}</span>
   <a class="btn" href="{% url 'crm:order_create' %}?lead={{ lead.pk }}{% if lead.customer_id %}&customer={{ lead.customer_id }}{% endif %}">Создать заказ</a></div></div>
+{% if steps %}<ol class="steps five" aria-label="Этапы обращения">{% for st in steps %}<li class="{{ st.state }}"{% if st.state == 'current' %} aria-current="step"{% endif %}><i aria-hidden="true"></i><span>{{ st.label }}</span></li>{% endfor %}</ol>
+{% elif lead.status == 'closed' %}<div class="note">Обращение закрыто{% if lead.close_reason %}: {{ lead.close_reason }}{% endif %}.</div>{% endif %}
+{% if lead.next_action_at and lead.status != 'won' and lead.status != 'closed' %}<div class="note {% if lead.next_action_at < now %}bad{% endif %}">Следующее действие {{ lead.next_action_at|date:"d.m H:i" }}{% if lead.next_action_note %}: {{ lead.next_action_note }}{% endif %} · {{ lead.assignee|staff_name }}</div>{% endif %}
 <div class="split right">
   <div class="stack">
     <div class="card">

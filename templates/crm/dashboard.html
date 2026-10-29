@@ -1,27 +1,79 @@
 {% extends "crm/base.html" %}{% load apex %}
 {% block title %}Сводка{% endblock %}
 {% block content %}
-<div class="crm-top"><h1>Сводка</h1><span class="muted">{{ now|date:"d E Y, H:i" }}</span></div>
-<div class="stats">
-  {% if perms_crm.can_sales %}
-  <a class="stat" href="{% url 'crm:leads' %}?status=new"><b>{{ new_leads }}</b><span>новых обращений</span></a>
-  <a class="stat" href="{% url 'crm:orders' %}?status=new"><b>{{ new_orders }}</b><span>заказов ждут проверки</span></a>
-  <a class="stat" href="{% url 'crm:orders' %}?pay=awaiting"><b>{{ awaiting_payment }}</b><span>ожидают оплаты</span></a>
-  <div class="stat"><b style="{% if overdue %}color:var(--bad){% endif %}">{{ overdue }}</b><span>просрочено следующих действий</span></div>
-  <a class="stat" href="{% url 'crm:partners' %}?status=new"><b>{{ partners_new }}</b><span>заявок партнёров</span></a>
-  <a class="stat" href="{% url 'crm:outbox' %}?failed=1"><b style="{% if outbox_failed %}color:var(--bad){% endif %}">{{ outbox_failed }}</b><span>ошибок отправки</span></a>
-  {% endif %}
-  {% if perms_crm.can_content %}
-  <a class="stat" href="{% url 'crm:products' %}?publication=draft"><b>{{ drafts }}</b><span>черновиков товаров</span></a>
-  <a class="stat" href="{% url 'crm:products' %}?publication=published&sale_mode=in_stock"><b style="{% if zero_stock %}color:var(--warn){% endif %}">{{ zero_stock }}</b><span>в наличии с нулевым остатком</span></a>
-  {% endif %}
+<div class="crm-top">
+  <div><p class="eyebrow">{{ now|date:"l, d E" }}</p><h1>Добрый день{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1></div>
+  {% if perms_crm.can_sales %}<div class="row"><a class="btn secondary" href="{% url 'crm:lead_create' %}">Новое обращение</a><a class="btn" href="{% url 'crm:order_create' %}">Создать заказ</a></div>{% endif %}
 </div>
+
 {% if perms_crm.can_sales %}
-<div class="grid two" style="margin-top:20px">
-  <div class="card table-wrap"><h2>Последние заказы</h2>
-    <table class="data"><tbody>{% for o in recent_orders %}<tr><td><a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a><div class="small muted">{{ o.created|date:"d.m H:i" }}</div></td><td>{{ o.name }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
-  <div class="card table-wrap"><h2>Последние обращения</h2>
-    <table class="data"><tbody>{% for l in recent_leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}">#{{ l.pk }}</a> {{ l.get_kind_display }}<div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td><td>{{ l.name }}<div class="small muted">{{ l.car_display }}</div></td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
+<section class="kpis" aria-label="Показатели за {{ kpi.days }} дней">
+  <div class="kpi"><span>Выручка · {{ kpi.days }} дней</span><b>{{ kpi.revenue|rub }}</b>
+    {% if kpi.revenue_delta is not None %}<small class="{% if kpi.revenue_delta >= 0 %}up{% else %}down{% endif %}">{% if kpi.revenue_delta >= 0 %}+{% endif %}{{ kpi.revenue_delta }}% к прошлым {{ kpi.days }} дням</small>{% else %}<small>оплаченные заказы</small>{% endif %}</div>
+  <div class="kpi"><span>Заказы</span><b>{{ kpi.orders }}</b>
+    {% if kpi.orders_delta is not None %}<small class="{% if kpi.orders_delta >= 0 %}up{% else %}down{% endif %}">{% if kpi.orders_delta >= 0 %}+{% endif %}{{ kpi.orders_delta }}%</small>{% else %}<small>оплачено {{ kpi.paid }}</small>{% endif %}</div>
+  <div class="kpi"><span>Средний чек</span><b>{% if kpi.avg %}{{ kpi.avg|rub }}{% else %}—{% endif %}</b><small>по оплаченным</small></div>
+  <div class="kpi"><span>Обращения → заказ</span><b>{{ kpi.conversion }}<i>%</i></b><small>{{ kpi.leads }} {{ kpi.leads|plural:"обращение,обращения,обращений" }}</small></div>
+</section>
+
+<div class="dash">
+  <section class="panel dash__tasks">
+    <div class="panel__head"><h2>Мои задачи на сегодня</h2>{% if tasks %}<span class="count">{{ tasks|length }}</span>{% endif %}</div>
+    {% if tasks %}
+    <ul class="tasks">
+      {% for t in tasks %}
+      <li class="{% if t.overdue %}is-overdue{% endif %}">
+        <a href="{{ t.url }}">
+          <i class="task-dot {{ t.kind }}" aria-hidden="true"></i>
+          <span class="task-text"><b>{{ t.note }}</b><small>{{ t.title }} · {{ t.subtitle }}{% if not t.mine %} · без ответственного{% endif %}</small></span>
+          <span class="task-due">{% if t.due %}{% if t.overdue %}просрочено {% endif %}{{ t.due|date:"d.m H:i" }}{% else %}сейчас{% endif %}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="empty-state"><b>На сегодня всё сделано</b><span class="muted small">Новые обращения и заказы со сроком на сегодня появятся здесь.</span></div>
+    {% endif %}
+  </section>
+
+  <aside class="panel dash__attention">
+    <div class="panel__head"><h2>Требует внимания</h2></div>
+    {% if attention or catalog_attention %}
+    <ul class="alerts">
+      {% for a in attention %}<li><a href="{{ a.url }}" class="tone-{{ a.tone }}"><b>{{ a.n }}</b><span>{{ a.label }}</span><em aria-hidden="true">›</em></a></li>{% endfor %}
+      {% for a in catalog_attention %}<li><a href="{{ a.url }}" class="tone-{{ a.tone }}"><b>{{ a.n }}</b><span>{{ a.label }}</span><em aria-hidden="true">›</em></a></li>{% endfor %}
+    </ul>
+    {% else %}<div class="empty-state"><b>Всё спокойно</b><span class="muted small">Нет просрочек, ошибок отправки и новых заявок.</span></div>{% endif %}
+  </aside>
 </div>
+
+<div class="dash">
+  <section class="panel">
+    <div class="panel__head"><h2>Заказы за 14 дней</h2><a class="link-more small" href="{% url 'crm:analytics' %}">Аналитика</a></div>
+    <div class="bars" role="img" aria-label="Сумма заказов по дням за 14 дней">
+      {% for d in chart %}<div class="bar{% if d.today %} today{% endif %}" title="{{ d.day|date:'d E' }}: {{ d.n }} {{ d.n|plural:'заказ,заказа,заказов' }}, {{ d.sum|rub }}">
+        <span style="height: {{ d.pct }}%"></span><small>{{ d.day|date:"d" }}</small></div>{% endfor %}
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel__head"><h2>Воронка заказов</h2><a class="link-more small" href="{% url 'crm:orders' %}">Все заказы</a></div>
+    <ol class="funnel">
+      {% for p in pipeline %}<li><a href="{{ p.url }}"><span class="status {{ p.status }}">{{ p.label }}</span><b>{{ p.n }}</b><small>{{ p.sum|rub }}</small></a></li>{% endfor %}
+    </ol>
+  </section>
+</div>
+
+<div class="grid two dash-recent">
+  <div class="panel table-wrap"><div class="panel__head"><h2>Последние заказы</h2><a class="link-more small" href="{% url 'crm:orders' %}">Все</a></div>
+    <table class="data"><tbody>{% for o in recent_orders %}<tr><td><a href="{% url 'crm:order' o.pk %}"><b>{{ o.number }}</b></a><div class="small muted">{{ o.created|date:"d.m H:i" }}</div></td><td>{{ o.name }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
+  <div class="panel table-wrap"><div class="panel__head"><h2>Последние обращения</h2><a class="link-more small" href="{% url 'crm:leads' %}">Все</a></div>
+    <table class="data"><tbody>{% for l in recent_leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a> {{ l.get_kind_display }}<div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td><td>{{ l.name }}<div class="small muted">{{ l.car_display }}</div></td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% else %}
+<section class="panel dash__attention" style="max-width:640px">
+  <div class="panel__head"><h2>Каталог: требует внимания</h2></div>
+  {% if catalog_attention %}<ul class="alerts">{% for a in catalog_attention %}<li><a href="{{ a.url }}" class="tone-{{ a.tone }}"><b>{{ a.n }}</b><span>{{ a.label }}</span><em aria-hidden="true">›</em></a></li>{% endfor %}</ul>
+  {% else %}<div class="empty-state"><b>Каталог в порядке</b><span class="muted small">Нет черновиков, нулевых остатков и товаров без привязки к кузову.</span></div>{% endif %}
+</section>
 {% endif %}
 {% endblock %}

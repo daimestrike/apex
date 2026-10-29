@@ -128,6 +128,9 @@ def search(qs, q):
             Q(name__icontains=word) | Q(sku__iexact=word) | Q(sku__icontains=word)
             | Q(supplier_article__icontains=word) | Q(synonyms__icontains=word)
             | Q(compatibility__version__body__code__iexact=word)
+            # кузов из нескольких кодов: «W177 / V177» находится и по W177, и по V177
+            | Q(compatibility__version__body__code__iregex=rf"(^|[\s/]){re.escape(word)}($|[\s/])")
+            | Q(compatibility__version__body__model__aliases__icontains=word)
             | Q(compatibility__version__body__model__name__icontains=word)
             | Q(compatibility__version__body__model__brand__name__icontains=word)
             | Q(compatibility__version__body__model__brand__aliases__icontains=word)

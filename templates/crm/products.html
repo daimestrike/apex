@@ -10,7 +10,7 @@
   <button class="btn secondary small">Найти</button></form>
 <div class="card table-wrap" style="padding:0"><table class="data">
   <thead><tr><th></th><th>Товар</th><th>Категория</th><th>Режим</th><th class="num">Остаток</th><th class="num">Цена</th><th class="num">Кузовов</th><th>Публикация</th></tr></thead>
-  <tbody>{% for p in page %}<tr>
+  <tbody>{% for p in page %}<tr data-href="{% url 'crm:product_edit' p.pk %}">
     <td>{% with c=p.cover %}{% if c %}<img src="{{ c.image.url }}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:6px">{% endif %}{% endwith %}</td>
     <td><a href="{% url 'crm:product_edit' p.pk %}"><b>{{ p.name }}</b></a><div class="small muted">{{ p.sku }}</div></td>
     <td>{{ p.category }}<div class="small muted">{{ p.get_section_display }}</div></td>

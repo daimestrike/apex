@@ -14,7 +14,8 @@ from core.models import AnalyticsEvent, AuditLog, Outbox
 from core.services import audit, deliver, format_rub, normalize_phone, rub_to_kop
 from crm import forms as f
 from crm.models import Lead, PartnerApplication, StaffComment
-from crm.permissions import can_admin, can_prices, can_sales, require
+from crm import dashboard as board
+from crm.permissions import can_admin, can_content, can_prices, can_sales, require
 from crm.services import create_manual_order, merge_customers, possible_duplicates
 from customers.models import Customer, LoyaltyEntry
 from customers.services import loyalty_state, notify_order
@@ -41,28 +42,48 @@ def _add_comment(request, obj_type, obj_id):
 @require("staff")
 def dashboard(request):
     now = timezone.now()
-    ctx = {"now": now}
+    ctx = {"now": now, "attention": [], "catalog_attention": []}
     if can_sales(request.user):
         ctx.update({
-            "new_leads": Lead.objects.filter(status=Lead.Status.NEW).count(),
-            "new_orders": Order.objects.filter(status__in=[OrderStatus.NEW, OrderStatus.CHECKING]).count(),
-            "awaiting_payment": Order.objects.filter(payment_status=PaymentStatus.AWAITING).exclude(
-                status=OrderStatus.CANCELLED).count(),
-            "overdue": Order.objects.filter(next_action_at__lt=now).exclude(
-                status__in=[OrderStatus.FULFILLED, OrderStatus.CANCELLED]).count()
-            + Lead.objects.filter(next_action_at__lt=now).exclude(status__in=[Lead.Status.WON, Lead.Status.CLOSED]).count(),
-            "partners_new": PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(),
-            "outbox_failed": Outbox.objects.filter(status=Outbox.Status.FAILED).count(),
-            "recent_orders": Order.objects.select_related("customer")[:8],
-            "recent_leads": Lead.objects.all()[:8],
+            "tasks": board.tasks_for(request.user, now),
+            "kpi": board.sales_kpi(30, now),
+            "chart": board.daily_chart(14, now),
+            "pipeline": board.pipeline(),
+            "attention": board.attention(now),
+            "recent_orders": Order.objects.select_related("customer")[:6],
+            "recent_leads": Lead.objects.all()[:6],
         })
-    from catalog.models import Product, Publication
-
-    ctx.update({
-        "drafts": Product.objects.filter(publication=Publication.DRAFT).count(),
-        "zero_stock": Product.objects.filter(publication=Publication.PUBLISHED, sale_mode="in_stock", stock=0).count(),
-    })
+    if can_content(request.user):
+        ctx["catalog_attention"] = board.catalog_attention()
     return render(request, "crm/dashboard.html", ctx)
+
+
+@require("staff")
+def search(request):
+    """Поиск по всей CRM: заказ, обращение, клиент, товар. Точный номер заказа — сразу в карточку."""
+    from catalog.models import Product
+
+    q = request.GET.get("q", "").strip()
+    results = {"orders": [], "leads": [], "clients": [], "products": []}
+    if q:
+        exact = Order.objects.filter(number__iexact=q).first()
+        if exact and can_sales(request.user):
+            return redirect("crm:order", pk=exact.pk)
+        phone = normalize_phone(q)
+        if can_sales(request.user):
+            by_phone = Q(phone=phone) if phone else Q(pk__in=[])
+            results["orders"] = Order.objects.filter(
+                Q(number__icontains=q) | Q(name__icontains=q) | Q(email__icontains=q) | by_phone).distinct()[:10]
+            results["leads"] = Lead.objects.filter(
+                Q(name__icontains=q) | Q(email__icontains=q) | Q(sku__iexact=q) | Q(car_text__icontains=q)
+                | (Q(pk=q) if q.isdigit() else Q(pk__in=[])) | by_phone)[:10]
+            results["clients"] = Customer.objects.filter(
+                Q(name__icontains=q) | Q(email__icontains=q) | by_phone).annotate(n_orders=Count("orders"))[:10]
+        if can_content(request.user):
+            results["products"] = Product.objects.filter(
+                Q(sku__icontains=q) | Q(name__icontains=q) | Q(supplier_article__icontains=q))[:10]
+    total = sum(len(v) for v in results.values())
+    return render(request, "crm/search.html", {"q": q, "total": total, **results})
 
 
 # --- заказы -----------------------------------------------------------------------
@@ -83,8 +104,15 @@ def orders(request):
                        | Q(phone=phone or q) | Q(items__sku__iexact=q)).distinct()
     if request.GET.get("mine"):
         qs = qs.filter(manager=request.user)
+    if request.GET.get("overdue"):
+        qs = qs.filter(next_action_at__lt=timezone.now()).exclude(status__in=board.CLOSED_ORDERS)
+    if request.GET.get("delivery") == "unknown":
+        qs = qs.filter(delivery_cost__isnull=True).exclude(status__in=board.CLOSED_ORDERS)
+    counts = dict(Order.objects.values_list("status").annotate(n=Count("id")))
+    tabs = [("", "Все", sum(counts.values()))] + [(v, l, counts.get(v, 0)) for v, l in OrderStatus.choices]
     return render(request, "crm/orders.html", {
         "page": _page(request, qs), "statuses": OrderStatus.choices, "pay_statuses": PaymentStatus.choices,
+        "tabs": tabs, "now": timezone.now(),
     })
 
 
@@ -100,6 +128,7 @@ def order_detail(request, pk):
     order.refresh_from_db()
     return render(request, "crm/order_detail.html", {
         "order": order,
+        "steps": board.order_steps(order), "now": timezone.now(),
         "items": order.items.select_related("product", "compat_decided_by").prefetch_related("refund_items"),
         "assign_form": f.AssignForm(initial={"manager": order.manager, "next_action_at": order.next_action_at,
                                              "next_action_note": order.next_action_note}),
@@ -283,7 +312,7 @@ def lead_detail(request, pk):
     candidates = Customer.objects.filter(Q(phone=lead.phone) | Q(email__iexact=lead.email or "-")).filter(
         merged_into__isnull=True)[:5]
     return render(request, "crm/lead_detail.html", {
-        "lead": lead, "form": form, "comments": _comments("lead", lead.pk), "candidates": candidates,
+        "lead": lead, "form": form, "steps": board.lead_steps(lead), "now": timezone.now(), "comments": _comments("lead", lead.pk), "candidates": candidates,
         "log": AuditLog.objects.filter(object_type="lead", object_id=str(lead.pk)),
     })
 

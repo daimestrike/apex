@@ -267,7 +267,7 @@ SHAPES = {
     },
 }
 SUV_MODELS = {"X5", "GLC", "Cayenne", "L7"}
-FASTBACK_MODELS = {"001"}
+FASTBACK_MODELS = {"001", "CLA", "CLS", "CLE", "E-Class Coupe"}
 
 
 def shape_for(model_name):

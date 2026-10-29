@@ -1,6 +1,6 @@
 """Стартовые данные APEX: справочник марок, кузова с изображениями, каталог, тарифы, роли и демо-аккаунты.
 
-Запуск: python manage.py seed_apex [--reset] [--redraw-images]
+Запуск: python manage.py seed_apex [--reset] [--redraw-images] [--demo-sales]
 Тестовые учётные записи (только для локальной разработки) перечислены в DEMO_USERS ниже.
 """
 import json
@@ -61,6 +61,25 @@ BODIES = [
      [(Restyling.PRE, (2015, 2019), "#5b6168"), (Restyling.REST, (2019, 2022), "#6a7178")]),
     ("Mercedes Benz", "E-Class", "W213", "V поколение", (2016, 2023),
      [(Restyling.PRE, (2016, 2020), "#24272c"), (Restyling.REST, (2020, 2023), "#2f3238")]),
+    ("Mercedes Benz", "A-Class", "W177 / V177", "IV поколение", (2018, None),
+     [(Restyling.PRE, (2018, 2022), "#8a8f96"), (Restyling.REST, (2022, None), "#9aa0a8")]),
+    ("Mercedes Benz", "C-Class", "W204 / C204", "III поколение", (2007, 2015),
+     [(Restyling.PRE, (2007, 2011), "#2e3440"), (Restyling.REST, (2011, 2015), "#3a4150")]),
+    ("Mercedes Benz", "C-Class", "W205 / C205 / S205", "IV поколение", (2014, 2023),
+     [(Restyling.PRE, (2014, 2018), "#1f2f4a"), (Restyling.REST, (2018, 2023), "#28395a")]),
+    ("Mercedes Benz", "E-Class", "W212", "IV поколение", (2009, 2016),
+     [(Restyling.PRE, (2009, 2013), "#3b3f45"), (Restyling.REST, (2013, 2016), "#474c53")]),
+    ("Mercedes Benz", "E-Class Coupe", "C238", "I поколение", (2017, 2023),
+     [(Restyling.PRE, (2017, 2020), "#6b1f24"), (Restyling.REST, (2020, 2023), "#7a262c")]),
+    ("Mercedes Benz", "CLA", "C117 / X117", "I поколение", (2013, 2019),
+     [(Restyling.PRE, (2013, 2016), "#c9ccd1"), (Restyling.REST, (2016, 2019), "#b9bdc3")]),
+    ("Mercedes Benz", "CLA", "C118 / X118", "II поколение", (2019, None),
+     [(Restyling.PRE, (2019, 2023), "#24344f"), (Restyling.REST, (2023, None), "#2d3f5e")]),
+    ("Mercedes Benz", "CLE", "C236", "I поколение", (2023, None), [(Restyling.SINGLE, (2023, None), "#5d6b7a")]),
+    ("Mercedes Benz", "CLS", "C218 / X218", "II поколение", (2011, 2018),
+     [(Restyling.PRE, (2011, 2014), "#1c1d21"), (Restyling.REST, (2014, 2018), "#26282d")]),
+    ("Mercedes Benz", "CLS", "C257", "III поколение", (2018, 2023),
+     [(Restyling.PRE, (2018, 2021), "#4a4f57"), (Restyling.REST, (2021, 2023), "#565c65")]),
     ("Toyota", "Camry", "XV70", "VIII поколение", (2017, 2024),
      [(Restyling.PRE, (2017, 2021), "#7a1f1f"), (Restyling.REST, (2021, 2024), "#8a2a26")]),
     ("Porsche", "Cayenne", "9Y0", "III поколение", (2017, None),
@@ -71,6 +90,11 @@ BODIES = [
     ("Kia", "K5", "DL3", "III поколение", (2020, None),
      [(Restyling.PRE, (2020, 2023), "#6b5b2b"), (Restyling.REST, (2023, None), "#7d6a30")]),
 ]
+
+MODEL_ALIASES = {
+    "A-Class": "а-класс, а класс, a класс", "C-Class": "с-класс, с класс, ц класс", "E-Class": "е-класс, е класс",
+    "E-Class Coupe": "е-класс купе, e купе", "CLA": "цла, сла", "CLE": "цле", "CLS": "цлс, слс",
+}
 
 CATEGORIES = [
     (Section.PARTS, "Оптика", "optika"), (Section.PARTS, "Выхлопные системы", "vyhlop"),
@@ -174,9 +198,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Удалить каталог и справочник перед заполнением")
         parser.add_argument("--redraw-images", action="store_true", help="Перерисовать демо-изображения кузовов и товаров")
+        parser.add_argument("--demo-sales", action="store_true",
+                            help="Добавить демо-заказы и обращения за две недели, чтобы проверить CRM")
 
     @transaction.atomic
-    def handle(self, *args, reset=False, redraw_images=False, **options):
+    def handle(self, *args, reset=False, redraw_images=False, demo_sales=False, **options):
         if reset:
             self.stdout.write("Очистка…")
             from orders.models import Order
@@ -200,6 +226,8 @@ class Command(BaseCommand):
         versions = self._cars(redraw=redraw_images)
         self._catalog(versions, redraw=redraw_images)
         self._client(versions, cities)
+        if demo_sales:
+            self._demo_sales(versions, cities)
         self.stdout.write(self.style.SUCCESS(
             f"Готово: {Brand.objects.count()} марок, {BodyVersion.objects.count()} версий кузова, "
             f"{Product.objects.count()} товаров. Тестовые аккаунты — в DEMO_USERS этой команды."
@@ -246,7 +274,8 @@ class Command(BaseCommand):
         versions = {}
         for brand_name, model_name, code, title, years, rests in BODIES:
             brand = Brand.objects.get(name=brand_name)
-            model, _ = CarModel.objects.get_or_create(brand=brand, name=model_name)
+            model, _ = CarModel.objects.get_or_create(brand=brand, name=model_name,
+                                                      defaults={"aliases": MODEL_ALIASES.get(model_name, "")})
             body, _ = Body.objects.get_or_create(model=model, code=code, defaults={
                 "title": title, "year_from": years[0], "year_to": years[1]})
             for restyling, (y_from, y_to), color in rests:
@@ -347,6 +376,81 @@ class Command(BaseCommand):
             if not product.sale_entries.exists():
                 SaleEntry.objects.create(product=product, sale_price=price * 100, position=pos, notified=True,
                                          starts_at=now - timedelta(days=2), ends_at=now + timedelta(days=30))
+
+    def _demo_sales(self, versions, cities):
+        """Заказы и обращения в разных статусах за 14 дней. Повторный запуск ничего не дублирует (source="demo")."""
+        from crm.models import Lead
+        from orders.models import Order, OrderItem, OrderStatus as S, PaymentStatus as P
+        from orders.services import recalc
+
+        if Order.objects.filter(source="demo").exists():
+            return
+        User = get_user_model()
+        manager = User.objects.filter(username="manager@apex.local").first()
+        senior = User.objects.filter(username="senior@apex.local").first()
+        now = timezone.now()
+        city = cities["Краснодар"]
+        people = [("Алексей Морозов", "+79181112233"), ("Дмитрий Волков", "+79182223344"), ("Ольга Кравец", "+79183334455"),
+                  ("Руслан Гаспарян", "+79184445566"), ("Сергей Лебедев", "+79185556677"), ("Анна Ткаченко", "+79186667788"),
+                  ("Максим Орлов", "+79187778899"), ("Игорь Белов", "+79188889900")]
+        # дни назад, клиент, версия кузова, SKU × кол-во, статус, оплата, ответственный, следующее действие (ч от сейчас)
+        plan = [
+            (13, 0, "bmw-5-series-g30-rest", [("APX-OPT-101", 1)], S.FULFILLED, P.PAID, manager, None),
+            (12, 1, "mercedes-e-class-w213-rest", [("APX-GRL-401", 1), ("APX-SAL-501", 1)], S.FULFILLED, P.PAID, senior, None),
+            (11, 2, "porsche-cayenne-9y0-pre", [("APX-EXH-201", 1)], S.CANCELLED, P.NOT_ISSUED, manager, None),
+            (10, 3, "bmw-x5-g05-pre", [("APX-DSK-601", 4)], S.FULFILLED, P.PAID, manager, None),
+            (8, 4, "bmw-5-series-g30-pre", [("APX-BK-701", 1)], S.PICKING, P.PAID, senior, 26),
+            (7, 5, "mercedes-glc-x253-rest", [("APX-AER-301", 1), ("APX-AER-303", 1)], S.READY, P.PAID, manager, 3),
+            (6, 6, "toyota-camry-xv70-rest", [("APX-OPT-102", 1)], S.FULFILLED, P.PAID, manager, None),
+            (5, 7, "bmw-5-series-f10-rest", [("APX-KAP-901", 1)], S.CONFIRMED, P.AWAITING, senior, -20),
+            (4, 0, "bmw-5-series-g30-rest", [("APX-SAL-502", 1)], S.CONFIRMED, P.PAID, manager, 30),
+            (3, 1, "mercedes-e-class-w213-rest", [("APX-EXH-203", 1)], S.CHECKING, P.NOT_ISSUED, manager, -2),
+            (2, 2, "porsche-cayenne-9y0-rest", [("APX-GRL-402", 1)], S.CHECKING, P.NOT_ISSUED, None, 4),
+            (1, 3, "bmw-x5-g05-rest", [("APX-DSK-602", 4)], S.NEW, P.NOT_ISSUED, None, 2),
+            (0, 4, "zeekr-001-pre", [("APX-OPT-101", 1)], S.NEW, P.NOT_ISSUED, None, None),
+        ]
+        for days, who, vcode, lines, status, pay, staff, next_h in plan:
+            name, phone = people[who]
+            customer, _ = Customer.objects.get_or_create(phone=phone, defaults={"name": name, "city": city})
+            version = versions.get(vcode)
+            order = Order.objects.create(
+                customer=customer, name=name, phone=phone, city=city, city_name=city.name, version=version,
+                car_label=str(version or ""), delivery_method=DeliveryMethod.PICKUP if who % 2 else DeliveryMethod.COURIER,
+                delivery_cost=None if status == S.NEW and who % 2 == 0 else 0 if who % 2 else 50000,
+                delivery_is_final=status not in (S.NEW, S.CHECKING), status=status, payment_status=pay, source="demo",
+                manager=staff, next_action_at=now + timedelta(hours=next_h) if next_h is not None else None,
+                next_action_note={S.NEW: "Позвонить и проверить VIN", S.CHECKING: "Подтвердить совместимость",
+                                  S.CONFIRMED: "Напомнить об оплате", S.PICKING: "Собрать и сфотографировать",
+                                  S.READY: "Согласовать выдачу"}.get(status, ""),
+                cancel_reason="Клиент передумал" if status == S.CANCELLED else "",
+                confirmed_at=now - timedelta(days=days) if status not in (S.NEW, S.CHECKING, S.CANCELLED) else None)
+            for sku, qty in lines:
+                product = Product.objects.filter(sku=sku).first()
+                if not product or not product.price:
+                    continue
+                OrderItem.objects.create(order=order, product=product, sku=sku, name=product.name, unit=product.get_unit_display(),
+                                         sale_mode=product.sale_mode, lead_time=product.lead_time, qty=qty,
+                                         base_price=product.price, unit_price=product.price, line_total=product.price * qty,
+                                         compat_status="confirmed")
+            recalc(order)
+            Order.objects.filter(pk=order.pk).update(created=now - timedelta(days=days, hours=who))
+        leads = [
+            (0, 5, Lead.Kind.SELECTION, "mercedes-a-class-w177-v177-pre", "Нужен обвес AMG-стиля на A-Class седан", Lead.Status.NEW, None, None),
+            (0, 6, Lead.Kind.COMPAT, "mercedes-cla-c118-x118-pre", "Подойдут ли фары от рестайлинга на дорестайлинг?", Lead.Status.NEW, None, None),
+            (1, 7, Lead.Kind.INSTALL, "bmw-5-series-g30-rest", "Установка карбонового капота, нужна запись", Lead.Status.IN_PROGRESS, manager, 1),
+            (2, 0, Lead.Kind.PRICE, "porsche-cayenne-9y0-rest", "Цена на выхлоп с заслонками под заказ", Lead.Status.OFFER, senior, -5),
+            (4, 1, Lead.Kind.SELECTION, "mercedes-cls-c257-rest", "Подобрать диффузор и насадки", Lead.Status.AGREEMENT, manager, 20),
+            (6, 2, Lead.Kind.SELECTION, "bmw-x5-g05-pre", "Диски R22 и проставки", Lead.Status.WON, manager, None),
+            (9, 3, Lead.Kind.PRICE, "toyota-camry-xv70-pre", "Решётка радиатора в чёрном", Lead.Status.CLOSED, senior, None),
+        ]
+        for days, who, kind, vcode, task, status, staff, next_h in leads:
+            name, phone = people[who]
+            lead = Lead.objects.create(
+                kind=kind, status=status, name=name, phone=phone, city=city, version=versions.get(vcode), task=task,
+                assignee=staff, next_action_at=now + timedelta(hours=next_h) if next_h is not None else None,
+                next_action_note="Перезвонить с предложением" if next_h is not None else "",
+                close_reason="Купил в другом месте" if status == Lead.Status.CLOSED else "")
+            Lead.objects.filter(pk=lead.pk).update(created=now - timedelta(days=days, hours=who + 1))
 
     def _client(self, versions, cities):
         User = get_user_model()

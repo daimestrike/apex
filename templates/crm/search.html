@@ -1,0 +1,22 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Поиск{% endblock %}
+{% block content %}
+<div class="crm-top"><div><h1>Поиск</h1>{% if q %}<p class="muted">«{{ q }}» — {{ total }} {{ total|plural:"результат,результата,результатов" }}</p>{% endif %}</div></div>
+<form class="crm-search big" method="get" action="{% url 'crm:search' %}" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Номер заказа, телефон, имя, email, SKU" autofocus>
+  <button class="btn">Найти</button>
+</form>
+{% if q and not total %}
+<div class="panel empty-state"><b>Ничего не нашлось</b><span class="muted small">Проверьте номер или попробуйте часть имени, телефон в любом формате, SKU товара.</span></div>
+{% endif %}
+<div class="stack search-results">
+  {% if orders %}<section class="panel table-wrap"><div class="panel__head"><h2>Заказы</h2><span class="count">{{ orders|length }}</span></div>
+    <table class="data"><tbody>{% for o in orders %}<tr><td><a href="{% url 'crm:order' o.pk %}"><b>{{ o.number }}</b></a><div class="small muted">{{ o.created|date:"d.m.Y" }}</div></td><td>{{ o.name }}<div class="small muted">{{ o.phone|phone }}</div></td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+  {% if leads %}<section class="panel table-wrap"><div class="panel__head"><h2>Обращения</h2><span class="count">{{ leads|length }}</span></div>
+    <table class="data"><tbody>{% for l in leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a> {{ l.get_kind_display }}</td><td>{{ l.name }}<div class="small muted">{{ l.phone|phone }}</div></td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+  {% if clients %}<section class="panel table-wrap"><div class="panel__head"><h2>Клиенты</h2><span class="count">{{ clients|length }}</span></div>
+    <table class="data"><tbody>{% for c in clients %}<tr><td><a href="{% url 'crm:client' c.pk %}"><b>{{ c.name|default:"Без имени" }}</b></a><div class="small muted">{{ c.email }}</div></td><td>{{ c.phone|phone }}</td><td class="num">{{ c.n_orders }} {{ c.n_orders|plural:"заказ,заказа,заказов" }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+  {% if products %}<section class="panel table-wrap"><div class="panel__head"><h2>Товары</h2><span class="count">{{ products|length }}</span></div>
+    <table class="data"><tbody>{% for p in products %}<tr><td><a href="{% url 'crm:product_edit' p.pk %}"><b>{{ p.name }}</b></a><div class="small muted">{{ p.sku }}</div></td><td><span class="status {{ p.publication }}">{{ p.get_publication_display }}</span></td><td class="num">{% if p.price %}{{ p.price|rub }}{% else %}по запросу{% endif %}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+</div>
+{% endblock %}
