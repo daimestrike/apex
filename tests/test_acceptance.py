@@ -191,6 +191,21 @@ class CarDirectoryTests(Base):
 
 
 class HomeHeroTests(Base):
+    def test_editorial_photos_link_to_the_matching_pre_facelift_versions(self):
+        porsche = Brand.objects.create(name="Porsche", slug="porsche")
+        model = CarModel.objects.create(brand=porsche, name="Cayenne")
+        body = Body.objects.create(model=model, code="9Y0")
+        version = BodyVersion.objects.create(body=body, restyling=Restyling.PRE, code="cayenne-pre", photo=png("porsche.png"))
+        self.g30_pre.photo = png("bmw.png")
+        self.g30_pre.save()
+        response = self.client.get(reverse("home"))
+        self.assertEqual([v.pk for v in response.context["hero_versions"]], [version.pk, self.g30_pre.pk])
+        self.assertContains(response, "/static/img/hero/porsche-cayenne-9y0.webp")
+        self.assertContains(response, "/static/img/hero/bmw-g30.webp")
+        self.assertContains(response, reverse("select_car") + f"?ver={version.pk}")
+        self.assertContains(response, "Фото: Jaime Castrillon / Unsplash")
+        self.assertContains(response, "https://unsplash.com/photos/0s_5oI3j0zE")
+
     def test_landing_uses_real_photo_without_requiring_demo_render(self):
         self.g30_rest.photo = png("real-g30.png")
         self.g30_rest.photo_credit = "Фото: Автор · CC BY-SA 4.0"

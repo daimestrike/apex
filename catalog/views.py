@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
+from catalog.hero import landing_photo
 from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
 from catalog.services import (
     COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, search, storefront_products,
@@ -43,12 +44,13 @@ def home(request):
         # Если фото ещё не загружены, оставляем рабочий первый экран без демо-рендера.
         photos = selectable_versions().exclude(photo="").select_related("body__model__brand")
         preferred = Q(body__model__brand__slug="bmw", body__code="G30", restyling=Restyling.PRE)
-        preferred |= Q(body__model__brand__slug="mercedes-benz", body__code="W213", restyling=Restyling.REST)
-        preferred |= Q(body__model__brand__slug="porsche", body__code="9Y0", restyling=Restyling.REST)
-        hero_versions = list(photos.filter(preferred).order_by("body__model__brand__name", "pk")[:3])
+        preferred |= Q(body__model__brand__slug="porsche", body__code="9Y0", restyling=Restyling.PRE)
+        hero_versions = list(photos.filter(preferred).order_by("-body__model__brand__name", "pk")[:2])
         # Установки со своим справочником тоже получают фото, без привязки к демо-кодам.
-        if len(hero_versions) < 3:
-            hero_versions += list(photos.exclude(pk__in=[v.pk for v in hero_versions])[:3 - len(hero_versions)])
+        if len(hero_versions) < 2:
+            hero_versions += list(photos.exclude(pk__in=[v.pk for v in hero_versions])[:2 - len(hero_versions)])
+        for version in hero_versions:
+            version.hero_photo = landing_photo(version)
     return render(request, "catalog/home.html", {
         "showcase": car_showcase(selection, limit=10) if selection else None,
         "hide_car_chip": True,  # машина уже показана в hero

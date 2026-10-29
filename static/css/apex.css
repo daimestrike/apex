@@ -196,7 +196,7 @@ main { padding: 28px 0 72px; min-height: 60vh; }
   color: #eef0f2; font-size: 11px; font-weight: 500; letter-spacing: .01em; }
 .ahero__media-label > span { color: #a4abb4; font-weight: 400; }
 .ahero__panel { margin: 0; }
-.ahero__photo { width: 100%; aspect-ratio: 16 / 10; height: auto; object-fit: contain; background: #242a31;
+.ahero__photo { width: 100%; aspect-ratio: 16 / 10; height: auto; object-fit: cover; background: #242a31;
   border-radius: 16px; }
 .ahero__caption { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 16px; }
 .ahero__caption strong { display: block; font-size: 19px; font-weight: 500; line-height: 1.2; }
