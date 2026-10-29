@@ -1,6 +1,34 @@
 (function () {
   "use strict";
 
+  // Примеры в первом экране меняются только по запросу пользователя.
+  // Выбор примера не меняет сохранённую машину — это делает ссылка «Детали».
+  function initHero(root) {
+    var controls = root.querySelector("[data-hero-controls]");
+    if (!controls) return;
+    var buttons = Array.from(controls.querySelectorAll("button[aria-controls]"));
+    var panels = Array.from(root.querySelectorAll("[data-hero-panel]"));
+    function show(button) {
+      panels.forEach(function (panel) { panel.hidden = panel.id !== button.getAttribute("aria-controls"); });
+      buttons.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
+    }
+    buttons.forEach(function (button, index) {
+      button.addEventListener("click", function () { show(button); });
+      button.addEventListener("keydown", function (event) {
+        var next;
+        if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
+        else if (event.key === "ArrowLeft") next = (index + buttons.length - 1) % buttons.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = buttons.length - 1;
+        else return;
+        event.preventDefault();
+        buttons[next].focus();
+        show(buttons[next]);
+      });
+    });
+    controls.hidden = false;
+  }
+
   // Подборщик: марка → модель → кузов → рестайлинг. При смене уровня зависимые сбрасываются.
   function initPicker(root) {
     var api = root.dataset.api;
@@ -128,6 +156,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-hero]").forEach(initHero);
     document.querySelectorAll("[data-garage]").forEach(initGarage);
     // На телефоне фильтры свёрнуты, чтобы товары были видны сразу.
     if (window.innerWidth < 900) {

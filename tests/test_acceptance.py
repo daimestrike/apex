@@ -190,6 +190,63 @@ class CarDirectoryTests(Base):
         self.assertContains(home, reverse("garage_select", args=[g30.pk]) + "?to=home")
 
 
+class HomeHeroTests(Base):
+    def test_landing_uses_real_photo_without_requiring_demo_render(self):
+        self.g30_rest.photo = png("real-g30.png")
+        self.g30_rest.photo_credit = "Фото: Автор · CC BY-SA 4.0"
+        self.g30_rest.photo_url = "https://commons.wikimedia.org/wiki/File:Example.jpg"
+        self.g30_rest.save()
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.context["hero_versions"], [self.g30_rest])
+        self.assertContains(response, self.g30_rest.photo.url)
+        self.assertContains(response, self.g30_rest.photo_credit)
+        self.assertContains(response, self.g30_rest.photo_url)
+        self.assertContains(response, reverse("select_car") + f"?ver={self.g30_rest.pk}")
+        self.assertContains(response, 'fetchpriority="high"', count=1)
+
+    def test_hidden_or_archived_branch_never_appears_in_landing(self):
+        self.g30_pre.photo = png("hidden-g30.png")
+        self.g30_pre.save()
+        for node in (self.brand, self.model, self.g30, self.g30_pre):
+            for status in (Visibility.HIDDEN, Visibility.ARCHIVED):
+                with self.subTest(node=type(node).__name__, status=status):
+                    node.status = status
+                    node.save()
+                    response = self.client.get(reverse("home"))
+                    self.assertEqual(response.context["hero_versions"], [])
+                    self.assertNotContains(response, self.g30_pre.photo.url)
+            node.status = Visibility.PUBLISHED
+            node.save()
+
+    def test_missing_photos_keep_picker_and_primary_action_available(self):
+        self.g30_pre.image = png("demo-render.png")
+        self.g30_pre.save()
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "ahero--no-photo")
+        self.assertContains(response, 'href="#picker"')
+        self.assertContains(response, 'id="picker"')
+        self.assertNotContains(response, self.g30_pre.image.url)
+
+    def test_selected_car_prefers_customer_photo_then_directory_photo(self):
+        self.g30_rest.image = png("demo-render.png")
+        self.g30_rest.photo = png("real-directory.png")
+        self.g30_rest.photo_credit = "Автор фото кузова"
+        self.g30_rest.save()
+        user = self.user()
+        car = GarageCar.objects.create(customer=user.customer, version=self.g30_rest, is_primary=True)
+        self.client.force_login(user)
+        self.client.get(reverse("garage_select", args=[car.pk]))
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, self.g30_rest.photo.url)
+        self.assertContains(response, self.g30_rest.photo_credit)
+        self.assertNotContains(response, 'class="stage__mirror"')
+        car.photo = png("my-own-car.png")
+        car.save()
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, car.photo.url)
+        self.assertNotContains(response, self.g30_rest.photo.url)
+
+
 class GarageProjectTests(Base):
     """Проект тюнинга машины в гараже: зоны, прокачка, обязательные детали и отправка в корзину."""
 
