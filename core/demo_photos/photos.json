@@ -720,5 +720,703 @@
   "url": "https://commons.wikimedia.org/wiki/File:2021_Kia_K5_GT-Line,_front_left,_09-09-2023.jpg",
   "credit": "Фото: MercurySable99 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
   "source_title": "File:2021 Kia K5 GT-Line, front left, 09-09-2023.jpg"
+ },
+ {
+  "version": "mercedes-a-class-w177-v177-pre",
+  "file": "mercedes-a-class-w177-v177-pre.jpg",
+  "spots": {
+   "grille": [
+    13,
+    62
+   ],
+   "lights": [
+    34,
+    57
+   ],
+   "hood": [
+    25,
+    42
+   ],
+   "bumpers": [
+    22,
+    85
+   ],
+   "wheels": [
+    50,
+    73
+   ],
+   "kit": [
+    72,
+    55
+   ],
+   "aero": [
+    88,
+    22
+   ],
+   "interior": [
+    58,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_Mercedes-Benz_A200_AMG_Line_Premium_Automatic_1.3_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 Mercedes-Benz A200 AMG Line Premium Automatic 1.3 Front.jpg"
+ },
+ {
+  "version": "mercedes-c-class-w204-c204-pre",
+  "file": "mercedes-c-class-w204-c204-pre.jpg",
+  "spots": {
+   "grille": [
+    16,
+    49
+   ],
+   "lights": [
+    35,
+    52
+   ],
+   "hood": [
+    30,
+    38
+   ],
+   "bumpers": [
+    22,
+    75
+   ],
+   "wheels": [
+    47,
+    75
+   ],
+   "kit": [
+    70,
+    60
+   ],
+   "aero": [
+    92,
+    42
+   ],
+   "interior": [
+    60,
+    20
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2008_Mercedes-Benz_C220_Sport_CDi_Automatic_2.1_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2008 Mercedes-Benz C220 Sport CDi Automatic 2.1 Front.jpg"
+ },
+ {
+  "version": "mercedes-c-class-w204-c204-rest",
+  "file": "mercedes-c-class-w204-c204-rest.jpg",
+  "spots": {
+   "grille": [
+    22,
+    58
+   ],
+   "lights": [
+    42,
+    57
+   ],
+   "hood": [
+    30,
+    42
+   ],
+   "bumpers": [
+    25,
+    84
+   ],
+   "wheels": [
+    57,
+    78
+   ],
+   "kit": [
+    75,
+    62
+   ],
+   "aero": [
+    96,
+    30
+   ],
+   "interior": [
+    70,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2011_Mercedes-Benz_C220_CDi_Sport_-_2143cc_2.1_(170PS)_Diesel_-_Fire_Opal_Red_-_05-2024,_Front.jpg",
+  "credit": "Фото: Harvey Bold · CC BY 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2011 Mercedes-Benz C220 CDi Sport - 2143cc 2.1 (170PS) Diesel - Fire Opal Red - 05-2024, Front.jpg"
+ },
+ {
+  "version": "mercedes-c-class-w205-c205-s205-pre",
+  "file": "mercedes-c-class-w205-c205-s205-pre.jpg",
+  "spots": {
+   "grille": [
+    85,
+    57
+   ],
+   "lights": [
+    64,
+    54
+   ],
+   "hood": [
+    68,
+    42
+   ],
+   "bumpers": [
+    78,
+    78
+   ],
+   "wheels": [
+    49,
+    75
+   ],
+   "kit": [
+    25,
+    55
+   ],
+   "interior": [
+    40,
+    28
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2014_Mercedes-Benz_C200_SE_Executive_Automatic_2.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2014 Mercedes-Benz C200 SE Executive Automatic 2.0 Front.jpg"
+ },
+ {
+  "version": "mercedes-c-class-w205-c205-s205-rest",
+  "file": "mercedes-c-class-w205-c205-s205-rest.jpg",
+  "spots": {
+   "grille": [
+    15,
+    57
+   ],
+   "lights": [
+    37,
+    54
+   ],
+   "hood": [
+    30,
+    38
+   ],
+   "bumpers": [
+    25,
+    80
+   ],
+   "wheels": [
+    51,
+    72
+   ],
+   "kit": [
+    70,
+    58
+   ],
+   "aero": [
+    93,
+    38
+   ],
+   "interior": [
+    55,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2020_Mercedes-Benz_C300_AMG_Line_Night_Edition_Premium_2.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2020 Mercedes-Benz C300 AMG Line Night Edition Premium 2.0 Front.jpg"
+ },
+ {
+  "version": "mercedes-e-class-w212-pre",
+  "file": "mercedes-e-class-w212-pre.jpg",
+  "spots": {
+   "grille": [
+    88,
+    55
+   ],
+   "lights": [
+    70,
+    55
+   ],
+   "hood": [
+    72,
+    40
+   ],
+   "bumpers": [
+    82,
+    78
+   ],
+   "wheels": [
+    59,
+    75
+   ],
+   "kit": [
+    35,
+    60
+   ],
+   "interior": [
+    45,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2010_Mercedes-Benz_E350_4Matic_in_Palladium_Silver_Metallic,_Front_Right,_05-22-2022.jpg",
+  "credit": "Фото: Elise240SX · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2010 Mercedes-Benz E350 4Matic in Palladium Silver Metallic, Front Right, 05-22-2022.jpg"
+ },
+ {
+  "version": "mercedes-e-class-w212-rest",
+  "file": "mercedes-e-class-w212-rest.jpg",
+  "spots": {
+   "grille": [
+    86,
+    62
+   ],
+   "lights": [
+    64,
+    58
+   ],
+   "hood": [
+    60,
+    42
+   ],
+   "bumpers": [
+    78,
+    82
+   ],
+   "wheels": [
+    50,
+    78
+   ],
+   "kit": [
+    25,
+    55
+   ],
+   "interior": [
+    35,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_E_200_Avantgarde_(W_212,_Facelift)_%E2%80%93_Frontansicht,_24._Oktober_2015,_M%C3%BCnster.jpg",
+  "credit": "Фото: M 93 · CC BY-SA 3.0 de · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-Benz E 200 Avantgarde (W 212, Facelift) – Frontansicht, 24. Oktober 2015, Münster.jpg"
+ },
+ {
+  "version": "mercedes-e-class-coupe-c238-pre",
+  "file": "mercedes-e-class-coupe-c238-pre.jpg",
+  "spots": {
+   "grille": [
+    84,
+    62
+   ],
+   "lights": [
+    60,
+    60
+   ],
+   "hood": [
+    65,
+    42
+   ],
+   "bumpers": [
+    80,
+    80
+   ],
+   "wheels": [
+    46,
+    77
+   ],
+   "kit": [
+    20,
+    55
+   ],
+   "interior": [
+    40,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2017_Mercedes-Benz_E220d_AMG_Line_Premium%2B_2.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2017 Mercedes-Benz E220d AMG Line Premium+ 2.0 Front.jpg"
+ },
+ {
+  "version": "mercedes-e-class-coupe-c238-rest",
+  "file": "mercedes-e-class-coupe-c238-rest.jpg",
+  "spots": {
+   "grille": [
+    22,
+    62
+   ],
+   "lights": [
+    54,
+    58
+   ],
+   "hood": [
+    35,
+    38
+   ],
+   "bumpers": [
+    30,
+    88
+   ],
+   "wheels": [
+    71,
+    72
+   ],
+   "kit": [
+    90,
+    50
+   ],
+   "interior": [
+    50,
+    18
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-AMG_E_53_4MATIC%2B_Coup%C4%93_(C238)_front.jpg",
+  "credit": "Фото: Tokumeigakarinoaoshima · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-AMG E 53 4MATIC+ Coupē (C238) front.jpg"
+ },
+ {
+  "version": "mercedes-cla-c117-x117-pre",
+  "file": "mercedes-cla-c117-x117-pre.jpg",
+  "spots": {
+   "grille": [
+    82,
+    63
+   ],
+   "lights": [
+    55,
+    58
+   ],
+   "hood": [
+    55,
+    40
+   ],
+   "bumpers": [
+    70,
+    88
+   ],
+   "wheels": [
+    24,
+    73
+   ],
+   "kit": [
+    8,
+    45
+   ],
+   "interior": [
+    35,
+    15
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_CLA_180_front_-_Tokyo_Motor_Show_2013.jpg",
+  "credit": "Фото: Loadbeta · CC0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-Benz CLA 180 front - Tokyo Motor Show 2013.jpg"
+ },
+ {
+  "version": "mercedes-cla-c117-x117-rest",
+  "file": "mercedes-cla-c117-x117-rest.jpg",
+  "spots": {
+   "grille": [
+    12,
+    57
+   ],
+   "lights": [
+    32,
+    54
+   ],
+   "hood": [
+    25,
+    40
+   ],
+   "bumpers": [
+    15,
+    80
+   ],
+   "wheels": [
+    44,
+    75
+   ],
+   "kit": [
+    70,
+    60
+   ],
+   "aero": [
+    95,
+    35
+   ],
+   "interior": [
+    60,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_Mercedes-Benz_CLA_250_4MATIC,_front_left,_07-09-2023.jpg",
+  "credit": "Фото: MercurySable99 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 Mercedes-Benz CLA 250 4MATIC, front left, 07-09-2023.jpg"
+ },
+ {
+  "version": "mercedes-cla-c118-x118-pre",
+  "file": "mercedes-cla-c118-x118-pre.jpg",
+  "spots": {
+   "grille": [
+    14,
+    60
+   ],
+   "lights": [
+    40,
+    54
+   ],
+   "hood": [
+    30,
+    40
+   ],
+   "bumpers": [
+    20,
+    85
+   ],
+   "wheels": [
+    53,
+    75
+   ],
+   "kit": [
+    75,
+    60
+   ],
+   "interior": [
+    63,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2020_Mercedes-Benz_CLA_250e_AMG_Line_Premium_1.3_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2020 Mercedes-Benz CLA 250e AMG Line Premium 1.3 Front.jpg"
+ },
+ {
+  "version": "mercedes-cla-c118-x118-rest",
+  "file": "mercedes-cla-c118-x118-rest.jpg",
+  "spots": {
+   "grille": [
+    12,
+    63
+   ],
+   "lights": [
+    33,
+    57
+   ],
+   "hood": [
+    25,
+    42
+   ],
+   "bumpers": [
+    20,
+    85
+   ],
+   "wheels": [
+    47,
+    73
+   ],
+   "kit": [
+    72,
+    55
+   ],
+   "aero": [
+    96,
+    40
+   ],
+   "interior": [
+    60,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2025_Mercedes-Benz_CLA_250_4MATIC_in_Polar_White,_front_left,_07-04-2026.jpg",
+  "credit": "Фото: Cutlass · CC0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2025 Mercedes-Benz CLA 250 4MATIC in Polar White, front left, 07-04-2026.jpg"
+ },
+ {
+  "version": "mercedes-cle-c236-single",
+  "file": "mercedes-cle-c236-single.jpg",
+  "spots": {
+   "grille": [
+    28,
+    62
+   ],
+   "lights": [
+    60,
+    55
+   ],
+   "hood": [
+    35,
+    40
+   ],
+   "bumpers": [
+    42,
+    88
+   ],
+   "wheels": [
+    70,
+    75
+   ],
+   "kit": [
+    90,
+    45
+   ],
+   "interior": [
+    45,
+    20
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2023_Mercedes-Benz_CLE220d_AMG_Line_Premium%2B_-_1993cc_2.0_(197PS)_Diesel_-_Alpine_Grey_-_02-2024,_Front.jpg",
+  "credit": "Фото: Harvey Bold · CC BY 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2023 Mercedes-Benz CLE220d AMG Line Premium+ - 1993cc 2.0 (197PS) Diesel - Alpine Grey - 02-2024, Front.jpg"
+ },
+ {
+  "version": "mercedes-cls-c218-x218-pre",
+  "file": "mercedes-cls-c218-x218-pre.jpg",
+  "spots": {
+   "grille": [
+    13,
+    60
+   ],
+   "lights": [
+    32,
+    55
+   ],
+   "hood": [
+    25,
+    40
+   ],
+   "bumpers": [
+    20,
+    82
+   ],
+   "wheels": [
+    46,
+    74
+   ],
+   "kit": [
+    70,
+    55
+   ],
+   "aero": [
+    93,
+    38
+   ],
+   "interior": [
+    58,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2011_Mercedes-Benz_CLS_350_CDi_BlueEFFICIENCY_SP_3.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2011 Mercedes-Benz CLS 350 CDi BlueEFFICIENCY SP 3.0 Front.jpg"
+ },
+ {
+  "version": "mercedes-cls-c218-x218-rest",
+  "file": "mercedes-cls-c218-x218-rest.jpg",
+  "spots": {
+   "grille": [
+    24,
+    57
+   ],
+   "lights": [
+    59,
+    58
+   ],
+   "hood": [
+    40,
+    30
+   ],
+   "bumpers": [
+    35,
+    85
+   ],
+   "wheels": [
+    72,
+    72
+   ],
+   "kit": [
+    87,
+    50
+   ],
+   "interior": [
+    55,
+    15
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_CLS550_(C218)_front.JPG",
+  "credit": "Фото: Tokumeigakarinoaoshima · CC0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-Benz CLS550 (C218) front.JPG"
+ },
+ {
+  "version": "mercedes-cls-c257-pre",
+  "file": "mercedes-cls-c257-pre.jpg",
+  "spots": {
+   "grille": [
+    16,
+    58
+   ],
+   "lights": [
+    40,
+    52
+   ],
+   "hood": [
+    30,
+    40
+   ],
+   "bumpers": [
+    25,
+    82
+   ],
+   "wheels": [
+    54,
+    72
+   ],
+   "kit": [
+    75,
+    55
+   ],
+   "aero": [
+    96,
+    40
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_CLS_(front).jpg",
+  "credit": "Фото: Jason Lawrence · CC BY 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-Benz CLS (front).jpg"
+ },
+ {
+  "version": "mercedes-cls-c257-rest",
+  "file": "mercedes-cls-c257-rest.jpg",
+  "spots": {
+   "grille": [
+    25,
+    60
+   ],
+   "lights": [
+    60,
+    58
+   ],
+   "hood": [
+    40,
+    35
+   ],
+   "bumpers": [
+    40,
+    90
+   ],
+   "wheels": [
+    70,
+    74
+   ],
+   "kit": [
+    92,
+    40
+   ],
+   "interior": [
+    55,
+    15
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_CLS_220_d_Sports_(C257)_front.jpg",
+  "credit": "Фото: Tokumeigakarinoaoshima · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Mercedes-Benz CLS 220 d Sports (C257) front.jpg"
  }
 ]
