@@ -1,0 +1,8 @@
+{% extends "crm/base.html" %}
+{% block title %}Сотрудники{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Сотрудники и роли</h1><a class="btn" href="{% url 'crm:staff_new' %}">Добавить сотрудника</a></div>
+<div class="notice info" style="margin-bottom:14px"><b>Менеджер</b> — обращения, заказы, клиенты. <b>Старший менеджер</b> — плюс изменение цен в заказе и возвраты. <b>Контент-менеджер</b> — каталог, справочник, распродажа, импорт; без доступа к заказам и персональным данным. <b>Администратор</b> — всё, включая настройки, тарифы, скидку и роли.</div>
+<div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>Логин</th><th>Имя</th><th>Роли</th><th>Активен</th><th></th></tr></thead>
+<tbody>{% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.first_name }}</td><td>{% if u.is_superuser %}<span class="tag dark">суперпользователь</span>{% endif %}{% for g in u.groups.all %}<span class="tag">{{ g.name }}</span> {% endfor %}</td><td>{% if u.is_active %}✓{% else %}—{% endif %}</td><td><a href="{% url 'crm:staff_edit' u.pk %}">изменить</a></td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

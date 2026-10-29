@@ -1,0 +1,5 @@
+{% load apex %}<div class="card"><h3>Внутренние комментарии <span class="small muted">— покупатель их не видит</span></h3>
+  <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="comment">
+    <textarea name="text" rows="2" placeholder="Комментарий для коллег"></textarea><button class="btn small">Добавить</button></form>
+  <ul class="timeline" style="margin-top:12px">{% for c in comments %}<li><b>{{ c.author|staff_name }}</b> · <span class="muted">{{ c.created|date:"d.m H:i" }}</span><br>{{ c.text|linebreaksbr }}</li>{% empty %}<li class="muted">Комментариев нет</li>{% endfor %}</ul>
+</div>

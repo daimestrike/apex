@@ -1,0 +1,7 @@
+{% load apex %}{% for s in slots %}{% if s.x is not None %}
+<a class="hotspot is-{{ s.state }}{% if s.x > 70 %} flip{% endif %}{% if s.slot == active_slot %} active{% endif %}" style="left: {{ s.x }}%; top: {{ s.y }}%"
+   href="?cat={{ s.category.slug }}#tuning"
+   aria-label="{{ s.label }}: {% if s.state == 'installed' %}уже заказано{% elif s.state == 'project' %}в проекте{% else %}{{ s.count }} {{ s.count|plural:'деталь,детали,деталей' }}{% endif %}">
+  <i aria-hidden="true"></i><span>{{ s.label }} <b>{% if s.state == 'installed' %}заказано{% elif s.state == 'project' %}в проекте{% else %}{{ s.count }}{% endif %}</b></span>
+</a>
+{% endif %}{% endfor %}

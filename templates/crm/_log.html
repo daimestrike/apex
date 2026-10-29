@@ -1,0 +1,1 @@
+{% load apex %}<div class="card"><h3>История изменений</h3><ul class="timeline">{% for e in log %}<li><span class="muted">{{ e.created|date:"d.m.Y H:i" }}</span> · <b>{{ e.actor|staff_name:"система" }}</b> · {{ e.action }}<br>{{ e.message }}</li>{% empty %}<li class="muted">Записей нет</li>{% endfor %}</ul></div>

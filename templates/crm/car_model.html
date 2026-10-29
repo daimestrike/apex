@@ -1,0 +1,34 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ model }}{% endblock %}
+{% block content %}
+<div class="crm-top"><div><a href="{% url 'crm:car_brand' model.brand_id %}">← {{ model.brand.name }}</a><h1 style="margin:4px 0 0">{{ model }} <span class="status {{ model.status }}">{{ model.get_status_display }}</span></h1></div>{% include "crm/_node_actions.html" with obj=model %}</div>
+<div class="split right">
+  <div class="stack">
+    {% for body, versions, new_form in bodies %}
+    <div class="card">
+      <div class="row between"><h2 style="margin:0">{{ body.code }}{% if body.title %} · {{ body.title }}{% endif %} <span class="small muted">{{ body.years }}</span> <span class="status {{ body.status }}">{{ body.get_status_display }}</span></h2>{% include "crm/_node_actions.html" with obj=body target="body" %}</div>
+      {% for v, vform in versions %}
+      <div class="tree-version">
+        <div>{% if v.image %}<img src="{{ v.image.url }}" alt="{{ v.image_caption }}">{% else %}<div class="picker-image" style="margin:0">Нет изображения — покупатель увидит заглушку</div>{% endif %}
+          <div class="small" style="margin-top:6px"><span class="status {{ v.status }}">{{ v.get_status_display }}</span> {{ v.garage_cars.count }} в гаражах · {{ v.compatibility.count }} товаров</div></div>
+        <div>
+          <form method="post" enctype="multipart/form-data" class="form form-grid">{% csrf_token %}<input type="hidden" name="form" value="version"><input type="hidden" name="body" value="{{ body.pk }}"><input type="hidden" name="id" value="{{ v.pk }}">
+            {% for field in vform %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endfor %}
+            <div class="wide"><button class="btn small">Сохранить версию</button></div></form>
+          {% include "crm/_node_actions.html" with obj=v target="version" %}
+        </div>
+      </div>
+      {% endfor %}
+      <details style="margin-top:12px"><summary><b>+ Добавить версию (рестайлинг) с изображением</b></summary>
+        <form method="post" enctype="multipart/form-data" class="form form-grid" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="form" value="version"><input type="hidden" name="body" value="{{ body.pk }}">
+          {% for field in new_form %}<div>{{ field.label_tag }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}</div>{% endfor %}
+          <div class="wide"><button class="btn small">Добавить версию</button></div></form></details>
+    </div>
+    {% empty %}<div class="card muted">Кузовов пока нет.</div>{% endfor %}
+  </div>
+  <div class="stack">
+    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="form" value="body"><h3>Новый кузов</h3>{{ body_form.as_div }}<button class="btn small">Добавить кузов</button></form>
+    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="form" value="model"><h3>Модельный ряд</h3>{{ form.as_div }}<button class="btn small">Сохранить</button></form>
+  </div>
+</div>
+{% endblock %}

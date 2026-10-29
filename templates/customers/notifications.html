@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Уведомления — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<h1>Уведомления</h1>
+<div class="split">
+  {% include "customers/_nav.html" %}
+  <div class="stack">
+    <div class="card">
+      <div class="row between"><h2>Сообщения</h2>
+        {% if unread_notifications %}<form method="post">{% csrf_token %}<button class="btn small secondary" name="read_all" value="1">Отметить все прочитанными</button></form>{% endif %}</div>
+      {% for n in items %}
+        <a class="notif {% if not n.read_at %}unread{% endif %}" href="{% url 'notification_open' n.pk %}">
+          <span class="tag {% if n.kind == 'sale' %}accent{% elif n.kind == 'stock' %}ok{% elif n.kind == 'order' %}dark{% endif %}">{{ n.get_kind_display }}</span>
+          <span class="grow"><strong>{{ n.title }}</strong><div class="small muted">{{ n.body }}</div></span>
+          <span class="small muted">{{ n.created|date:"d.m H:i" }}</span>
+        </a>
+      {% empty %}<p class="muted">Пока сообщений нет. Добавьте машину в гараж — сообщим о новых совместимых деталях, поступлении и распродаже.</p>{% endfor %}
+    </div>
+    <form method="post" class="card form">{% csrf_token %}
+      <h2>Подписки</h2>
+      <p class="small muted">Сообщения о заказах приходят всегда. Товарные уведомления можно настроить по типам и по машинам.</p>
+      {% for field in sub_form %}<div class="checkbox">{{ field }} {{ field.label_tag }}</div>{% endfor %}
+      {% if cars %}<h3 style="margin-top:14px">Машины</h3>
+        {% for car in cars %}<div class="checkbox"><input type="checkbox" id="car_{{ car.pk }}" name="car_{{ car.pk }}" {% if car.notify %}checked{% endif %}> <label for="car_{{ car.pk }}">{{ car.title }}</label></div>{% endfor %}
+      {% endif %}
+      <p class="small muted">Канал — уведомления в кабинете. Email, Telegram или SMS подключаются после выбора магазином.</p>
+      <button class="btn">Сохранить</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="card empty"><h1>Товар снят с продажи</h1><p class="muted">«{{ product.name }}» больше не продаётся. Посмотрите похожие детали или попросите подобрать замену.</p>
+<div class="row" style="justify-content:center"><a class="btn secondary" href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a><a class="btn" href="{% url 'lead_form' %}?kind=selection&sku={{ product.sku }}">Подобрать замену</a></div></div>
+{% endblock %}

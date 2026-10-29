@@ -1,0 +1,35 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}{{ customer }}{% endblock %}
+{% block content %}
+<div class="crm-top"><div><a href="{% url 'crm:clients' %}">← Клиенты</a><h1 style="margin:4px 0 0">{{ customer }}{% if customer.merged_into %} <span class="tag bad">объединён с #{{ customer.merged_into_id }}</span>{% endif %}</h1></div>
+  <div class="row"><a class="btn secondary" href="{% url 'crm:lead_create' %}?customer={{ customer.pk }}">Обращение</a><a class="btn" href="{% url 'crm:order_create' %}?customer={{ customer.pk }}">Заказ</a></div></div>
+{% if duplicates %}
+<div class="notice warn" style="margin-bottom:14px"><b>Возможные дубликаты</b> — совпадает телефон или email. Объединение только вручную после проверки.
+  {% for d in duplicates %}<form method="post" class="row" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="action" value="merge"><input type="hidden" name="source" value="{{ d.pk }}">
+    <span class="grow"><a href="{% url 'crm:client' d.pk %}">#{{ d.pk }} {{ d }}</a> · {{ d.phone|phone }} · {{ d.email }} · {{ d.orders.count }} зак.{% if d.user_id %} · аккаунт{% endif %}</span>
+    <button class="btn small secondary" data-confirm="Перенести заказы, обращения, машины и накопления #{{ d.pk }} в эту карточку?">Объединить в эту карточку</button></form>{% endfor %}
+</div>{% endif %}
+<div class="split right">
+  <div class="stack">
+    <div class="card table-wrap"><h2>Заказы</h2>
+      <table class="data"><tbody>{% for o in orders %}<tr><td><a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a></td><td>{{ o.created|date:"d.m.Y" }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Нет заказов</td></tr>{% endfor %}</tbody></table></div>
+    <div class="card table-wrap"><h2>Обращения</h2>
+      <table class="data"><tbody>{% for l in leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}">#{{ l.pk }}</a></td><td>{{ l.get_kind_display }}</td><td class="small">{{ l.task|truncatechars:60 }}</td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Нет обращений</td></tr>{% endfor %}</tbody></table></div>
+    <div class="card"><h2>Гараж</h2>
+      <div class="garage-grid">{% for car in cars %}<div class="car-card"><div class="img">{% include "includes/car_image.html" with version=car.version %}</div><div class="body"><b>{{ car.title }}</b><span class="small">{{ car.version.full_name }}{% if car.year %}, {{ car.year }}{% endif %}</span>{% if car.vin %}<span class="small muted">VIN {{ car.vin }}</span>{% endif %}</div></div>{% empty %}<p class="muted">Машин нет</p>{% endfor %}</div></div>
+    <div class="card table-wrap"><h2>Накопления</h2>
+      <p>Оборот: <b>{{ loyalty.turnover|rub|default:"0 ₽" }}</b> · {% if loyalty.percent %}скидка <span class="tag ok">{{ loyalty.percent|floatformat:"-2" }}%</span>{% elif loyalty.is_program_active %}до порога {{ loyalty.remaining|rub }}{% else %}программа не включена{% endif %}</p>
+      <table class="data"><tbody>{% for e in ledger %}<tr><td class="small">{{ e.created|date:"d.m.Y" }}</td><td>{{ e.get_kind_display }}</td><td class="small">{{ e.reason }}{% if e.author %} · {{ e.author.username }}{% endif %}</td><td class="num" style="{% if e.amount < 0 %}color:var(--bad){% endif %}">{{ e.amount|rub }}</td></tr>{% empty %}<tr><td class="muted">Движений нет</td></tr>{% endfor %}</tbody></table>
+      {% if perms_crm.can_admin %}<details style="margin-top:10px"><summary>Ручная корректировка</summary>
+        <form method="post" class="inline-form" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="adjust"><input name="amount" placeholder="Сумма, ₽ (± )" required><input name="reason" placeholder="Причина" required style="min-width:260px"><button class="btn small">Записать</button></form></details>{% endif %}
+    </div>
+  </div>
+  <aside class="stack">
+    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="action" value="edit"><h3>Данные</h3>{{ form.as_div }}
+      {% if customer.user_id %}<p class="small muted">Аккаунт: {{ customer.user.username }}{% if customer.email_confirmed %} · email подтверждён{% endif %}</p>{% endif %}
+      <button class="btn small">Сохранить</button></form>
+    <div class="card"><h3>Адреса</h3>{% for a in addresses %}<p class="small">{{ a }}{% if a.is_default %} <span class="tag ok">основной</span>{% endif %}</p>{% empty %}<p class="muted small">Нет</p>{% endfor %}</div>
+    {% include "crm/_comments.html" %}
+  </aside>
+</div>
+{% endblock %}

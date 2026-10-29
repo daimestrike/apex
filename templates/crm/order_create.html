@@ -1,0 +1,12 @@
+{% extends "crm/base.html" %}
+{% block title %}Новый заказ{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Новый заказ{% if lead %} из обращения #{{ lead.pk }}{% endif %}{% if customer %} для {{ customer }}{% endif %}</h1></div>
+<form method="post" class="card form" style="max-width:820px">{% csrf_token %}
+  {% if customer %}<input type="hidden" name="customer" value="{{ customer.pk }}">{% endif %}
+  {% if lead %}<input type="hidden" name="lead" value="{{ lead.pk }}">{% endif %}
+  <div class="form-grid">{% for field in form %}<div class="{% if field.name == 'lines' or field.name == 'comment' or field.name == 'version' %}wide{% endif %}">{{ field.label_tag }}{{ field.errors }}{{ field }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}</div>{% endfor %}</div>
+  <p class="small muted">Цены и скидка клиента подставляются из каталога. Изменить цену позиции можно в карточке заказа (роль «Старший менеджер»).</p>
+  <button class="btn">Создать заказ</button>
+</form>
+{% endblock %}

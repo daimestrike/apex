@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Подбор детали — {{ shop.company_name }}{% endblock %}
+{% block content %}
+<h1>{% if form.kind.value == 'install' %}Установка{% elif form.kind.value == 'price' %}Запрос цены{% elif form.kind.value == 'compat' %}Проверка совместимости{% else %}Подбор с менеджером{% endif %}</h1>
+<div class="split right">
+  <form method="post" enctype="multipart/form-data" class="card form" data-once>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% if product %}<div class="notice info" style="margin-bottom:14px">Товар: <b>{{ product.name }}</b> ({{ product.sku }})</div>{% endif %}
+    {{ form.sku }}{{ form.source_url }}{{ form.website }}{{ form.version.errors }}
+    <div class="form-grid">
+      <div>{{ form.kind.label_tag }}{{ form.kind }}</div>
+      <div>{{ form.name.label_tag }}{{ form.name.errors }}{{ form.name }}</div>
+      <div>{{ form.phone.label_tag }}{{ form.phone.errors }}{{ form.phone }}</div>
+      <div>{{ form.email.label_tag }}{{ form.email.errors }}{{ form.email }}</div>
+      <div>{{ form.city.label_tag }}{{ form.city }}</div>
+    </div>
+    <h3>Автомобиль</h3>
+    {% include "includes/car_picker.html" with pid="lead" version_field="version" %}
+    <div style="margin-top:12px">{{ form.car_text.label_tag }}{{ form.car_text.errors }}{{ form.car_text }}<span class="helptext">{{ form.car_text.help_text }}</span></div>
+    <div>{{ form.task.label_tag }}{{ form.task.errors }}{{ form.task }}<span class="helptext">{{ form.task.help_text }}</span></div>
+    <div>{{ form.desired_date.label_tag }}{{ form.desired_date }}</div>
+    <div>{{ form.photos.label_tag }}{{ form.photos.errors }}{{ form.photos }}<span class="helptext">До 5 фото JPEG, PNG или WebP, до 5 МБ каждое</span></div>
+    <button class="btn">Отправить заявку</button>
+    <p class="small muted" style="margin-top:10px">VIN не обязателен — менеджер запросит его, если понадобится. Отправляя заявку, вы соглашаетесь на обработку контактных данных для ответа.</p>
+  </form>
+  <aside class="card">
+    <h2>Как это работает</h2>
+    <ol class="small" style="padding-left:18px">
+      <li>Вы описываете машину и задачу — фото по желанию.</li>
+      <li>Менеджер уточняет комплектацию и предлагает детали и работы.</li>
+      <li>После согласования создаём заказ с конкретными позициями и ценами.</li>
+    </ol>
+    <p class="small muted">{{ shop.response_promise }}</p>
+  </aside>
+</div>
+{% endblock %}

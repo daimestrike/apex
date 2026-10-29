@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{% if car %}Машина{% else %}Новая машина{% endif %} — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<h1>{% if car %}{{ car.title }}{% else %}Добавить машину в гараж{% endif %}</h1>
+<div class="split">
+  {% include "customers/_nav.html" %}
+  <form method="post" enctype="multipart/form-data" class="card form" style="max-width:720px">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.version.errors }}
+    {% if car %}<p>Сейчас: <b>{{ car.version.full_name }}</b>. Чтобы сменить кузов, выберите новый ниже.</p>{% endif %}
+    {% include "includes/car_picker.html" with pid="garage" exact=1 version_field="version" selection=None %}
+    {% if car %}<script>document.addEventListener("DOMContentLoaded",function(){var i=document.querySelector("[data-version-input]");if(i&&!i.value)i.value="{{ car.version_id }}";});</script>{% endif %}
+    <div class="form-grid" style="margin-top:16px">
+      <div>{{ form.name.label_tag }}{{ form.name }}<span class="helptext">{{ form.name.help_text }}</span></div>
+      <div>{{ form.year.label_tag }}{{ form.year.errors }}{{ form.year }}</div>
+      <div>{{ form.vin.label_tag }}{{ form.vin.errors }}{{ form.vin }}<span class="helptext">Необязательно, можно добавить позже</span></div>
+      <div>{{ form.photo.label_tag }}{{ form.photo.errors }}{{ form.photo }}<span class="helptext">Необязательно. Без своего фото показываем изображение кузова из справочника.</span></div>
+      <div class="wide checkbox">{{ form.is_primary }} {{ form.is_primary.label_tag }}</div>
+      <div class="wide checkbox">{{ form.notify }} {{ form.notify.label_tag }}</div>
+    </div>
+    <div class="row"><button class="btn" data-picker-submit-off>Сохранить</button><a class="btn secondary" href="{% url 'garage' %}">Отмена</a></div>
+  </form>
+  {% if car %}
+  <form method="post" action="{% url 'garage_delete' car.pk %}" style="grid-column:2">{% csrf_token %}
+    <button class="btn ghost" data-confirm="Удалить машину из гаража? Заказы и история сохранятся.">Удалить машину из гаража</button></form>
+  {% endif %}
+</div>
+{% endblock %}

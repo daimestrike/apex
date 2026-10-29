@@ -1,0 +1,724 @@
+[
+ {
+  "version": "bmw-5-series-f10-pre",
+  "file": "bmw-5-series-f10-pre.jpg",
+  "spots": {
+   "grille": [
+    16,
+    52
+   ],
+   "lights": [
+    40,
+    50
+   ],
+   "hood": [
+    30,
+    33
+   ],
+   "bumpers": [
+    25,
+    75
+   ],
+   "wheels": [
+    58,
+    73
+   ],
+   "kit": [
+    76,
+    55
+   ],
+   "aero": [
+    93,
+    30
+   ],
+   "interior": [
+    62,
+    18
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:White_BMW_5_Series_F10_three-quarter_front_view.jpg",
+  "credit": "Фото: Renée Kools · CC BY 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:White BMW 5 Series F10 three-quarter front view.jpg"
+ },
+ {
+  "version": "bmw-5-series-f10-rest",
+  "file": "bmw-5-series-f10-rest.jpg",
+  "spots": {
+   "grille": [
+    13,
+    57
+   ],
+   "lights": [
+    33,
+    52
+   ],
+   "hood": [
+    30,
+    38
+   ],
+   "bumpers": [
+    26,
+    80
+   ],
+   "wheels": [
+    48,
+    72
+   ],
+   "kit": [
+    70,
+    60
+   ],
+   "aero": [
+    95,
+    28
+   ],
+   "interior": [
+    68,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:BMW_530d_M-Sportpaket_(F10)_%E2%80%93_Frontansicht,_1._September_2013,_M%C3%BCnster.jpg",
+  "credit": "Фото: M 93 · CC BY-SA 3.0 de · Wikimedia Commons (изменено)",
+  "source_title": "File:BMW 530d M-Sportpaket (F10) – Frontansicht, 1. September 2013, Münster.jpg"
+ },
+ {
+  "version": "bmw-5-series-g30-pre",
+  "file": "bmw-5-series-g30-pre.jpg",
+  "spots": {
+   "grille": [
+    12,
+    55
+   ],
+   "lights": [
+    30,
+    53
+   ],
+   "hood": [
+    25,
+    38
+   ],
+   "bumpers": [
+    20,
+    77
+   ],
+   "wheels": [
+    48,
+    76
+   ],
+   "kit": [
+    72,
+    60
+   ],
+   "aero": [
+    95,
+    38
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_BMW_520d_xDrive_M_Sport_Automatic_2.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 BMW 520d xDrive M Sport Automatic 2.0 Front.jpg"
+ },
+ {
+  "version": "bmw-5-series-g30-rest",
+  "file": "bmw-5-series-g30-rest.jpg",
+  "spots": {
+   "grille": [
+    75,
+    56
+   ],
+   "lights": [
+    47,
+    52
+   ],
+   "hood": [
+    60,
+    34
+   ],
+   "bumpers": [
+    68,
+    80
+   ],
+   "wheels": [
+    32,
+    70
+   ],
+   "kit": [
+    13,
+    58
+   ],
+   "interior": [
+    40,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:DSC06129_WD-55,_Ambassador_of_Uruguay_in_Vienna,_BMW_5_Series,_Front_Right,_2023-10.jpg",
+  "credit": "Фото: Aciarium · CC BY 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:DSC06129 WD-55, Ambassador of Uruguay in Vienna, BMW 5 Series, Front Right, 2023-10.jpg"
+ },
+ {
+  "version": "bmw-x5-g05-pre",
+  "file": "bmw-x5-g05-pre.jpg",
+  "spots": {
+   "grille": [
+    20,
+    55
+   ],
+   "lights": [
+    43,
+    52
+   ],
+   "hood": [
+    40,
+    36
+   ],
+   "bumpers": [
+    22,
+    77
+   ],
+   "wheels": [
+    56,
+    78
+   ],
+   "kit": [
+    76,
+    55
+   ],
+   "aero": [
+    72,
+    74
+   ],
+   "interior": [
+    58,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2019_BMW_X5_xDrive30d_M_Sport_Automatic_3.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2019 BMW X5 xDrive30d M Sport Automatic 3.0 Front.jpg"
+ },
+ {
+  "version": "bmw-x5-g05-rest",
+  "file": "bmw-x5-g05-rest.jpg",
+  "spots": {
+   "grille": [
+    19,
+    54
+   ],
+   "lights": [
+    38,
+    48
+   ],
+   "hood": [
+    35,
+    35
+   ],
+   "bumpers": [
+    20,
+    72
+   ],
+   "wheels": [
+    50,
+    72
+   ],
+   "kit": [
+    72,
+    55
+   ],
+   "aero": [
+    66,
+    76
+   ],
+   "interior": [
+    60,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:BMW_G05_LCI_X5_M_Sport_Manhattan_Metallic.jpg",
+  "credit": "Фото: Damian B Oh · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:BMW G05 LCI X5 M Sport Manhattan Metallic.jpg"
+ },
+ {
+  "version": "mercedes-glc-x253-pre",
+  "file": "mercedes-glc-x253-pre.jpg",
+  "spots": {
+   "grille": [
+    84,
+    55
+   ],
+   "lights": [
+    60,
+    53
+   ],
+   "hood": [
+    62,
+    38
+   ],
+   "bumpers": [
+    72,
+    82
+   ],
+   "wheels": [
+    47,
+    77
+   ],
+   "kit": [
+    22,
+    50
+   ],
+   "aero": [
+    25,
+    72
+   ],
+   "interior": [
+    30,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_Mercedes-Benz_GLC_250d_4MATIC_AMG_Line_Premium_Automatic_2.1_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 Mercedes-Benz GLC 250d 4MATIC AMG Line Premium Automatic 2.1 Front.jpg"
+ },
+ {
+  "version": "mercedes-glc-x253-rest",
+  "file": "mercedes-glc-x253-rest.jpg",
+  "spots": {
+   "grille": [
+    7,
+    50
+   ],
+   "lights": [
+    18,
+    51
+   ],
+   "hood": [
+    15,
+    40
+   ],
+   "bumpers": [
+    12,
+    70
+   ],
+   "wheels": [
+    34,
+    73
+   ],
+   "kit": [
+    65,
+    55
+   ],
+   "aero": [
+    62,
+    72
+   ],
+   "interior": [
+    45,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2020_Mercedes-Benz_GLC_300_4MATIC_in_Polar_White,_front_left.jpg",
+  "credit": "Фото: Mr.choppers · CC BY-SA 3.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2020 Mercedes-Benz GLC 300 4MATIC in Polar White, front left.jpg"
+ },
+ {
+  "version": "mercedes-e-class-w213-pre",
+  "file": "mercedes-e-class-w213-pre.jpg",
+  "spots": {
+   "grille": [
+    17,
+    55
+   ],
+   "lights": [
+    37,
+    52
+   ],
+   "hood": [
+    30,
+    37
+   ],
+   "bumpers": [
+    25,
+    75
+   ],
+   "wheels": [
+    51,
+    72
+   ],
+   "kit": [
+    70,
+    58
+   ],
+   "aero": [
+    93,
+    32
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2019_Mercedes-Benz_E220d_SE_Automatic_2.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2019 Mercedes-Benz E220d SE Automatic 2.0 Front.jpg"
+ },
+ {
+  "version": "mercedes-e-class-w213-rest",
+  "file": "mercedes-e-class-w213-rest.jpg",
+  "spots": {
+   "grille": [
+    8,
+    58
+   ],
+   "lights": [
+    25,
+    54
+   ],
+   "hood": [
+    20,
+    40
+   ],
+   "bumpers": [
+    15,
+    78
+   ],
+   "wheels": [
+    40,
+    73
+   ],
+   "kit": [
+    65,
+    55
+   ],
+   "aero": [
+    96,
+    30
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2021_Mercedes-Benz_E_200_front.jpg",
+  "credit": "Фото: LuvsMG481 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2021 Mercedes-Benz E 200 front.jpg"
+ },
+ {
+  "version": "lixiang-l7-single",
+  "file": "lixiang-l7-single.jpg",
+  "spots": {
+   "grille": [
+    80,
+    78
+   ],
+   "lights": [
+    78,
+    46
+   ],
+   "hood": [
+    66,
+    34
+   ],
+   "bumpers": [
+    60,
+    88
+   ],
+   "wheels": [
+    46,
+    77
+   ],
+   "kit": [
+    18,
+    55
+   ],
+   "aero": [
+    18,
+    72
+   ],
+   "interior": [
+    40,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2025_Lixiang_L7_silver_front.jpg",
+  "credit": "Фото: Throwawayacc222 · CC0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2025 Lixiang L7 silver front.jpg"
+ },
+ {
+  "version": "toyota-camry-xv70-pre",
+  "file": "toyota-camry-xv70-pre.jpg",
+  "spots": {
+   "grille": [
+    15,
+    70
+   ],
+   "lights": [
+    35,
+    47
+   ],
+   "hood": [
+    25,
+    40
+   ],
+   "bumpers": [
+    20,
+    85
+   ],
+   "wheels": [
+    48,
+    75
+   ],
+   "kit": [
+    68,
+    58
+   ],
+   "aero": [
+    96,
+    30
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_Toyota_Camry_XLE_front_(2)_3.16.18.jpg",
+  "credit": "Фото: Kevauto · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 Toyota Camry XLE front (2) 3.16.18.jpg"
+ },
+ {
+  "version": "toyota-camry-xv70-rest",
+  "file": "toyota-camry-xv70-rest.jpg",
+  "spots": {
+   "grille": [
+    85,
+    67
+   ],
+   "lights": [
+    68,
+    50
+   ],
+   "hood": [
+    65,
+    38
+   ],
+   "bumpers": [
+    72,
+    79
+   ],
+   "wheels": [
+    55,
+    72
+   ],
+   "kit": [
+    30,
+    55
+   ],
+   "interior": [
+    40,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Toyota_Camry_Ascent_Hybrid_facelift,_2021_front.jpg",
+  "credit": "Фото: EurovisionNim · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Toyota Camry Ascent Hybrid facelift, 2021 front.jpg"
+ },
+ {
+  "version": "porsche-cayenne-9y0-pre",
+  "file": "porsche-cayenne-9y0-pre.jpg",
+  "spots": {
+   "grille": [
+    85,
+    60
+   ],
+   "lights": [
+    58,
+    44
+   ],
+   "hood": [
+    60,
+    34
+   ],
+   "bumpers": [
+    70,
+    75
+   ],
+   "wheels": [
+    48,
+    74
+   ],
+   "kit": [
+    25,
+    50
+   ],
+   "aero": [
+    25,
+    70
+   ],
+   "interior": [
+    35,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2018_Porsche_Cayenne_V8_Turbo_Tiptronic_4.0_Front.jpg",
+  "credit": "Фото: Vauxford · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2018 Porsche Cayenne V8 Turbo Tiptronic 4.0 Front.jpg"
+ },
+ {
+  "version": "porsche-cayenne-9y0-rest",
+  "file": "porsche-cayenne-9y0-rest.jpg",
+  "spots": {
+   "grille": [
+    65,
+    70
+   ],
+   "lights": [
+    46,
+    44
+   ],
+   "hood": [
+    60,
+    33
+   ],
+   "bumpers": [
+    55,
+    82
+   ],
+   "wheels": [
+    29,
+    78
+   ],
+   "kit": [
+    12,
+    50
+   ],
+   "interior": [
+    35,
+    25
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Porsche_Cayenne,_Auto_2024,_Zurich_(PANA0862).jpg",
+  "credit": "Фото: Matti Blume · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Porsche Cayenne, Auto 2024, Zurich (PANA0862).jpg"
+ },
+ {
+  "version": "zeekr-001-pre",
+  "file": "zeekr-001-pre.jpg",
+  "spots": {
+   "grille": [
+    12,
+    64
+   ],
+   "lights": [
+    49,
+    55
+   ],
+   "hood": [
+    30,
+    47
+   ],
+   "bumpers": [
+    30,
+    85
+   ],
+   "wheels": [
+    67,
+    75
+   ],
+   "kit": [
+    86,
+    55
+   ],
+   "aero": [
+    86,
+    72
+   ],
+   "interior": [
+    55,
+    28
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2022_Zeekr_001_(front).jpg",
+  "credit": "Фото: User3204 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2022 Zeekr 001 (front).jpg"
+ },
+ {
+  "version": "zeekr-001-rest",
+  "file": "zeekr-001-rest.jpg",
+  "spots": {
+   "grille": [
+    78,
+    68
+   ],
+   "lights": [
+    63,
+    63
+   ],
+   "hood": [
+    55,
+    40
+   ],
+   "bumpers": [
+    65,
+    85
+   ],
+   "wheels": [
+    37,
+    74
+   ],
+   "kit": [
+    12,
+    50
+   ],
+   "interior": [
+    40,
+    18
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:Zeekr_001_(front),_Dongguan_13_June_2024.jpg",
+  "credit": "Фото: メイド理世 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:Zeekr 001 (front), Dongguan 13 June 2024.jpg"
+ },
+ {
+  "version": "kia-k5-dl3-pre",
+  "file": "kia-k5-dl3-pre.jpg",
+  "spots": {
+   "grille": [
+    12,
+    55
+   ],
+   "lights": [
+    28,
+    50
+   ],
+   "hood": [
+    25,
+    38
+   ],
+   "bumpers": [
+    12,
+    75
+   ],
+   "wheels": [
+    45,
+    72
+   ],
+   "kit": [
+    70,
+    58
+   ],
+   "aero": [
+    96,
+    30
+   ],
+   "interior": [
+    60,
+    22
+   ]
+  },
+  "url": "https://commons.wikimedia.org/wiki/File:2021_Kia_K5_GT-Line,_front_left,_09-09-2023.jpg",
+  "credit": "Фото: MercurySable99 · CC BY-SA 4.0 · Wikimedia Commons (изменено)",
+  "source_title": "File:2021 Kia K5 GT-Line, front left, 09-09-2023.jpg"
+ }
+]

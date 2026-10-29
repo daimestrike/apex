@@ -1,0 +1,27 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Сводка{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Сводка</h1><span class="muted">{{ now|date:"d E Y, H:i" }}</span></div>
+<div class="stats">
+  {% if perms_crm.can_sales %}
+  <a class="stat" href="{% url 'crm:leads' %}?status=new"><b>{{ new_leads }}</b><span>новых обращений</span></a>
+  <a class="stat" href="{% url 'crm:orders' %}?status=new"><b>{{ new_orders }}</b><span>заказов ждут проверки</span></a>
+  <a class="stat" href="{% url 'crm:orders' %}?pay=awaiting"><b>{{ awaiting_payment }}</b><span>ожидают оплаты</span></a>
+  <div class="stat"><b style="{% if overdue %}color:var(--bad){% endif %}">{{ overdue }}</b><span>просрочено следующих действий</span></div>
+  <a class="stat" href="{% url 'crm:partners' %}?status=new"><b>{{ partners_new }}</b><span>заявок партнёров</span></a>
+  <a class="stat" href="{% url 'crm:outbox' %}?failed=1"><b style="{% if outbox_failed %}color:var(--bad){% endif %}">{{ outbox_failed }}</b><span>ошибок отправки</span></a>
+  {% endif %}
+  {% if perms_crm.can_content %}
+  <a class="stat" href="{% url 'crm:products' %}?publication=draft"><b>{{ drafts }}</b><span>черновиков товаров</span></a>
+  <a class="stat" href="{% url 'crm:products' %}?publication=published&sale_mode=in_stock"><b style="{% if zero_stock %}color:var(--warn){% endif %}">{{ zero_stock }}</b><span>в наличии с нулевым остатком</span></a>
+  {% endif %}
+</div>
+{% if perms_crm.can_sales %}
+<div class="grid two" style="margin-top:20px">
+  <div class="card table-wrap"><h2>Последние заказы</h2>
+    <table class="data"><tbody>{% for o in recent_orders %}<tr><td><a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a><div class="small muted">{{ o.created|date:"d.m H:i" }}</div></td><td>{{ o.name }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card table-wrap"><h2>Последние обращения</h2>
+    <table class="data"><tbody>{% for l in recent_leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}">#{{ l.pk }}</a> {{ l.get_kind_display }}<div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td><td>{{ l.name }}<div class="small muted">{{ l.car_display }}</div></td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Пока нет</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+{% endblock %}

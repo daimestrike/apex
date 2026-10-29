@@ -1,0 +1,53 @@
+{% load static %}<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}CRM{% endblock %} · {{ shop.company_name }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=21"></head>
+<body class="crm">
+<div class="crm-shell">
+  <aside class="crm-side">
+    <a class="logo" href="{% url 'crm:dashboard' %}"><span></span>{{ shop.company_name }} CRM</a>
+    {% with n=request.resolver_match.url_name %}
+    <a href="{% url 'crm:dashboard' %}" class="{% if n == 'dashboard' %}active{% endif %}">Сводка</a>
+    {% if perms_crm.can_sales %}
+    <h5>Продажи</h5>
+    <a href="{% url 'crm:leads' %}" class="{% if n == 'leads' or n == 'lead' %}active{% endif %}">Обращения</a>
+    <a href="{% url 'crm:orders' %}" class="{% if n == 'orders' or n == 'order' or n == 'order_create' %}active{% endif %}">Заказы</a>
+    <a href="{% url 'crm:clients' %}" class="{% if n == 'clients' or n == 'client' %}active{% endif %}">Клиенты</a>
+    <a href="{% url 'crm:partners' %}" class="{% if n == 'partners' or n == 'partner' %}active{% endif %}">Заявки партнёров</a>
+    <a href="{% url 'crm:outbox' %}" class="{% if n == 'outbox' %}active{% endif %}">Очередь отправки</a>
+    {% endif %}
+    {% if perms_crm.can_content %}
+    <h5>Каталог</h5>
+    <a href="{% url 'crm:products' %}" class="{% if n == 'products' or n == 'product_edit' or n == 'product_new' %}active{% endif %}">Товары</a>
+    <a href="{% url 'crm:cars' %}" class="{% if n|slice:':3' == 'car' %}active{% endif %}">Справочник авто</a>
+    <a href="{% url 'crm:sale' %}" class="{% if n|slice:':4' == 'sale' %}active{% endif %}">Распродажа</a>
+    <a href="{% url 'crm:simple' 'categories' %}">Категории</a>
+    <a href="{% url 'crm:simple' 'manufacturers' %}">Производители</a>
+    <a href="{% url 'crm:simple' 'synonyms' %}">Синонимы поиска</a>
+    <a href="{% url 'crm:import' %}" class="{% if n == 'import' %}active{% endif %}">Импорт</a>
+    {% endif %}
+    {% if perms_crm.can_admin %}
+    <h5>Настройки</h5>
+    <a href="{% url 'crm:simple' 'cities' %}">Города</a>
+    <a href="{% url 'crm:simple' 'tariffs' %}">Тарифы доставки</a>
+    <a href="{% url 'crm:discount' %}" class="{% if n == 'discount' %}active{% endif %}">Накопительная скидка</a>
+    <a href="{% url 'crm:settings' %}" class="{% if n == 'settings' %}active{% endif %}">Магазин</a>
+    <a href="{% url 'crm:staff' %}" class="{% if n|slice:':5' == 'staff' %}active{% endif %}">Сотрудники и роли</a>
+    <a href="{% url 'crm:analytics' %}" class="{% if n == 'analytics' %}active{% endif %}">Аналитика</a>
+    <a href="{% url 'crm:audit' %}" class="{% if n == 'audit' %}active{% endif %}">Журнал действий</a>
+    {% endif %}
+    {% endwith %}
+    <h5>{{ user.first_name|default:user.username }}</h5>
+    <a href="{% url 'home' %}" target="_blank">Открыть сайт ↗</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost" style="color:#d5d7dc">Выйти</button></form>
+  </aside>
+  <main class="crm-main">
+    {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script src="{% static 'js/apex.js' %}?v=6"></script>
+</body></html>

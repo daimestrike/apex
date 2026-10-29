@@ -1,0 +1,8 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Журнал действий{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Журнал действий</h1></div>
+<div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>Когда</th><th>Кто</th><th>Объект</th><th>Действие</th><th>Описание</th></tr></thead>
+<tbody>{% for e in page %}<tr><td class="small">{{ e.created|date:"d.m.Y H:i:s" }}</td><td>{{ e.actor|staff_name:"система" }}</td><td><a href="?type={{ e.object_type }}">{{ e.object_type }}</a> #{{ e.object_id }}</td><td>{{ e.action }}</td><td class="small">{{ e.message }}</td></tr>{% endfor %}</tbody></table></div>
+{% include "includes/pagination.html" %}
+{% endblock %}

@@ -1,0 +1,15 @@
+{% load apex static %}<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Тестовая оплата</title>
+<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=6"><meta name="robots" content="noindex"></head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:16px">
+<div class="card" style="max-width:420px;width:100%">
+  <p class="tag warn">Тестовый платёжный провайдер</p>
+  <h1 style="font-size:22px;margin-top:10px">{{ remote.description }}</h1>
+  <p class="price-now" style="font-size:32px">{{ remote.amount|rub }}</p>
+  <p class="small muted">Сумма передана сервером магазина. Настоящие карточные данные здесь не вводятся и через магазин не проходят.</p>
+  {% if remote.status == 'pending' %}
+  <form method="post" class="stack">{% csrf_token %}
+    <button class="btn block" name="result" value="success">Оплатить успешно</button>
+    <button class="btn secondary block" name="result" value="fail">Отклонить платёж</button>
+  </form>
+  {% else %}<p>Платёж уже обработан: {{ remote.status }}.</p><a class="btn block" href="{{ remote.return_url }}">Вернуться в магазин</a>{% endif %}
+</div></body></html>

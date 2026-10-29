@@ -1,0 +1,13 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ brand.name }}{% endblock %}
+{% block content %}
+<div class="crm-top"><div><a href="{% url 'crm:cars' %}">← Справочник</a><h1 style="margin:4px 0 0">{{ brand.name }} <span class="status {{ brand.status }}">{{ brand.get_status_display }}</span></h1></div>{% include "crm/_node_actions.html" with obj=brand %}</div>
+<div class="split right">
+  <div class="stack">
+    <div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>Модельный ряд</th><th class="num">Кузовов</th><th>Статус</th></tr></thead>
+      <tbody>{% for m in models %}<tr><td><a href="{% url 'crm:car_model' m.pk %}"><b>{{ m.name }}</b></a></td><td class="num">{{ m.n_bodies }}</td><td><span class="status {{ m.status }}">{{ m.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Моделей нет</td></tr>{% endfor %}</tbody></table></div>
+    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="form" value="model"><h3>Новый модельный ряд</h3>{{ model_form.as_div }}<button class="btn small">Добавить</button></form>
+  </div>
+  <form method="post" enctype="multipart/form-data" class="card form">{% csrf_token %}<input type="hidden" name="form" value="brand"><h3>Марка</h3>{{ form.as_div }}<button class="btn small">Сохранить</button></form>
+</div>
+{% endblock %}

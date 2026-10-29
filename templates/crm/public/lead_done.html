@@ -1,0 +1,2 @@
+{% extends "base.html" %}
+{% block content %}<div class="card empty"><h1>Заявка #{{ lead.pk }} принята</h1><p>{{ shop.response_promise }}</p><a class="btn" href="{% url 'parts' %}">Вернуться в каталог</a></div>{% endblock %}

@@ -1,0 +1,142 @@
+{% extends "base.html" %}{% load apex %}
+{% block title %}Мой гараж — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="garage" data-garage {% if selected %}data-car="{{ selected.pk }}"{% endif %}
+     {% if prev_car %}data-prev="{% url 'garage_select' prev_car.pk %}" data-next="{% url 'garage_select' next_car.pk %}"{% endif %}>
+  <header class="garage__head">
+    <div>
+      <h1>Гараж</h1>
+      {% if cars %}<p class="muted">{{ cars|length }} {{ cars|length|plural:"машина,машины,машин" }} · детали, проект тюнинга и уведомления для каждой</p>{% endif %}
+    </div>
+    {% include "customers/_nav.html" with horizontal=True %}
+  </header>
+
+  {% if cars %}
+  <nav class="carpick" aria-label="Машины в гараже">
+    {% for car in cars %}
+    <a href="{% url 'garage_select' car.pk %}" class="carpick__item{% if car.pk == selected.pk %} active{% endif %}" {% if car.pk == selected.pk %}aria-current="true"{% endif %}>
+      <span class="carpick__img">{% if car.photo %}<img src="{{ car.photo.url }}" alt="">{% elif car.version.photo %}<img class="real" src="{{ car.version.photo.url }}" alt="">{% else %}{% include "includes/car_image.html" with version=car.version %}{% endif %}</span>
+      <span class="carpick__name">{{ car.version.body.model.name }} {{ car.version.body.code }}</span>
+      <span class="carpick__sub">{{ car.name|default:car.version.get_restyling_display }}</span>
+    </a>
+    {% endfor %}
+    <a href="{% url 'garage_add' %}" class="carpick__item add"><span class="carpick__plus" aria-hidden="true">+</span><span class="carpick__name">Добавить</span><span class="carpick__sub">без ограничений</span></a>
+  </nav>
+  {% endif %}
+
+  {% if selected %}
+  {% with v=selected.version %}
+  <div class="garage__grid">
+    <section class="garage__stage" aria-label="Выбранная машина">
+      <div class="garage__title">
+        <p class="eyebrow">{{ v.brand.name }}{% if selected.name %} · {{ selected.name }}{% endif %}{% if selected.is_primary %} · основная{% endif %}</p>
+        <h2>{{ v.body.model.name }} <span>{{ v.body.code }}</span></h2>
+        <p class="muted">{% if v.body.title %}{{ v.body.title }} · {% endif %}{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}{% if selected.year %} · {{ selected.year }} г.{% endif %}{% if selected.vin %} · VIN ···{{ selected.vin|slice:"-4:" }}{% endif %}</p>
+        <p class="garage__meta">
+          {% if not selected.notify %}Уведомления выключены · {% endif %}{% if not v.is_selectable %}<span class="warn-text">Кузов в архиве справочника</span> · {% endif %}
+          <a class="link-more" href="{% url 'garage_edit' selected.pk %}">Настроить машину</a>
+        </p>
+      </div>
+      <div class="garage__car">
+        {% if prev_car %}<a class="round-btn prev" href="{% url 'garage_select' prev_car.pk %}" aria-label="Предыдущая машина: {{ prev_car.title }}">‹</a>{% endif %}
+        {% include "includes/car_stage.html" with version=v photo=selected.photo alt=selected.title real=True %}
+        {% if next_car %}<a class="round-btn next" href="{% url 'garage_select' next_car.pk %}" aria-label="Следующая машина: {{ next_car.title }}">›</a>{% endif %}
+      </div>
+      {% if slots and not selected.photo %}
+      <div class="legend" aria-hidden="true"><span><i class="installed"></i>Заказано</span><span><i class="project"></i>В проекте</span><span><i class="free"></i>Есть детали — нажмите точку</span></div>
+      {% endif %}
+    </section>
+
+    <aside class="garage__side">
+      <section class="panel">
+        <div class="panel__head"><h3>Прокачка</h3><b class="big-num">{{ tune.pct }}<small>%</small></b></div>
+        {% if tune.of %}
+        <ul class="meters">
+          {% for g in groups %}{% if g.of %}
+          <li><span>{{ g.label }}</span><b>{{ g.done }} из {{ g.of }}</b><span class="meter"><span style="width: {{ g.pct }}%"></span></span></li>
+          {% endif %}{% endfor %}
+        </ul>
+        {% else %}<p class="muted small">Для этого кузова пока нет деталей по зонам — <a href="{% url 'lead_form' %}?kind=selection">запросите подбор</a>.</p>{% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel__head"><h3>Проект {{ v.body.code }}</h3>{% if project.items %}<span class="count">{{ project.qty }}</span>{% endif %}</div>
+        {% if project.items %}
+        <ul class="bag">
+          {% for item in project.items %}
+          <li>
+            <span class="bag__img">{% with cover=item.product.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="">{% endif %}{% endwith %}</span>
+            <span class="bag__text"><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a>
+              <small>{% with price=item.product.current_price %}{% if price %}{{ price|rub }}{% else %}цена по запросу{% endif %}{% endwith %} · {% if item.product.sale_mode == 'on_order' %}под заказ{% else %}в наличии{% endif %}</small></span>
+            <form method="post" action="{% url 'project_toggle' selected.pk item.product_id %}">{% csrf_token %}
+              <input type="hidden" name="action" value="remove"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="bag__remove" aria-label="Убрать «{{ item.product.name }}» из проекта">Убрать</button></form>
+          </li>
+          {% endfor %}
+        </ul>
+        {% for d in project.missing %}
+        <div class="note warn">
+          <span>Для «{{ d.product.name }}» обязательно нужна деталь «{{ d.depends_on.name }}»{% if d.reason %} — {{ d.reason }}{% endif %}.</span>
+          <form method="post" action="{% url 'project_toggle' selected.pk d.depends_on_id %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="pill small">Добавить</button></form>
+        </div>
+        {% endfor %}
+        {% for item in project.unavailable %}<div class="note">«{{ item.product.name }}» больше не продаётся для этой машины — в корзину не попадёт.</div>{% endfor %}
+        <dl class="summary">
+          <div><dt>Срок</dt><dd>{% if project.all_in_stock %}Всё в наличии{% elif project.eta_days %}до {{ project.eta_days }} дней{% else %}уточнит менеджер{% endif %}</dd></div>
+          <div class="total"><dt>Итого</dt><dd>{{ project.total|rub }}{% if not project.priced %} <small>+ позиции по запросу</small>{% endif %}</dd></div>
+        </dl>
+        <form method="post" action="{% url 'project_to_cart' selected.pk %}" data-once>{% csrf_token %}
+          <button class="btn block">Собрать в корзину</button></form>
+        <p class="muted small center">Скидки, доставка и проверка совместимости — при оформлении.</p>
+        {% else %}
+        <p class="muted small">Соберите тюнинг под эту машину: нажмите точку на кузове или «Добавить в проект» у детали. Потом весь проект — в корзину одной кнопкой.</p>
+        <a class="btn secondary block" href="#tuning">Выбрать детали</a>
+        {% endif %}
+        {% if ordered %}
+        <details class="history">
+          <summary>Уже заказано: {{ ordered_qty }} · {{ ordered_total|rub }}</summary>
+          <ul>{% for item in ordered %}<li><a href="{% url 'account_order' item.order.number %}">{{ item.name }}</a><span>{{ item.order.get_status_display|lower }}</span></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      </section>
+    </aside>
+  </div>
+  {% endwith %}
+
+  <section class="garage__shop" id="tuning">
+    <div class="section-title">
+      <div>
+        <h2>Тюнинг для {{ selected.version.body.model.name }} {{ selected.version.body.code }}</h2>
+        <p class="muted">{{ showcase.total }} {{ showcase.total|plural:"деталь подходит,детали подходят,деталей подходят" }} · {{ showcase.in_stock }} в наличии{% if showcase.sale %} · {{ showcase.sale }} на распродаже{% endif %}</p>
+      </div>
+      {% if showcase.total %}<a class="link-more" href="{{ showcase.links.parts }}">Весь каталог для машины</a>{% endif %}
+    </div>
+    <nav class="filters-pills" aria-label="Разделы тюнинга">
+      <a href="?#tuning" class="{% if not tab %}active{% endif %}">Всё <small>{{ showcase.total }}</small></a>
+      {% for c, n, state in menu %}
+      <a href="?cat={{ c.slug }}#tuning" class="is-{{ state }}{% if tab == c.slug %} active{% endif %}">{% if state != 'free' %}<i aria-hidden="true"></i>{% endif %}{{ c.name }} <small>{{ n }}</small></a>
+      {% endfor %}
+      {% if showcase.sale %}<a href="?cat=sale#tuning" class="{% if tab == 'sale' %}active{% endif %}">Распродажа <small>{{ showcase.sale }}</small></a>{% endif %}
+    </nav>
+    {% if shelf %}
+    <div class="gparts">{% for p in shelf %}{% include "includes/garage_part.html" %}{% endfor %}</div>
+    {% if active_category %}<p class="center"><a class="link-more" href="{{ active_category.get_absolute_url }}?{{ selection.querystring }}">Все «{{ active_category.name }}» для этой машины в каталоге</a></p>{% endif %}
+    {% else %}
+    <div class="card empty">
+      <p>Пока нет позиций с подтверждённой совместимостью для этого кузова.</p>
+      <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор у менеджера</a>
+    </div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="garage__empty">
+    {% include "includes/car_stage.html" with version=None %}
+    <h2>Поставьте машину в гараж</h2>
+    <p class="muted">Покажем детали, которые на неё встают, соберём проект тюнинга и сообщим о новинках именно для неё.</p>
+    <a class="btn" href="{% url 'garage_add' %}">Добавить машину</a>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

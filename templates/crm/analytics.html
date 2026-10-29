@@ -1,0 +1,14 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Аналитика{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Аналитика</h1><div class="chips"><a class="chip {% if days == 7 %}active{% endif %}" href="?days=7">7 дней</a><a class="chip {% if days == 30 %}active{% endif %}" href="?days=30">30 дней</a><a class="chip {% if days == 90 %}active{% endif %}" href="?days=90">90 дней</a></div></div>
+<p class="muted small">Серверные события без персональных данных: телефон, VIN, адрес и фото сюда не передаются. Оплата учитывается один раз — после подтверждения провайдером.</p>
+<div class="stats" style="margin-bottom:16px"><div class="stat"><b>{{ orders_count }}</b><span>заказов</span></div><div class="stat"><b>{{ revenue|rub|default:"0 ₽" }}</b><span>оплачено (товары)</span></div></div>
+<div class="grid two">
+  <div class="card table-wrap"><h2>Воронка</h2><table class="data"><thead><tr><th>Шаг</th><th class="num">Событий</th><th class="num">Посетителей</th></tr></thead><tbody>{% for name, n, v in funnel %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td><td class="num">{{ v }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card table-wrap"><h2>Все события</h2><table class="data"><tbody>{% for name, n in counts %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% empty %}<tr><td class="muted">Нет данных</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card table-wrap"><h2>Пустые поиски</h2><table class="data"><tbody>{% for q, n in empty %}<tr><td>{{ q }}</td><td class="num">{{ n }}</td></tr>{% empty %}<tr><td class="muted">Нет</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card table-wrap"><h2>Просматриваемые SKU</h2><table class="data"><tbody>{% for sku, n in top_skus %}<tr><td>{{ sku }}</td><td class="num">{{ n }}</td></tr>{% empty %}<tr><td class="muted">Нет</td></tr>{% endfor %}</tbody></table></div>
+  <div class="card table-wrap"><h2>Источники заказов</h2><table class="data"><tbody>{% for s, n in sources %}<tr><td>{{ s|default:"прямые / без UTM" }}</td><td class="num">{{ n }}</td></tr>{% empty %}<tr><td class="muted">Нет</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

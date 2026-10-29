@@ -1,0 +1,30 @@
+{% extends "crm/base.html" %}
+{% block title %}Импорт каталога{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Импорт каталога</h1></div>
+{% if report %}
+<div class="card" style="margin-bottom:16px"><h2>Отчёт</h2><p>Создано: <b>{{ report.created }}</b> · обновлено: <b>{{ report.updated }}</b> · отклонено: <b>{{ report.rejected }}</b></p>
+  <table class="data"><thead><tr><th>Строка</th><th>SKU</th><th>Результат</th><th>Ошибки и предупреждения</th></tr></thead>
+  <tbody>{% for r in report.rows %}<tr><td>{{ r.line }}</td><td>{{ r.sku }}</td><td><span class="status {% if r.result == 'отклонена' %}rejected{% else %}accepted{% endif %}">{{ r.result }}</span></td><td class="small">{{ r.errors|join:"; " }} {{ r.warnings|join:"; " }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% if preview %}
+<div class="card" style="margin-bottom:16px">
+  <h2>Предварительный результат</h2>
+  <p>Будет применено строк: <b>{{ preview.ok }}</b>, отклонено: <b style="color:var(--bad)">{{ preview.bad }}</b>. Пустые ячейки: {% if preview.empty_mode == 'clear' %}очищать{% else %}не трогать{% endif %}.</p>
+  {% if preview.unknown_columns %}<div class="notice warn">Колонки будут проигнорированы: {{ preview.unknown_columns|join:", " }}</div>{% endif %}
+  <div class="table-wrap"><table class="data"><thead><tr><th>Строка</th><th>SKU</th><th>Действие</th><th>Поля</th><th>Ошибки</th></tr></thead>
+  <tbody>{% for r in preview.rows %}<tr><td>{{ r.line }}</td><td>{{ r.sku }}</td><td>{% if r.errors %}<span class="status rejected">отклонена</span>{% elif r.action == 'create' %}<span class="status new">создать</span>{% else %}<span class="status accepted">обновить</span>{% endif %}</td>
+    <td class="small">{% for k, v in r.changes.items %}{{ k }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="small" style="color:var(--bad)">{{ r.errors|join:"; " }}</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" class="row" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="token" value="{{ preview.token }}"><button class="btn" name="apply" value="1" {% if not preview.ok %}disabled{% endif %}>Применить {{ preview.ok }} строк</button><a class="btn secondary" href="{% url 'crm:import' %}">Отмена</a></form>
+</div>
+{% endif %}
+<div class="split right">
+  <form method="post" enctype="multipart/form-data" class="card form">{% csrf_token %}{{ form.as_div }}<button class="btn">Проверить файл</button>
+    <p class="small muted" style="margin-top:10px">Сначала показывается предварительный результат — в базу ничего не пишется до подтверждения. Повтор того же файла обновляет товары по SKU, не создавая дубликаты.</p></form>
+  <div class="card small"><h3>Колонки</h3>
+    <p><b>sku</b> — обязательно. Для нового товара также <b>name</b> и <b>category</b> (URL категории).</p>
+    <p>section (запчасти / боди кит), sale_mode (в наличии / под заказ), unit (шт / пара / комплект), price, old_price (₽), stock, lead_time, manufacturer, material, finish, description, kit_contents (через |), supplier_article, synonyms, pack_weight_g, pack_length_cm, compat (коды версий кузова через ;), publication (опубликован / черновик / скрыт).</p>
+    <p>Колонки, которых нет в файле, не изменяются. Опубликовать можно только товар с фото и совместимостью — иначе он останется черновиком с предупреждением.</p>
+  </div>
+</div>
+{% endblock %}

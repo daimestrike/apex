@@ -1,0 +1,9 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ cfg.title }}{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>{{ cfg.title }}</h1><a class="btn" href="{% url 'crm:simple_new' kind %}">Добавить</a></div>
+<div class="card table-wrap"><table class="data">
+  <thead><tr>{% for a, label in cfg.columns %}<th>{{ label }}</th>{% endfor %}<th></th></tr></thead>
+  <tbody>{% for obj, values in rows %}<tr>{% for v in values %}<td>{% if v is True %}✓{% elif v is False %}—{% else %}{{ v }}{% endif %}</td>{% endfor %}<td><a href="{% url 'crm:simple_edit' kind obj.pk %}">изменить</a></td></tr>
+  {% empty %}<tr><td class="muted">Пусто</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

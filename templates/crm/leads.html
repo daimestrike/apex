@@ -1,0 +1,25 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Обращения{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Обращения</h1><a class="btn" href="{% url 'crm:lead_create' %}">Новое обращение</a></div>
+<div class="chips" style="margin-bottom:12px">
+  <a class="chip {% if not request.GET.status and not request.GET.all %}active{% endif %}" href="?">В работе</a>
+  {% for v, l, n in statuses %}<a class="chip {% if request.GET.status == v %}active{% endif %}" href="?status={{ v }}">{{ l }} · {{ n }}</a>{% endfor %}
+  <a class="chip {% if request.GET.all %}active{% endif %}" href="?all=1">Все</a>
+</div>
+<form class="filters-bar"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Имя, телефон, SKU">
+  <select name="kind" data-autosubmit><option value="">Все типы</option>{% for v, l in kinds %}<option value="{{ v }}" {% if request.GET.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}<button class="btn secondary small">Найти</button></form>
+<div class="card table-wrap" style="padding:0"><table class="data">
+  <thead><tr><th>#</th><th>Тип</th><th>Клиент</th><th>Автомобиль</th><th>Задача</th><th>Этап</th><th>Ответственный</th></tr></thead>
+  <tbody>{% for l in page %}<tr>
+    <td><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a><div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td>
+    <td>{{ l.get_kind_display }}{% if l.sku %}<div class="small muted">{{ l.sku }}</div>{% endif %}</td>
+    <td>{{ l.name }}<div class="small muted">{{ l.phone }}</div></td>
+    <td class="small">{{ l.car_display|default:"—" }}</td>
+    <td class="small">{{ l.task|truncatechars:80 }}</td>
+    <td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td>
+    <td>{{ l.assignee|staff_name }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="muted">Обращений нет</td></tr>{% endfor %}</tbody></table></div>
+{% include "includes/pagination.html" %}
+{% endblock %}

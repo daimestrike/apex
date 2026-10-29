@@ -1,0 +1,479 @@
+"""CRM: рабочее место сотрудников — заказы, обращения, клиенты, партнёры, очередь, аналитика."""
+from datetime import timedelta
+
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from core.models import AnalyticsEvent, AuditLog, Outbox
+from core.services import audit, deliver, format_rub, normalize_phone, rub_to_kop
+from crm import forms as f
+from crm.models import Lead, PartnerApplication, StaffComment
+from crm.permissions import can_admin, can_prices, can_sales, require
+from crm.services import create_manual_order, merge_customers, possible_duplicates
+from customers.models import Customer, LoyaltyEntry
+from customers.services import loyalty_state, notify_order
+from orders import services as order_services
+from orders.models import Order, OrderItem, OrderStatus, PaymentStatus, PaymentTerms
+from orders.payments import reconcile
+from orders.services import OrderError
+
+
+def _page(request, qs, size=30):
+    return Paginator(qs, size).get_page(request.GET.get("page"))
+
+
+def _comments(obj_type, obj_id):
+    return StaffComment.objects.filter(object_type=obj_type, object_id=str(obj_id)).select_related("author")
+
+
+def _add_comment(request, obj_type, obj_id):
+    text = request.POST.get("text", "").strip()
+    if text:
+        StaffComment.objects.create(object_type=obj_type, object_id=str(obj_id), author=request.user, text=text)
+
+
+@require("staff")
+def dashboard(request):
+    now = timezone.now()
+    ctx = {"now": now}
+    if can_sales(request.user):
+        ctx.update({
+            "new_leads": Lead.objects.filter(status=Lead.Status.NEW).count(),
+            "new_orders": Order.objects.filter(status__in=[OrderStatus.NEW, OrderStatus.CHECKING]).count(),
+            "awaiting_payment": Order.objects.filter(payment_status=PaymentStatus.AWAITING).exclude(
+                status=OrderStatus.CANCELLED).count(),
+            "overdue": Order.objects.filter(next_action_at__lt=now).exclude(
+                status__in=[OrderStatus.FULFILLED, OrderStatus.CANCELLED]).count()
+            + Lead.objects.filter(next_action_at__lt=now).exclude(status__in=[Lead.Status.WON, Lead.Status.CLOSED]).count(),
+            "partners_new": PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(),
+            "outbox_failed": Outbox.objects.filter(status=Outbox.Status.FAILED).count(),
+            "recent_orders": Order.objects.select_related("customer")[:8],
+            "recent_leads": Lead.objects.all()[:8],
+        })
+    from catalog.models import Product, Publication
+
+    ctx.update({
+        "drafts": Product.objects.filter(publication=Publication.DRAFT).count(),
+        "zero_stock": Product.objects.filter(publication=Publication.PUBLISHED, sale_mode="in_stock", stock=0).count(),
+    })
+    return render(request, "crm/dashboard.html", ctx)
+
+
+# --- заказы -----------------------------------------------------------------------
+
+@require("sales")
+def orders(request):
+    qs = Order.objects.select_related("customer", "manager")
+    status = request.GET.get("status")
+    if status:
+        qs = qs.filter(status=status)
+    pay = request.GET.get("pay")
+    if pay:
+        qs = qs.filter(payment_status=pay)
+    q = request.GET.get("q", "").strip()
+    if q:
+        phone = normalize_phone(q)
+        qs = qs.filter(Q(number__icontains=q) | Q(name__icontains=q) | Q(email__icontains=q)
+                       | Q(phone=phone or q) | Q(items__sku__iexact=q)).distinct()
+    if request.GET.get("mine"):
+        qs = qs.filter(manager=request.user)
+    return render(request, "crm/orders.html", {
+        "page": _page(request, qs), "statuses": OrderStatus.choices, "pay_statuses": PaymentStatus.choices,
+    })
+
+
+@require("sales")
+def order_detail(request, pk):
+    order = get_object_or_404(Order.objects.select_related("customer", "version", "lead"), pk=pk)
+    if request.method == "POST":
+        try:
+            _order_action(request, order)
+        except OrderError as exc:
+            messages.error(request, str(exc))
+        return redirect("crm:order", pk=order.pk)
+    order.refresh_from_db()
+    return render(request, "crm/order_detail.html", {
+        "order": order,
+        "items": order.items.select_related("product", "compat_decided_by").prefetch_related("refund_items"),
+        "assign_form": f.AssignForm(initial={"manager": order.manager, "next_action_at": order.next_action_at,
+                                             "next_action_note": order.next_action_note}),
+        "delivery_form": f.DeliveryCostForm(initial={
+            "delivery_cost": order.delivery_cost, "delivery_payer": order.delivery_payer,
+            "delivery_carrier": order.delivery_carrier, "delivery_note": order.delivery_note}),
+        "delivery_status_form": f.DeliveryStatusForm(initial={"delivery_status": order.delivery_status}),
+        "payments": order.payments.prefetch_related("events"),
+        "refunds": order.refunds.prefetch_related("items__order_item"),
+        "log": AuditLog.objects.filter(object_type="order", object_id=str(order.pk)).select_related("actor"),
+        "comments": _comments("order", order.pk),
+        "compat_choices": OrderItem.Compat.choices,
+        "statuses": OrderStatus,
+        "payment_terms": PaymentTerms.choices,
+        "loyalty": loyalty_state(order.customer),
+    })
+
+
+def _order_action(request, order):
+    action = request.POST.get("action")
+    user = request.user
+    post = request.POST
+    if action == "comment":
+        _add_comment(request, "order", order.pk)
+    elif action == "assign":
+        form = f.AssignForm(post)
+        if form.is_valid():
+            order.manager = form.cleaned_data["manager"]
+            order.next_action_at = form.cleaned_data["next_action_at"]
+            order.next_action_note = form.cleaned_data["next_action_note"]
+            order.save()
+            audit(order, "assigned", f"Ответственный: {order.manager or '—'}; {order.next_action_note}", actor=user)
+    elif action == "delivery":
+        form = f.DeliveryCostForm(post)
+        if not form.is_valid():
+            raise OrderError("Проверьте стоимость доставки")
+        old = order.delivery_cost
+        order = order_services.reopen_for_changes(order, user, "Изменена доставка — требуется повторное подтверждение")
+        for key, value in form.cleaned_data.items():
+            setattr(order, key, value)
+        order.delivery_is_final = True
+        order.save()
+        audit(order, "delivery", f"Доставка {format_rub(old) or '—'} → {format_rub(order.delivery_cost)}, "
+                                 f"{order.get_delivery_payer_display()}", actor=user)
+    elif action == "compat":
+        item = get_object_or_404(OrderItem, pk=post.get("item"), order=order)
+        status, reason = post.get("compat_status"), post.get("compat_reason", "").strip()
+        if status not in OrderItem.Compat.values or not reason:
+            raise OrderError("Выберите решение и укажите основание")
+        old = item.get_compat_status_display()
+        item.compat_status, item.compat_reason = status, reason
+        item.compat_decided_by, item.compat_decided_at = user, timezone.now()
+        item.save()
+        audit(order, "compat", f"{item.sku}: {old} → {item.get_compat_status_display()} ({reason})", actor=user)
+    elif action == "item":
+        if not can_prices(user):
+            raise OrderError("Изменять цены может только старший менеджер или администратор")
+        item = get_object_or_404(OrderItem, pk=post.get("item"), order=order)
+        price, qty = rub_to_kop(post.get("unit_price")), int(post.get("qty") or 0)
+        if price is None or price < 0 or qty < 1:
+            raise OrderError("Цена и количество должны быть положительными")
+        order = order_services.reopen_for_changes(order, user, f"Изменена позиция {item.sku}")
+        audit(order, "item", f"{item.sku}: {format_rub(item.unit_price)} × {item.qty} → {format_rub(price)} × {qty}",
+              actor=user)
+        item.unit_price, item.qty, item.line_total = price, qty, price * qty
+        item.save()
+        order_services.recalc(order)
+    elif action == "confirm":
+        hours = int(post.get("valid_hours") or 0) or None
+        order_services.confirm_order(order, user, hours)
+        messages.success(request, "Заказ подтверждён, клиент уведомлён")
+    elif action == "status":
+        order_services.set_status(order, post.get("status"), user, post.get("reason", "").strip())
+    elif action == "delivery_status":
+        form = f.DeliveryStatusForm(post)
+        if form.is_valid():
+            old = order.get_delivery_status_display()
+            order.delivery_status = form.cleaned_data["delivery_status"]
+            order.save(update_fields=["delivery_status", "updated"])
+            audit(order, "delivery_status", f"{old} → {order.get_delivery_status_display()}", actor=user)
+            notify_order(order, f"Доставка заказа {order.number}: {order.get_delivery_status_display()}")
+    elif action == "terms":
+        terms = post.get("payment_terms")
+        if terms in PaymentTerms.values and terms != order.payment_terms:
+            order = order_services.reopen_for_changes(order, user, "Изменены условия оплаты")
+            order.payment_terms = terms
+            order.save(update_fields=["payment_terms", "updated"])
+            audit(order, "terms", PaymentTerms(terms).label, actor=user)
+    elif action == "mark_paid":
+        amount = rub_to_kop(post.get("amount"))
+        if not amount or amount <= 0:
+            raise OrderError("Укажите сумму")
+        order_services.mark_paid_on_receipt(order, user, amount)
+    elif action == "refund":
+        if not can_prices(user):
+            raise OrderError("Возвраты оформляет старший менеджер или администратор")
+        quantities = {}
+        for item in order.items.all():
+            raw = post.get(f"refund_{item.pk}", "0") or "0"
+            quantities[item.pk] = int(raw) if raw.isdigit() else 0
+        order_services.refund(order, quantities, post.get("reason", "").strip(), user)
+        messages.success(request, "Возврат оформлен")
+    elif action == "reconcile":
+        for payment in order.payments.all():
+            reconcile(payment)
+        messages.info(request, "Статусы платежей сверены с провайдером")
+
+
+@require("sales")
+def order_create(request):
+    customer = Customer.objects.filter(pk=request.GET.get("customer") or request.POST.get("customer")).first()
+    lead = Lead.objects.filter(pk=request.GET.get("lead") or request.POST.get("lead")).first()
+    initial = {}
+    source = lead or customer
+    if source:
+        initial = {"name": source.name, "phone": source.phone, "email": source.email, "city": source.city}
+    if lead:
+        initial.update(version=lead.version_id, lines=f"{lead.sku} 1" if lead.sku else "")
+    form = f.ManualOrderForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        if customer is None:
+            customer = lead.customer if lead and lead.customer else Customer.objects.create(
+                name=data["name"], phone=data["phone"], email=data.get("email", ""), city=data["city"])
+        if lead and lead.customer is None:
+            lead.customer = customer
+            lead.save(update_fields=["customer"])
+        order = create_manual_order(customer, data, request.user, lead)
+        messages.success(request, f"Заказ {order.number} создан")
+        return redirect("crm:order", pk=order.pk)
+    return render(request, "crm/order_create.html", {"form": form, "customer": customer, "lead": lead})
+
+
+# --- обращения ----------------------------------------------------------------------
+
+@require("sales")
+def leads(request):
+    qs = Lead.objects.select_related("assignee", "version__body__model")
+    status, kind = request.GET.get("status"), request.GET.get("kind")
+    if status:
+        qs = qs.filter(status=status)
+    elif not request.GET.get("all"):
+        qs = qs.exclude(status__in=[Lead.Status.WON, Lead.Status.CLOSED])
+    if kind:
+        qs = qs.filter(kind=kind)
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(phone__icontains=normalize_phone(q) or q) | Q(sku__iexact=q))
+    counts = dict(Lead.objects.values_list("status").annotate(n=Count("id")))
+    return render(request, "crm/leads.html", {
+        "page": _page(request, qs), "statuses": [(k, v, counts.get(k, 0)) for k, v in Lead.Status.choices],
+        "kinds": Lead.Kind.choices,
+    })
+
+
+@require("sales")
+def lead_detail(request, pk):
+    lead = get_object_or_404(Lead.objects.select_related("customer", "version", "product"), pk=pk)
+    form = f.LeadUpdateForm(instance=lead)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "comment":
+            _add_comment(request, "lead", lead.pk)
+        elif action == "update":
+            old = lead.get_status_display()
+            form = f.LeadUpdateForm(request.POST, instance=lead)
+            if form.is_valid():
+                lead = form.save()
+                audit(lead, "update", f"{old} → {lead.get_status_display()} {lead.close_reason}", actor=request.user)
+                return redirect("crm:lead", pk=lead.pk)
+        elif action == "link_customer":
+            customer = Customer.objects.filter(pk=request.POST.get("customer")).first()
+            if request.POST.get("create"):
+                customer = Customer.objects.create(name=lead.name, phone=lead.phone, email=lead.email, city=lead.city)
+            if customer:
+                lead.customer = customer
+                lead.save(update_fields=["customer"])
+                audit(lead, "customer", f"Привязан клиент #{customer.pk}", actor=request.user)
+        if action != "update":
+            return redirect("crm:lead", pk=lead.pk)
+    candidates = Customer.objects.filter(Q(phone=lead.phone) | Q(email__iexact=lead.email or "-")).filter(
+        merged_into__isnull=True)[:5]
+    return render(request, "crm/lead_detail.html", {
+        "lead": lead, "form": form, "comments": _comments("lead", lead.pk), "candidates": candidates,
+        "log": AuditLog.objects.filter(object_type="lead", object_id=str(lead.pk)),
+    })
+
+
+@require("sales")
+def lead_create(request):
+    form = f.LeadCreateForm(request.POST or None, initial={"customer": request.GET.get("customer")})
+    customer = Customer.objects.filter(pk=request.GET.get("customer") or request.POST.get("customer")).first()
+    if customer and request.method == "GET":
+        form = f.LeadCreateForm(initial={"name": customer.name, "phone": customer.phone, "email": customer.email,
+                                         "city": customer.city})
+    if request.method == "POST" and form.is_valid():
+        lead = form.save(commit=False)
+        lead.customer = customer
+        lead.assignee = request.user
+        lead.save()
+        audit(lead, "created", "Создано сотрудником", actor=request.user)
+        return redirect("crm:lead", pk=lead.pk)
+    return render(request, "crm/form.html", {"form": form, "title": "Новое обращение",
+                                             "hidden": {"customer": customer.pk if customer else ""}})
+
+
+# --- клиенты -------------------------------------------------------------------------
+
+@require("sales")
+def clients(request):
+    qs = Customer.objects.filter(merged_into__isnull=True).select_related("city", "user").order_by("-created").annotate(
+        n_orders=Count("orders", distinct=True), n_cars=Count("cars", distinct=True))
+    q = request.GET.get("q", "").strip()
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(email__icontains=q) | Q(phone=normalize_phone(q) or q))
+    return render(request, "crm/clients.html", {"page": _page(request, qs)})
+
+
+@require("sales")
+def client_detail(request, pk):
+    customer = get_object_or_404(Customer.objects.select_related("city", "user"), pk=pk)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "comment":
+            _add_comment(request, "customer", customer.pk)
+        elif action == "edit":
+            form = f.ClientForm(request.POST, instance=customer)
+            if form.is_valid():
+                form.save()
+                audit(customer, "edit", "Изменены данные клиента", actor=request.user)
+            else:
+                messages.error(request, "Проверьте данные клиента")
+        elif action == "adjust":
+            if not can_admin(request.user):
+                messages.error(request, "Корректировать оборот может только администратор")
+            else:
+                amount, reason = rub_to_kop(request.POST.get("amount")), request.POST.get("reason", "").strip()
+                if not amount or not reason:
+                    messages.error(request, "Укажите сумму и причину")
+                else:
+                    LoyaltyEntry.objects.create(customer=customer, kind=LoyaltyEntry.Kind.MANUAL, amount=amount,
+                                                reason=reason, author=request.user)
+                    audit(customer, "loyalty_manual", f"{format_rub(amount)}: {reason}", actor=request.user)
+        elif action == "merge":
+            source = get_object_or_404(Customer, pk=request.POST.get("source"))
+            try:
+                merge_customers(customer, source, request.user)
+                messages.success(request, f"Клиент #{source.pk} объединён с этой карточкой")
+            except ValueError as exc:
+                messages.error(request, str(exc))
+        return redirect("crm:client", pk=customer.pk)
+    return render(request, "crm/client_detail.html", {
+        "customer": customer,
+        "form": f.ClientForm(instance=customer),
+        "orders": customer.orders.all(),
+        "leads": customer.leads.all(),
+        "cars": customer.cars.select_related("version__body__model__brand"),
+        "addresses": customer.addresses.select_related("city"),
+        "loyalty": loyalty_state(customer),
+        "ledger": customer.loyalty_entries.select_related("order", "author")[:50],
+        "duplicates": possible_duplicates(customer),
+        "comments": _comments("customer", customer.pk),
+    })
+
+
+@require("sales")
+def client_create(request):
+    form = f.ClientForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        customer = form.save()
+        audit(customer, "created", "Создан сотрудником", actor=request.user)
+        return redirect("crm:client", pk=customer.pk)
+    return render(request, "crm/form.html", {"form": form, "title": "Новый клиент"})
+
+
+# --- партнёры -----------------------------------------------------------------------
+
+@require("sales")
+def partners(request):
+    qs = PartnerApplication.objects.select_related("assignee")
+    if request.GET.get("status"):
+        qs = qs.filter(status=request.GET["status"])
+    return render(request, "crm/partners.html", {"page": _page(request, qs),
+                                                 "statuses": PartnerApplication.Status.choices})
+
+
+@require("sales")
+def partner_detail(request, pk):
+    app = get_object_or_404(PartnerApplication, pk=pk)
+    form = f.PartnerUpdateForm(instance=app)
+    if request.method == "POST":
+        if request.POST.get("action") == "comment":
+            _add_comment(request, "partner", app.pk)
+            return redirect("crm:partner", pk=app.pk)
+        form = f.PartnerUpdateForm(request.POST, instance=app)
+        if form.is_valid():
+            form.save()
+            audit(app, "update", f"{app.get_status_display()}: {app.internal_reason}", actor=request.user)
+            return redirect("crm:partner", pk=app.pk)
+    return render(request, "crm/partner_detail.html", {
+        "app": app, "form": form, "comments": _comments("partner", app.pk),
+        "log": AuditLog.objects.filter(object_type="partnerapplication", object_id=str(app.pk)),
+    })
+
+
+# --- служебное -------------------------------------------------------------------------
+
+@require("sales")
+def outbox(request):
+    if request.method == "POST":
+        message = get_object_or_404(Outbox, pk=request.POST.get("id"))
+        deliver(message)
+        messages.info(request, f"Повторная отправка: {message.get_status_display()}")
+        return redirect("crm:outbox")
+    qs = Outbox.objects.all()
+    if request.GET.get("failed"):
+        qs = qs.filter(status=Outbox.Status.FAILED)
+    return render(request, "crm/outbox.html", {"page": _page(request, qs)})
+
+
+FUNNEL = ["product_view", "add_to_cart", "checkout_start", "order_created", "payment_confirmed"]
+
+
+@require("admin")
+def analytics(request):
+    days = int(request.GET.get("days", 30))
+    since = timezone.now() - timedelta(days=days)
+    events = AnalyticsEvent.objects.filter(created__gte=since)
+    counts = dict(events.values_list("name").annotate(n=Count("id")))
+    visitors = dict(events.values_list("name").annotate(n=Count("visitor", distinct=True)))
+    empty = events.filter(name="empty_search").values_list("data__query").annotate(n=Count("id")).order_by("-n")[:15]
+    top_skus = events.filter(name="product_view").values_list("sku").annotate(n=Count("id")).order_by("-n")[:10]
+    orders = Order.objects.filter(created__gte=since)
+    sources = orders.values_list("utm_source").annotate(n=Count("id")).order_by("-n")
+    return render(request, "crm/analytics.html", {
+        "days": days, "counts": sorted(counts.items(), key=lambda kv: -kv[1]),
+        "funnel": [(name, counts.get(name, 0), visitors.get(name, 0)) for name in FUNNEL],
+        "empty": empty, "top_skus": top_skus, "sources": sources,
+        "revenue": sum(o.items_total for o in orders.filter(payment_status=PaymentStatus.PAID)),
+        "orders_count": orders.count(),
+    })
+
+
+@require("admin")
+def audit_log(request):
+    qs = AuditLog.objects.select_related("actor")
+    if request.GET.get("type"):
+        qs = qs.filter(object_type=request.GET["type"])
+    return render(request, "crm/audit.html", {"page": _page(request, qs, 100)})
+
+
+@require("admin")
+def staff(request):
+    users = get_user_model().objects.filter(is_staff=True).prefetch_related("groups").order_by("username")
+    return render(request, "crm/staff.html", {"users": users})
+
+
+@require("admin")
+def staff_edit(request, pk=None):
+    User = get_user_model()
+    user = get_object_or_404(User, pk=pk, is_staff=True) if pk else None
+    initial = {}
+    if user:
+        initial = {"email": user.email or user.username, "first_name": user.first_name, "is_active": user.is_active,
+                   "roles": list(user.groups.values_list("name", flat=True))}
+    form = f.StaffForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        if user is None and not form.cleaned_data.get("password"):
+            form.add_error("password", "Задайте пароль новому сотруднику")
+        elif User.objects.filter(username=form.cleaned_data["email"].lower()).exclude(pk=getattr(user, "pk", None)).exists():
+            form.add_error("email", "Пользователь с таким email уже есть")
+        else:
+            with transaction.atomic():
+                saved = form.save(user)
+            audit(saved, "staff", f"Роли: {', '.join(form.cleaned_data['roles'])}", actor=request.user)
+            return redirect("crm:staff")
+    return render(request, "crm/form.html", {"form": form, "title": "Сотрудник" if user else "Новый сотрудник"})

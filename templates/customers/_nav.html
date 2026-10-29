@@ -1,0 +1,10 @@
+{% with name=request.resolver_match.url_name %}
+<nav class="{% if horizontal %}tabs{% else %}side-nav card flat{% endif %}" {% if not horizontal %}style="padding:8px"{% endif %} aria-label="Личный кабинет">
+  <a href="{% url 'account' %}" class="{% if name == 'account' %}active{% endif %}">Профиль и скидка</a>
+  <a href="{% url 'garage' %}" class="{% if name == 'garage' or name == 'garage_add' or name == 'garage_edit' %}active{% endif %}">Мой гараж</a>
+  <a href="{% url 'account_orders' %}" class="{% if name == 'account_orders' or name == 'account_order' %}active{% endif %}">Заказы</a>
+  <a href="{% url 'notifications' %}" class="{% if name == 'notifications' %}active{% endif %}">Уведомления{% if unread_notifications %} <span class="tag accent">{{ unread_notifications }}</span>{% endif %}</a>
+  {% if user.is_staff %}<a href="{% url 'crm:dashboard' %}">CRM</a>{% endif %}
+  {% if not horizontal %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost" style="width:100%;justify-content:flex-start">Выйти</button></form>{% endif %}
+</nav>
+{% endwith %}

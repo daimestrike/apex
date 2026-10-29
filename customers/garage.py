@@ -1,0 +1,157 @@
+"""Логика гаража: зоны машины, проект тюнинга, прокачка по группам и отправка проекта в корзину."""
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+from cars.selection import CarSelection
+from catalog.models import Product, ProductDependency, Publication, SaleMode, Slot
+from catalog.services import active_sale_q, car_showcase, compat_for, filter_by_car, storefront_products
+from customers.models import GarageCar, ProjectItem
+from orders.models import OrderItem, OrderStatus
+
+# Группы прокачки, как в гаражах гоночных игр: каждая — набор зон машины.
+GROUPS = [
+    ("exterior", "Экстерьер", [Slot.KIT, Slot.BUMPERS, Slot.HOOD, Slot.GRILLE, Slot.AERO]),
+    ("lights", "Свет", [Slot.LIGHTS]),
+    ("wheels", "Колёса", [Slot.WHEELS]),
+    ("sound", "Звук", [Slot.EXHAUST]),
+    ("interior", "Салон", [Slot.INTERIOR]),
+]
+
+# Точка зоны на изображении кузова (машина смотрит вправо), в процентах от картинки.
+HOTSPOTS = {
+    Slot.KIT: (48, 70), Slot.BUMPERS: (95, 77), Slot.HOOD: (81, 36), Slot.GRILLE: (98, 58), Slot.AERO: (7, 40),
+    Slot.LIGHTS: (93, 46), Slot.WHEELS: (77, 74), Slot.EXHAUST: (4, 77), Slot.INTERIOR: (47, 22),
+}
+
+INSTALLED, PROJECT, FREE = "installed", "project", "free"
+
+
+def selection_for(car: GarageCar) -> CarSelection:
+    body = car.version.body
+    return CarSelection(body.model.brand, body.model, body, car.version, garage_car_id=car.pk)
+
+
+def fits(car: GarageCar, product: Product) -> bool:
+    """Деталь можно положить в проект, только если она опубликована и подходит этой машине."""
+    if product.publication != Publication.PUBLISHED:
+        return False
+    return filter_by_car(Product.objects.filter(pk=product.pk), selection_for(car)).exists()
+
+
+def _max_days(text: str) -> Optional[int]:
+    numbers = [int(n) for n in re.findall(r"\d+", text or "")]
+    return max(numbers) if numbers else None
+
+
+@dataclass
+class SlotState:
+    slot: str
+    label: str
+    category: object
+    count: int
+    state: str
+    x: Optional[float]  # None — зону на фото не отмечаем, она есть только в меню
+    y: Optional[float]
+
+
+@dataclass
+class Project:
+    items: List[ProjectItem] = field(default_factory=list)
+    total: int = 0
+    priced: bool = True  # у всех ли позиций есть цена
+    qty: int = 0
+    eta_days: Optional[int] = None
+    all_in_stock: bool = True
+    missing: List[ProductDependency] = field(default_factory=list)  # обязательные детали, которых нет в проекте
+    unavailable: List[ProjectItem] = field(default_factory=list)  # сняты с продажи или больше не подходят
+
+
+def build_project(car: GarageCar, ordered_ids) -> Project:
+    project = Project()
+    items = list(car.project.select_related("product__category").prefetch_related("product__images"))
+    in_project = {i.product_id for i in items}
+    for item in items:
+        product = item.product
+        if not fits(car, product):
+            project.unavailable.append(item)
+            continue
+        project.items.append(item)
+        project.qty += item.qty
+        price = product.current_price()
+        if price is None:
+            project.priced = False
+        else:
+            project.total += price * item.qty
+        if product.sale_mode == SaleMode.ON_ORDER or product.available_qty < item.qty:
+            project.all_in_stock = False
+            days = _max_days(product.lead_time)
+            if days:
+                project.eta_days = max(project.eta_days or 0, days)
+    deps = ProductDependency.objects.filter(
+        product_id__in=[i.product_id for i in project.items], kind=ProductDependency.Kind.REQUIRED
+    ).select_related("product", "depends_on")
+    project.missing = [d for d in deps if d.depends_on_id not in in_project and d.depends_on_id not in ordered_ids]
+    return project
+
+
+def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
+    """Всё для экрана гаража выбранной машины."""
+    selection = selection_for(car)
+    showcase = car_showcase(selection, limit=12)
+
+    ordered = list(
+        OrderItem.objects.filter(order__customer=customer, order__version=car.version)
+        .exclude(order__status=OrderStatus.CANCELLED)
+        .select_related("order", "product__category")
+        .order_by("-order__created")
+    )
+    ordered_ids = {i.product_id for i in ordered if i.product_id}
+    project = build_project(car, ordered_ids)
+    project_ids = {i.product_id for i in project.items}
+    installed_slots = {i.product.category.slot for i in ordered if i.product_id and i.product.category.slot}
+    project_slots = {i.product.category.slot for i in project.items if i.product.category.slot}
+
+    # На реальном фото кузова точки берём из его разметки, на схеме — общие для всех кузовов.
+    spots = (car.version.photo_spots or {}) if car.version.photo and not car.photo else HOTSPOTS
+    slots, by_slot = [], {}
+    for category, count, _ in showcase.categories:
+        if not category.slot or category.slot in by_slot:
+            continue
+        state = INSTALLED if category.slot in installed_slots else PROJECT if category.slot in project_slots else FREE
+        x, y = spots.get(category.slot) or (None, None)
+        by_slot[category.slot] = SlotState(category.slot, Slot(category.slot).label, category, count, state, x, y)
+        slots.append(by_slot[category.slot])
+
+    groups = []
+    for key, label, members in GROUPS:
+        available = [by_slot[s] for s in members if s in by_slot]
+        done = [s for s in available if s.state != FREE]
+        groups.append({"key": key, "label": label, "done": len(done), "of": len(available),
+                       "pct": round(len(done) * 100 / len(available)) if available else 0})
+    filled = sum(1 for s in slots if s.state != FREE)
+    menu = [(c, n, by_slot[c.slot].state if c.slot in by_slot else FREE) for c, n, _ in showcase.categories]
+
+    # Раздел тюнинга: категория, распродажа или всё, что подходит машине.
+    base = filter_by_car(storefront_products(), selection).prefetch_related("compatibility")
+    active_category = next((c for c, _, _ in showcase.categories if c.slug == tab), None)
+    if active_category:
+        base = base.filter(category=active_category)
+    elif tab == "sale":
+        base = base.filter(active_sale_q())
+    else:
+        tab = ""
+    shelf = list(base[:24])
+    for product in shelf:
+        product.compat = compat_for(product, selection)
+        product.in_project = product.pk in project_ids
+        product.ordered = product.pk in ordered_ids
+
+    return {
+        "selection": selection, "showcase": showcase, "slots": slots, "groups": groups, "menu": menu,
+        "tune": {"done": filled, "of": len(slots), "pct": round(filled * 100 / len(slots)) if slots else 0},
+        "project": project, "ordered": ordered[:5], "ordered_qty": sum(i.qty for i in ordered),
+        "ordered_total": sum(i.line_total for i in ordered),
+        "shelf": shelf, "tab": tab, "active_category": active_category,
+        "active_slot": active_category.slot if active_category else "",
+    }

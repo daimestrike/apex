@@ -1,0 +1,22 @@
+{% load apex %}{% comment %}Машина на светлой «студии» с мягким отражением.
+Параметры: version, photo (своё фото клиента, необязательно), alt,
+real — показать реальное фото кузова из справочника, если оно есть (гараж),
+slots — зоны тюнинга с точками на кузове (необязательно), active_slot — выбранная зона.{% endcomment %}
+<figure class="stage{% if photo %} has-photo{% elif real and version.photo %} has-real{% endif %}">
+  {% if photo %}<img class="stage__photo" src="{{ photo.url }}" alt="{{ alt }}">
+  {% elif real and version.photo %}
+    <div class="stage__car stage__real">
+      <img class="stage__img" src="{{ version.photo.url }}" alt="{{ alt|default:version.full_name }}">
+      {% include "includes/hotspots.html" %}
+    </div>
+    {% if version.photo_credit %}<figcaption class="stage__credit">{% if version.photo_url %}<a href="{{ version.photo_url }}" target="_blank" rel="noopener">{{ version.photo_credit }}</a>{% else %}{{ version.photo_credit }}{% endif %}</figcaption>{% endif %}
+  {% elif version.image %}
+    <div class="stage__car">
+      <img class="stage__img" src="{{ version.image.url }}" alt="{{ version.image_caption|default:version.full_name }}">
+      {% include "includes/hotspots.html" %}
+    </div>
+    <div class="stage__mirror" aria-hidden="true"><img src="{{ version.image.url }}" alt=""></div>
+  {% else %}
+    <svg class="stage__img placeholder-car" viewBox="0 0 120 40" fill="currentColor" role="img" aria-label="Изображение кузова не загружено"><path d="M10 28l6-10c2-3 5-5 9-5h40c5 0 9 2 13 5l12 8 14 2c3 1 6 3 6 6v2H4v-4c0-2 2-4 6-4z"/><circle cx="30" cy="34" r="6"/><circle cx="92" cy="34" r="6"/></svg>
+  {% endif %}
+</figure>

@@ -1,0 +1,339 @@
+"""Жизненный цикл заказа: создание, подтверждение, резерв, исполнение, отмена, возврат."""
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.utils import timezone
+
+from catalog.models import Product, SaleMode
+from core.models import DeliveryMethod, ShopSettings
+from core.services import audit, format_rub, queue_email, track
+from customers.models import Customer
+from customers.services import accrue_for_order, notify_order, reverse_for_refund
+from orders.models import (
+    Order, OrderItem, OrderStatus, Payment, PaymentStatus, PaymentTerms, Refund, RefundItem,
+)
+
+
+class OrderError(Exception):
+    pass
+
+
+ACTIVE = (OrderStatus.NEW, OrderStatus.CHECKING, OrderStatus.CONFIRMED, OrderStatus.PICKING, OrderStatus.READY)
+
+
+def resolve_customer(request, name, phone, email, city):
+    """Зарегистрированный — его карточка. Гость — карточка из этого же браузера, иначе новая.
+
+    Автоматически по одному совпадению телефона не объединяем: дубликаты предлагаются сотруднику.
+    """
+    from customers.services import get_customer
+
+    customer = get_customer(request)
+    if customer:
+        changed = False
+        if not customer.phone:
+            customer.phone, changed = phone, True
+        if not customer.city_id and city:
+            customer.city, changed = city, True
+        if changed:
+            customer.save()
+        return customer
+    guest_id = request.session.get("guest_customer_id")
+    if guest_id:
+        customer = Customer.objects.filter(pk=guest_id, user__isnull=True, phone=phone).first()
+        if customer:
+            return customer
+    customer = Customer.objects.create(name=name, phone=phone, email=email, city=city)
+    request.session["guest_customer_id"] = customer.pk
+    return customer
+
+
+@transaction.atomic
+def create_order(request, data, summary, idempotency_key):
+    """Создаёт заказ из пересчитанной сервером корзины. Повторный запрос возвращает тот же заказ."""
+    existing = Order.objects.filter(idempotency_key=idempotency_key).first()
+    if existing:
+        return existing, False
+    if summary.is_empty:
+        raise OrderError("Корзина пуста")
+    if summary.has_blockers:
+        raise OrderError("В корзине есть позиции, которые нельзя заказать")
+    if summary.price_changes and not data.get("accept_prices"):
+        raise OrderError("Цена изменилась — подтвердите новый итог")
+
+    city = data.get("city")
+    quote = summary.quote
+    customer = resolve_customer(request, data["name"], data["phone"], data.get("email", ""), city)
+    attribution = request.session.get("attribution", {})
+    version = data.get("version")
+    order = Order(
+        idempotency_key=idempotency_key,
+        customer=customer,
+        name=data["name"], phone=data["phone"], email=data.get("email", ""), comment=data.get("comment", ""),
+        version=version, car_label=version.full_name if version else "",
+        city=city, city_name=city.name if city else "",
+        delivery_method=data["delivery_method"],
+        address=data.get("address", "") if data["delivery_method"] == DeliveryMethod.COURIER else "",
+        recipient=data.get("recipient", ""),
+        delivery_cost=quote.cost if quote else None,
+        delivery_is_final=bool(quote and quote.is_final),
+        delivery_payer=quote.payer if quote else "shop",
+        delivery_carrier=quote.carrier if quote else "",
+        delivery_note=quote.note if quote else "",
+        loyalty_percent=summary.loyalty_percent,
+        utm_source=attribution.get("utm_source", ""), utm_medium=attribution.get("utm_medium", ""),
+        utm_campaign=attribution.get("utm_campaign", ""), landing_url=attribution.get("landing_url", ""),
+        referrer=attribution.get("referrer", ""),
+    )
+    from customers.models import DiscountRule
+
+    if summary.loyalty_percent:
+        order.discount_rule_version = DiscountRule.get().version
+    try:
+        with transaction.atomic():
+            order.save()
+    except IntegrityError:
+        return Order.objects.get(idempotency_key=idempotency_key), False
+
+    from catalog.services import compat_for
+    from cars.selection import CarSelection
+
+    order_selection = None
+    if version:
+        order_selection = CarSelection(version.body.model.brand, version.body.model, version.body, version)
+    for line in summary.lines:
+        product = line.product
+        compat = line.compat
+        if compat is None and order_selection:
+            compat = compat_for(product, order_selection)
+        OrderItem.objects.create(
+            order=order, product=product, sku=product.sku, name=product.name,
+            unit=product.get_unit_display(), sale_mode=product.sale_mode, lead_time=product.lead_time,
+            qty=line.qty, base_price=line.priced.base_price, is_sale=line.priced.is_sale,
+            discount_percent=line.priced.discount_percent, unit_price=line.priced.unit_price,
+            line_total=line.total, warnings="\n".join(line.warnings),
+            compat_status=compat["status"] if compat else OrderItem.Compat.UNKNOWN,
+        )
+    recalc(order)
+    audit(order, "created", "Заказ создан на сайте", actor=request.user)
+    track(request, "order_created", order_id=order.number, value=order.items_total)
+
+    risky = order.items.filter(compat_status__in=[OrderItem.Compat.NOT_FIT, OrderItem.Compat.UNKNOWN])
+    if risky.exists():
+        from crm.models import Lead
+
+        lead = Lead.objects.create(
+            kind=Lead.Kind.COMPAT, customer=customer, name=order.name, phone=order.phone, email=order.email,
+            city=city, version=version, car_text=order.car_label or "Не указан",
+            task="Проверить совместимость: " + ", ".join(f"{i.sku} {i.name}" for i in risky),
+            source_url=f"/order/{order.number}/", utm_source=order.utm_source, utm_campaign=order.utm_campaign,
+        )
+        order.lead = lead
+        order.save(update_fields=["lead"])
+    elif can_auto_confirm(order):
+        try:
+            confirm_order(order, actor=None, note="Автоматическое подтверждение")
+        except OrderError:
+            pass
+
+    queue_email(
+        order.email, f"Заказ {order.number} принят",
+        f"Здравствуйте, {order.name}!\n\nМы приняли заказ {order.number} на сумму {format_rub(order.items_total)} "
+        f"(товары). {ShopSettings.get().response_promise}\n",
+        related=f"order:{order.pk}",
+    )
+    notify_order(order, f"Заказ {order.number} принят", "Менеджер проверит наличие, совместимость и доставку.")
+    return order, True
+
+
+def recalc(order):
+    items = list(order.items.all())
+    order.items_subtotal = sum((i.base_price or 0) * i.qty for i in items)
+    order.items_total = sum(i.line_total for i in items)
+    order.discount_total = order.items_subtotal - order.items_total
+    order.save(update_fields=["items_subtotal", "items_total", "discount_total", "updated"])
+
+
+def can_auto_confirm(order):
+    if not ShopSettings.get().auto_confirm_enabled:
+        return False
+    if not order.is_total_final:
+        return False
+    for item in order.items.select_related("product"):
+        if item.sale_mode != SaleMode.IN_STOCK or item.unit_price is None:
+            return False
+        if item.compat_status not in (OrderItem.Compat.CONFIRMED, OrderItem.Compat.UNIVERSAL):
+            return False
+    return True
+
+
+# --- резерв -------------------------------------------------------------------
+
+def _reserve(order):
+    """Атомарный резерв: две подтверждённые продажи одного остатка невозможны."""
+    for item in order.items.all():
+        if item.sale_mode != SaleMode.IN_STOCK:
+            continue
+        updated = Product.objects.filter(pk=item.product_id, stock__gte=F("reserved") + item.qty).update(
+            reserved=F("reserved") + item.qty
+        )
+        if not updated:
+            raise OrderError(f"Недостаточно остатка для {item.sku}")
+    order.reserved = True
+
+
+def _release(order):
+    if not order.reserved:
+        return
+    for item in order.items.all():
+        if item.sale_mode == SaleMode.IN_STOCK:
+            Product.objects.filter(pk=item.product_id, reserved__gte=item.qty).update(reserved=F("reserved") - item.qty)
+    order.reserved = False
+
+
+# --- переходы -------------------------------------------------------------------
+
+@transaction.atomic
+def confirm_order(order, actor, valid_hours=None, note=""):
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status not in (OrderStatus.NEW, OrderStatus.CHECKING):
+        raise OrderError("Подтвердить можно только новый заказ или заказ на проверке")
+    if order.delivery_cost is None or not order.delivery_is_final:
+        raise OrderError("Сначала зафиксируйте стоимость доставки")
+    if order.has_unpriced_items:
+        raise OrderError("Есть позиции без цены")
+    blocking = order.items.filter(compat_status__in=[OrderItem.Compat.NOT_FIT])
+    if blocking.exists():
+        raise OrderError("Есть несовместимые позиции — замените их или примите решение по совместимости")
+    _reserve(order)
+    settings = ShopSettings.get()
+    hours = valid_hours or settings.offer_valid_hours
+    order.status = OrderStatus.CONFIRMED
+    order.confirmed_at = timezone.now()
+    order.confirmed_until = timezone.now() + timedelta(hours=hours)
+    if order.payment_status == PaymentStatus.NOT_ISSUED:
+        order.payment_status = PaymentStatus.AWAITING
+    order.save()
+    audit(order, "confirmed", note or f"Подтверждён, предложение действует {hours} ч", actor=actor,
+          total=order.payable_amount, offer_version=order.offer_version)
+    pay_hint = "Можно оплатить заказ в личном кабинете или по ссылке из письма." if order.payment_terms == PaymentTerms.PREPAY else "Оплата при получении."
+    notify_order(order, f"Заказ {order.number} подтверждён (версия {order.offer_version})", pay_hint)
+    queue_email(order.email, f"Заказ {order.number} подтверждён",
+                f"Итог к оплате магазину: {format_rub(order.payable_amount)}. {pay_hint}", related=f"order:{order.pk}")
+    return order
+
+
+@transaction.atomic
+def reopen_for_changes(order, actor, reason):
+    """Изменение после подтверждения требует повторного согласования (FR07)."""
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status in (OrderStatus.CONFIRMED, OrderStatus.PICKING, OrderStatus.READY):
+        _release(order)
+        order.status = OrderStatus.CHECKING
+        order.offer_version += 1
+        order.confirmed_until = None
+        if order.payment_status == PaymentStatus.AWAITING:
+            order.payment_status = PaymentStatus.NOT_ISSUED
+        order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.CANCELED)
+        order.save()
+        audit(order, "reopened", reason, actor=actor, offer_version=order.offer_version)
+    return order
+
+
+def set_status(order, status, actor, reason=""):
+    order = Order.objects.get(pk=order.pk)
+    if status == OrderStatus.CANCELLED:
+        return cancel_order(order, actor, reason)
+    if status == OrderStatus.CONFIRMED:
+        return confirm_order(order, actor)
+    allowed = {
+        OrderStatus.CHECKING: (OrderStatus.NEW,),
+        OrderStatus.PICKING: (OrderStatus.CONFIRMED,),
+        OrderStatus.READY: (OrderStatus.PICKING, OrderStatus.CONFIRMED),
+        OrderStatus.FULFILLED: (OrderStatus.READY,),
+    }
+    if order.status not in allowed.get(status, ()):
+        raise OrderError(f"Переход «{order.get_status_display()}» → «{OrderStatus(status).label}» недоступен")
+    if status in (OrderStatus.READY, OrderStatus.FULFILLED) and order.payment_terms == PaymentTerms.PREPAY \
+            and order.payment_status not in (PaymentStatus.PAID,):
+        raise OrderError("Отгрузка возможна после оплаты по согласованным условиям")
+    with transaction.atomic():
+        old = order.status
+        if status == OrderStatus.FULFILLED:
+            for item in order.items.all():
+                if item.sale_mode == SaleMode.IN_STOCK and order.reserved:
+                    Product.objects.filter(pk=item.product_id).update(
+                        stock=F("stock") - item.qty, reserved=F("reserved") - item.qty
+                    )
+            order.reserved = False
+        order.status = status
+        order.save()
+        audit(order, "status", f"{OrderStatus(old).label} → {OrderStatus(status).label}", actor=actor)
+    if status == OrderStatus.FULFILLED:
+        accrue_for_order(order, actor)
+        notify_order(order, f"Заказ {order.number} исполнен", "Спасибо за покупку!")
+    return order
+
+
+@transaction.atomic
+def cancel_order(order, actor, reason):
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    if order.status in (OrderStatus.FULFILLED, OrderStatus.CANCELLED):
+        raise OrderError("Заказ уже закрыт")
+    if not reason:
+        raise OrderError("Укажите причину отмены")
+    _release(order)
+    order.status = OrderStatus.CANCELLED
+    order.cancel_reason = reason
+    order.payments.filter(status=Payment.Status.PENDING).update(status=Payment.Status.CANCELED)
+    order.save()
+    audit(order, "cancelled", reason, actor=actor)
+    track(None, "order_cancelled", order_id=order.number)
+    notify_order(order, f"Заказ {order.number} отменён", reason)
+    return order
+
+
+def mark_paid_on_receipt(order, actor, amount):
+    """Оплата при получении фиксируется сотрудником как отдельный платёж."""
+    import uuid
+
+    payment = Payment.objects.create(
+        order=order, provider="cash", external_id=f"cash-{uuid.uuid4().hex[:12]}", amount=amount,
+        offer_version=order.offer_version, status=Payment.Status.SUCCEEDED,
+    )
+    from orders.payments import refresh_payment_status
+
+    refresh_payment_status(order)
+    audit(order, "payment_manual", f"Оплата при получении {format_rub(amount)}", actor=actor)
+    return payment
+
+
+@transaction.atomic
+def refund(order, quantities, reason, actor):
+    """Возврат денег — отдельная операция; уменьшает накопленный оборот на возвращённые позиции."""
+    if not reason:
+        raise OrderError("Укажите причину возврата")
+    if order.payment_status not in (PaymentStatus.PAID, PaymentStatus.PARTIAL_REFUND, PaymentStatus.PARTIAL):
+        raise OrderError("По заказу нет оплаты для возврата")
+    rows = []
+    for item in order.items.all():
+        qty = quantities.get(item.pk, 0)
+        if qty <= 0:
+            continue
+        if qty > item.qty - item.refunded_qty:
+            raise OrderError(f"Нельзя вернуть больше, чем куплено: {item.sku}")
+        rows.append((item, qty))
+    if not rows:
+        raise OrderError("Не выбраны позиции для возврата")
+    amount = sum((item.unit_price or 0) * qty for item, qty in rows)
+    ref = Refund.objects.create(order=order, amount=amount, reason=reason, author=actor)
+    for item, qty in rows:
+        RefundItem.objects.create(refund=ref, order_item=item, qty=qty, amount=(item.unit_price or 0) * qty)
+    fully = all(i.refunded_qty >= i.qty for i in order.items.all())
+    order.payment_status = PaymentStatus.REFUNDED if fully else PaymentStatus.PARTIAL_REFUND
+    order.save(update_fields=["payment_status", "updated"])
+    reverse_for_refund(ref, actor)
+    audit(order, "refund", f"Возврат {format_rub(amount)}: {reason}", actor=actor)
+    track(None, "refund", order_id=order.number, value=amount)
+    return ref

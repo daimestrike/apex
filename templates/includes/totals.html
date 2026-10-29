@@ -1,0 +1,12 @@
+{% load apex %}
+<table class="totals">
+  <tr><td>Товары</td><td>{{ summary.items_subtotal|rub }}</td></tr>
+  {% if summary.discount_total %}<tr><td>Скидка</td><td>−{{ summary.discount_total|rub }}</td></tr>{% endif %}
+  <tr><td>Доставка{% if summary.quote %}<div class="small muted">{{ summary.quote.method_label }}{% if summary.quote.carrier %}, {{ summary.quote.carrier }}{% endif %}</div>{% endif %}</td>
+    <td>{% if not summary.quote %}—{% elif summary.quote.cost is None %}Рассчитает менеджер{% elif summary.quote.cost == 0 %}Бесплатно{% else %}{% if not summary.quote.is_final %}≈ {% endif %}{{ summary.quote.cost|rub }}{% endif %}</td></tr>
+  {% if summary.quote and summary.quote.payer == 'carrier' and summary.quote.cost %}
+  <tr><td colspan="2" class="small muted">Доставку оплачиваете перевозчику при получении — в платёж магазину она не входит.</td></tr>
+  {% endif %}
+  <tr class="grand"><td>{% if summary.quote and summary.quote.is_final %}Итого{% else %}Предварительно{% endif %}</td><td>{{ summary.full_cost|rub }}</td></tr>
+</table>
+{% if not summary.quote or not summary.quote.is_final %}<p class="small muted">Итог предварительный: менеджер подтвердит наличие, совместимость и стоимость доставки до оплаты.</p>{% endif %}

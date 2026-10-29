@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% load apex %}
+{% block title %}Доставка и оплата — {{ shop.company_name }}{% endblock %}
+{% block content %}
+<h1>Доставка и оплата</h1>
+<div class="stack">
+  <div class="card">
+    <h2>Как считается доставка</h2>
+    <p>Стоимость доставки всегда показывается отдельно от товаров. Для каждого города есть базовый тариф; для крупногабаритных деталей и обвесов менеджер фиксирует точную сумму с учётом упаковки и габаритов — до оплаты.</p>
+    <p>Если перевозку вы оплачиваете транспортной компании при получении, эта сумма не входит в платёж магазину, но видна в полной стоимости заказа.</p>
+  </div>
+  <div class="card table-wrap">
+    <h2>Базовые тарифы</h2>
+    <table class="data"><thead><tr><th>Город</th><th>Способ</th><th>Стоимость</th><th>Кому платите</th><th>Ограничения</th></tr></thead>
+    <tbody>{% for t in tariffs %}<tr><td>{{ t.city }}</td><td>{{ t.get_method_display }}{% if t.carrier %}<div class="small muted">{{ t.carrier }}</div>{% endif %}</td>
+      <td>{% if t.base_cost is None %}Рассчитает менеджер{% elif t.base_cost == 0 %}Бесплатно{% else %}{% if not t.is_final %}от {% endif %}{{ t.base_cost|rub }}{% endif %}</td>
+      <td>{{ t.get_payer_display }}</td><td class="small">{% if t.max_weight_kg %}до {{ t.max_weight_kg|floatformat:"-2" }} кг{% endif %}{% if t.max_length_cm %}, до {{ t.max_length_cm }} см{% endif %} {{ t.note }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="card">
+    <h2>Оплата</h2>
+    <p>Оплата — после подтверждения заказа менеджером: проверяем наличие, совместимость и фиксируем доставку. Ссылка на оплату появляется в кабинете и на странице заказа. Данные карты вводятся на стороне платёжной системы и не проходят через сервер магазина.</p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}{% if product %}{{ product.name }}{% else %}Новый товар{% endif %}{% endblock %}
+{% block content %}
+<div class="crm-top">
+  <div><a href="{% url 'crm:products' %}">← Товары</a><h1 style="margin:4px 0 0">{% if product %}{{ product.name }}{% else %}Новый товар{% endif %}</h1></div>
+  {% if product %}<div class="row"><span class="status {{ product.publication }}">{{ product.get_publication_display }}</span><a class="btn small secondary" href="{{ product.get_absolute_url }}" target="_blank">На сайте ↗</a><a class="btn small secondary" href="{% url 'crm:sale_new' %}?sku={{ product.sku }}">В распродажу</a></div>{% endif %}
+</div>
+{% if product and publish_errors and product.publication != 'published' %}<div class="notice warn" style="margin-bottom:14px"><b>До публикации осталось:</b><ul>{% for e in publish_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="split right">
+    <div class="stack">
+      <div class="card"><h2>Основное</h2>
+        <div class="form-grid">
+          <div>{{ form.section.label_tag }}{{ form.section.errors }}{{ form.section }}</div>
+          <div>{{ form.category.label_tag }}{{ form.category.errors }}{{ form.category }}</div>
+          <div>{{ form.manufacturer.label_tag }}{{ form.manufacturer }}</div>
+          <div class="wide">{{ form.name.label_tag }}{{ form.name.errors }}{{ form.name }}<span class="helptext">Короткое название без дублирования на двух языках</span></div>
+          <div>{{ form.sku.label_tag }}{{ form.sku.errors }}{{ form.sku }}</div>
+          <div>{{ form.supplier_article.label_tag }}{{ form.supplier_article }}</div>
+          <div>{{ form.slug.label_tag }}{{ form.slug.errors }}{{ form.slug }}</div>
+          <div class="wide">{{ form.synonyms.label_tag }}{{ form.synonyms }}<span class="helptext">Поисковые синонимы и написания: фары, оптика, headlights</span></div>
+        </div>
+      </div>
+      <div class="card"><h2>Фотографии</h2>
+        {{ image_formset.management_form }}
+        {% if image_formset.forms %}
+        <div class="thumbs-edit">
+          {% for f in image_formset.forms %}{{ f.id }}
+          <div class="item {% if f.instance.is_cover %}cover{% endif %}">
+            <img src="{{ f.instance.image.url }}" alt="{{ f.instance.alt }}">
+            <label class="small" style="font-weight:500"><input type="radio" name="cover" value="{{ f.instance.pk }}" {% if f.instance.is_cover %}checked{% endif %}> Обложка</label>
+            {{ f.alt }}{{ f.caption }}
+            <div class="row" style="margin-top:6px"><span class="small">Порядок</span>{{ f.position }}<label class="small" style="font-weight:500">{{ f.delete }} удалить</label></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="muted small">Фотографий пока нет — для публикации нужна хотя бы одна.</p>{% endif %}
+        <div style="margin-top:12px"><label for="new_images">Загрузить с компьютера</label><input id="new_images" type="file" name="new_images" multiple accept="image/jpeg,image/png,image/webp"><span class="helptext">JPEG, PNG или WebP до 8 МБ. Проверяется реальный тип файла.</span></div>
+      </div>
+      <div class="card table-wrap"><h2>Совместимость</h2>
+        <p class="small muted">Каждая запись — проверка для конкретной версии кузова. Автор и дата фиксируются автоматически. Без связи товар не получает отметку «подходит».</p>
+        {{ compat_formset.management_form }}{{ compat_formset.non_form_errors }}
+        <table class="data"><thead><tr><th>Кузов и рестайлинг</th><th>Статус</th><th>Ограничения</th><th>Доработки</th><th>Источник</th><th>Удалить</th></tr></thead>
+        <tbody>{% for cf in compat_formset.forms %}<tr>{{ cf.id }}
+          <td style="min-width:240px">{{ cf.version.errors }}{{ cf.version }}{% if cf.instance.checked_by %}<div class="small muted">{{ cf.instance.checked_by.username }}, {{ cf.instance.checked_at|date:"d.m.Y" }}</div>{% endif %}</td>
+          <td>{{ cf.status }}</td><td>{{ cf.restrictions }}</td><td>{{ cf.required_mods }}</td><td>{{ cf.source }}</td><td>{% if cf.instance.pk %}{{ cf.DELETE }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+        <p class="small muted">Пустые строки внизу — для новых привязок. Сохраните, чтобы добавить ещё.</p>
+      </div>
+      <div class="card"><h2>Описание и комплектация</h2>
+        <div>{{ form.description.label_tag }}{{ form.description }}</div>
+        <div>{{ form.kit_contents.label_tag }}{{ form.kit_contents }}<span class="helptext">{{ form.kit_contents.help_text }}</span></div>
+        <div class="form-grid"><div>{{ form.material.label_tag }}{{ form.material }}</div><div>{{ form.finish.label_tag }}{{ form.finish }}</div></div>
+        <h3>Обязательные доработки — показываются рядом с кнопкой заказа</h3>
+        <div class="form-grid">
+          <div class="checkbox">{{ form.needs_painting }} {{ form.needs_painting.label_tag }}</div>
+          <div class="checkbox">{{ form.needs_fasteners }} {{ form.needs_fasteners.label_tag }}</div>
+          <div class="checkbox">{{ form.needs_adapters }} {{ form.needs_adapters.label_tag }}</div>
+          <div class="checkbox">{{ form.needs_coding }} {{ form.needs_coding.label_tag }}</div>
+          <div class="checkbox">{{ form.needs_other_parts }} {{ form.needs_other_parts.label_tag }}</div>
+          <div class="wide">{{ form.requirements_note.label_tag }}{{ form.requirements_note }}<span class="helptext">{{ form.requirements_note.help_text }}</span></div>
+        </div>
+      </div>
+      <div class="card"><h2>Связанные товары</h2>
+        {% for d in dependencies %}<div class="row" style="padding:4px 0"><span class="tag {% if d.kind == 'required' %}warn{% endif %}">{{ d.get_kind_display }}</span><a href="{% url 'crm:product_edit' d.depends_on_id %}">{{ d.depends_on.name }}</a> <span class="small muted">{{ d.depends_on.sku }} × {{ d.qty }} {{ d.reason }}</span><label class="small" style="font-weight:500;margin-left:auto"><input type="checkbox" name="dep_delete" value="{{ d.pk }}"> убрать</label></div>{% empty %}<p class="muted small">Нет</p>{% endfor %}
+        <div class="form-grid" style="margin-top:8px">{% for field in dep_form %}<div>{{ field.label_tag }}{{ field }}</div>{% endfor %}</div>
+      </div>
+      <div class="card"><h2>SEO</h2><div>{{ form.seo_title.label_tag }}{{ form.seo_title }}</div><div>{{ form.seo_description.label_tag }}{{ form.seo_description }}</div></div>
+    </div>
+    <aside class="stack">
+      <div class="card"><h2>Продажа</h2>
+        <div>{{ form.sale_mode.label_tag }}{{ form.sale_mode.errors }}{{ form.sale_mode }}</div>
+        <div>{{ form.unit.label_tag }}{{ form.unit }}</div>
+        <div>{{ form.price.label_tag }}{{ form.price.errors }}{{ form.price }}<span class="helptext">{{ form.price.help_text }}</span></div>
+        <div>{{ form.old_price.label_tag }}{{ form.old_price.errors }}{{ form.old_price }}<span class="helptext">{{ form.old_price.help_text }}</span></div>
+        <div>{{ form.stock.label_tag }}{{ form.stock }}{% if product.reserved %}<span class="helptext">В резерве: {{ product.reserved }}</span>{% endif %}</div>
+        <div>{{ form.lead_time.label_tag }}{{ form.lead_time }}</div>
+        <div>{{ form.on_order_note.label_tag }}{{ form.on_order_note }}</div>
+        <div class="checkbox">{{ form.is_featured }} {{ form.is_featured.label_tag }}</div>
+        <div class="checkbox">{{ form.is_universal }} {{ form.is_universal.label_tag }}<span class="helptext">{{ form.is_universal.help_text }}</span></div>
+      </div>
+      <div class="card"><h2>Вес и упаковка</h2>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div>{{ form.weight_g.label_tag }}{{ form.weight_g }}</div><div>{{ form.pack_places.label_tag }}{{ form.pack_places }}</div>
+          <div>{{ form.pack_weight_g.label_tag }}{{ form.pack_weight_g }}</div><div>{{ form.pack_length_cm.label_tag }}{{ form.pack_length_cm }}</div>
+          <div>{{ form.pack_width_cm.label_tag }}{{ form.pack_width_cm }}</div><div>{{ form.pack_height_cm.label_tag }}{{ form.pack_height_cm }}</div>
+        </div><p class="small muted">Упаковка отдельно от размеров детали. Без габаритов доставку рассчитает менеджер.</p>
+      </div>
+      <div class="card stack">
+        <button class="btn block" name="action" value="save">Сохранить</button>
+        {% if not product or product.publication != 'published' %}<button class="btn dark block" name="action" value="publish">Сохранить и опубликовать</button>
+        {% else %}<button class="btn secondary block" name="action" value="hide">Скрыть с сайта</button>{% endif %}
+        {% if product and product.publication != 'archived' %}<button class="btn ghost block" name="action" value="archive" data-confirm="Перевести в архив? Страница будет отдавать 410.">В архив</button>{% endif %}
+        {% if product and product.publication != 'draft' %}<button class="btn ghost block" name="action" value="draft">В черновики</button>{% endif %}
+      </div>
+      {% if log %}{% include "crm/_log.html" %}{% endif %}
+    </aside>
+  </div>
+</form>
+{% endblock %}

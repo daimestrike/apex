@@ -1,0 +1,12 @@
+{% extends "crm/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>{{ title }}</h1>{% if back %}<a href="{{ back }}">← Назад</a>{% endif %}</div>
+{% if intro %}<div class="notice info" style="margin-bottom:14px;max-width:760px">{{ intro }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="card form" style="max-width:760px">{% csrf_token %}
+  {% for k, v in hidden.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  {{ form.as_div }}
+  <div class="row"><button class="btn">Сохранить</button>
+  {% if delete %}<button class="btn secondary" name="delete" value="1" data-confirm="Удалить запись?">Удалить</button>{% endif %}</div>
+</form>
+{% endblock %}

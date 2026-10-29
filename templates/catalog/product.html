@@ -1,0 +1,129 @@
+{% extends "base.html" %}{% load apex %}
+{% block title %}{% if product.seo_title %}{{ product.seo_title }}{% else %}{{ product.name }} — купить в {{ shop.company_name }}{% endif %}{% endblock %}
+{% block description %}{% if product.seo_description %}{{ product.seo_description }}{% else %}{{ product.name }}, SKU {{ product.sku }}. {{ product.get_sale_mode_display }}. Совместимость по кузову и рестайлингу.{% endif %}{% endblock %}
+{% block robots %}{% if preview %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ product.get_absolute_url }}">{% endblock %}
+{% block head %}<script type="application/ld+json">{{ jsonld|safe }}</script>{% endblock %}
+{% block content %}
+{% if preview %}<div class="notice warn" style="margin-bottom:14px">Предпросмотр для сотрудника: товар «{{ product.get_publication_display }}», покупателям не виден.</div>{% endif %}
+<nav class="breadcrumbs">
+  <a href="{% url 'home' %}">Главная</a> /
+  <a href="{% if product.section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}">{{ product.get_section_display }}</a> /
+  <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a>
+</nav>
+<div class="split right">
+  <div class="stack">
+    <div class="gallery" data-gallery>
+      {% with images=product.images.all %}
+      <div class="main">{% if product.cover %}<img src="{{ product.cover.image.url }}" alt="{{ product.cover.alt|default:product.name }}">{% endif %}</div>
+      {% if images|length > 1 %}<div class="thumbs">
+        {% for img in images %}<button type="button" class="{% if forloop.first %}active{% endif %}" data-src="{{ img.image.url }}" data-alt="{{ img.alt }}"><img src="{{ img.image.url }}" alt="{{ img.alt|default:product.name }}"></button>{% endfor %}
+      </div>{% endif %}
+      {% endwith %}
+    </div>
+
+    <div class="card">
+      <h2>Совместимость</h2>
+      {% if compat %}
+        <div class="notice {% if compat.status == 'confirmed' or compat.status == 'universal' %}ok{% elif compat.status == 'needs_check' %}warn{% else %}bad{% endif %}" style="margin-bottom:12px">
+          <b>{{ selection.label }}:</b> {{ compat_label }}.
+          {% if compat.link.restrictions %}<br>Ограничения: {{ compat.link.restrictions }}{% endif %}
+          {% if compat.link.required_mods %}<br>Обязательные доработки: {{ compat.link.required_mods }}{% endif %}
+          {% if compat.status != 'confirmed' and compat.status != 'universal' %}<br><a href="{% url 'lead_form' %}?kind=compat&sku={{ product.sku }}">Попросить менеджера проверить</a> — VIN не обязателен.{% endif %}
+        </div>
+      {% else %}
+        <p class="muted">Выберите автомобиль, чтобы проверить совместимость: <a href="{% url 'parts' %}">подборщик</a> или <a href="{% url 'garage' %}">ваш гараж</a>.</p>
+      {% endif %}
+      {% if product.is_universal %}<p><span class="tag muted">Универсальный товар</span> подходит без привязки к кузову — уточните посадочные размеры.</p>{% endif %}
+      {% if compat_groups %}
+        <table class="spec">{% for brand, links in compat_groups.items %}
+          <tr><th>{{ brand }}</th><td>{% for link in links %}<div>{{ link.version.body.model.name }} {{ link.version.short_name }} {% if link.version.years %}({{ link.version.years }}){% endif %}{% if link.status == 'needs_check' %} <span class="tag warn">проверка</span>{% endif %}{% if link.restrictions %}<div class="small muted">{{ link.restrictions }}</div>{% endif %}</div>{% endfor %}</td></tr>
+        {% endfor %}</table>
+      {% endif %}
+    </div>
+
+    {% if product.kit_lines %}<div class="card"><h2>Состав поставки</h2><ul>{% for line in product.kit_lines %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
+
+    {% if product.description %}<div class="card"><h2>Описание</h2>{{ product.description|linebreaks }}</div>{% endif %}
+
+    <div class="card"><h2>Характеристики</h2>
+      <table class="spec">
+        <tr><th>SKU</th><td>{{ product.sku }}</td></tr>
+        {% if product.supplier_article %}<tr><th>Артикул производителя</th><td>{{ product.supplier_article }}</td></tr>{% endif %}
+        {% if product.manufacturer %}<tr><th>Производитель</th><td>{{ product.manufacturer }}{% if product.manufacturer.country %}, {{ product.manufacturer.country }}{% endif %}</td></tr>{% endif %}
+        <tr><th>Продаётся</th><td>{{ product.get_unit_display }}</td></tr>
+        {% if product.material %}<tr><th>Материал</th><td>{{ product.material }}</td></tr>{% endif %}
+        {% if product.finish %}<tr><th>Отделка</th><td>{{ product.finish }}</td></tr>{% endif %}
+        {% if product.pack_weight_g %}<tr><th>Упаковка</th><td>{{ product.pack_places }} {{ product.pack_places|plural:"место,места,мест" }}, {% widthratio product.pack_weight_g 1000 1 %} кг{% if product.pack_length_cm %}, {{ product.pack_length_cm }}×{{ product.pack_width_cm|default:'?' }}×{{ product.pack_height_cm|default:'?' }} см{% endif %}</td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+
+  <aside class="buybox stack">
+    <div class="card">
+      <h1 style="font-size:24px">{{ product.name }}</h1>
+      <div class="row small muted" style="margin-bottom:12px"><span>SKU {{ product.sku }}</span><span>·</span><span>{{ product.get_unit_display }}</span></div>
+      <div class="row" style="margin-bottom:8px">
+        {% if product.sale_mode == 'in_stock' %}<span class="tag ok">В наличии{% if product.available_qty < 5 %}: {{ product.available_qty }} {{ product.get_unit_display }}{% endif %}</span>
+        {% else %}<span class="tag dark">Под заказ</span>{% if product.lead_time %}<span class="small">ориентир {{ product.lead_time }}</span>{% endif %}{% endif %}
+        {% if sale %}<span class="tag accent">Распродажа{% if sale.ends_at %} до {{ sale.ends_at|date:"d.m" }}{% endif %}</span>{% endif %}
+      </div>
+      {% if priced.unit_price %}
+        <div class="row" style="align-items:baseline">
+          <span class="price-now">{{ priced.unit_price|rub }}</span>
+          {% if priced.discount_percent %}<span class="price-old">{{ product.current_price|rub }}</span><span class="tag ok">−{{ priced.discount_percent|floatformat:"-2" }}% накопительная</span>
+          {% elif old_price %}<span class="price-old">{{ old_price|rub }}</span>{% endif %}
+        </div>
+      {% else %}
+        <div class="price-request" style="font-size:20px">Цена по запросу</div>
+      {% endif %}
+      {% if product.sale_mode == 'on_order' %}<p class="small muted" style="margin-top:6px">{{ product.on_order_note }}</p>{% endif %}
+
+      {% if product.requirement_list %}
+      <div class="notice warn" style="margin:12px 0"><b>Перед заказом учтите:</b>
+        <ul>{% for r in product.requirement_list %}<li>{{ r }}</li>{% endfor %}</ul>
+        Эти условия сохранятся в заказе.</div>
+      {% endif %}
+      {% if required %}
+      <div class="notice warn" style="margin:12px 0"><b>Обязательно понадобится:</b>
+        <ul>{% for d in required %}<li><a href="{{ d.depends_on.get_absolute_url }}">{{ d.depends_on.name }}</a>{% if d.qty > 1 %} × {{ d.qty }}{% endif %}{% if d.reason %} — {{ d.reason }}{% endif %}</li>{% endfor %}</ul></div>
+      {% endif %}
+
+      {% if priced.unit_price and not preview %}
+      <form method="post" action="{% url 'cart_add' product.pk %}" class="row" style="margin-top:14px">{% csrf_token %}
+        <label for="qty" class="sr-only">Количество</label>
+        <input id="qty" class="qty" type="number" name="qty" min="1" max="{% if product.sale_mode == 'in_stock' %}{{ product.available_qty }}{% else %}99{% endif %}" value="1">
+        <button class="btn grow" type="submit">{% if product.sale_mode == 'on_order' %}Заказать{% else %}В корзину{% endif %}</button>
+      </form>
+      {% elif not preview %}
+      <a class="btn block" style="margin-top:14px" href="{% url 'lead_form' %}?kind=price&sku={{ product.sku }}">Запросить расчёт</a>
+      {% endif %}
+      <a class="btn secondary block" style="margin-top:8px" href="{% url 'lead_form' %}?kind=compat&sku={{ product.sku }}">Проверить совместимость</a>
+      <a class="btn ghost block" href="{% url 'lead_form' %}?kind=install&sku={{ product.sku }}">Нужна установка</a>
+      {% if loyalty.is_program_active and loyalty.percent and not priced.discount_percent and priced.is_sale %}<p class="small muted">Накопительная скидка не суммируется с распродажей по правилам магазина.</p>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Доставка {% if city %}в {{ city.name }}{% endif %}</h3>
+      {% if not city %}<p class="small"><a href="{% url 'city' %}?next={{ request.path|urlencode }}">Укажите город</a>, чтобы увидеть варианты.</p>
+      {% else %}
+        <table class="totals small">{% for qt in quotes %}
+          <tr><td>{{ qt.method_label }}{% if qt.carrier %}<div class="muted">{{ qt.carrier }}</div>{% endif %}</td>
+          <td>{% if qt.cost is None %}Рассчитает менеджер{% elif qt.cost == 0 %}Бесплатно{% else %}{% if not qt.is_final %}от {% endif %}{{ qt.cost|rub }}{% endif %}
+            {% if qt.payer == 'carrier' and qt.cost %}<div class="muted small">оплата перевозчику</div>{% endif %}</td></tr>
+        {% empty %}<tr><td>Доставку в этот город рассчитает менеджер</td></tr>{% endfor %}</table>
+        <p class="small muted" style="margin:8px 0 0">Стоимость доставки показывается отдельно от товара. Окончательную сумму с учётом упаковки фиксирует менеджер.</p>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+
+{% if recommended %}
+<div class="section-title"><h2>С этим берут</h2></div>
+<div class="grid products">{% for d in recommended %}{% with p=d.depends_on %}{% include "includes/product_card.html" %}{% endwith %}{% endfor %}</div>
+{% endif %}
+{% if related %}
+<div class="section-title"><h2>Похожие {% if selection %}для {{ selection.label }}{% endif %}</h2></div>
+<div class="grid products">{% for p in related %}{% include "includes/product_card.html" %}{% endfor %}</div>
+{% endif %}
+{% endblock %}

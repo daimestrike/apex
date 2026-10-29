@@ -1,0 +1,69 @@
+{% extends "base.html" %}{% load apex %}
+{% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/">{% endblock %}
+{% block content %}
+{% if selection %}
+{% include "includes/car_hero.html" %}
+{% else %}
+<section class="ahero">
+  <p class="eyebrow">{{ shop.company_name }} · тюнинг под ваш кузов</p>
+  <h1>Детали, которые встанут.<br><span>Точно.</span></h1>
+  <p class="ahero__lead">Выберите марку, модель, кузов и рестайлинг — покажем только совместимые детали и боди киты. Сложный случай — менеджер проверит до оплаты.</p>
+  <div class="ahero__cta">
+    <a class="btn" href="#picker">Подобрать по автомобилю</a>
+    <a class="link-more" href="{% url 'lead_form' %}">Подбор с менеджером</a>
+  </div>
+  {% if hero_version %}<div class="ahero__media">{% include "includes/car_stage.html" with version=hero_version %}</div>{% endif %}
+</section>
+
+<section class="apicker" id="picker">
+  <div class="apicker__text">
+    <h2>Какая у вас машина?</h2>
+    <p class="muted">Четыре шага — и каталог покажет только то, что подходит именно вашему кузову и рестайлингу.</p>
+    {% if garage_cars %}
+    <p class="small muted" style="margin-bottom:8px">Или выберите из гаража:</p>
+    <div class="seg">{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=home">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
+    {% endif %}
+  </div>
+  <form action="{% url 'select_car' %}" method="get">
+    {% include "includes/car_picker.html" with pid="hero" submit_label="Показать детали" %}
+  </form>
+</section>
+{% endif %}
+
+<nav class="sections" aria-label="Разделы магазина">
+  <a href="{% url 'parts' %}"><strong>Запчасти</strong><span>Оптика, выхлоп, аэродинамика, салон — в наличии и под заказ</span></a>
+  <a href="{% url 'bodykit' %}"><strong>Боди кит</strong><span>Комплекты обвеса под заказ с составом и сроком</span></a>
+  <a href="{% url 'sale' %}"><strong>Распродажа</strong><span>Позиции со специальной ценой</span></a>
+  <a href="{% url 'partners' %}"><strong>Сотрудничество</strong><span>Для магазинов, сервисов и студий</span></a>
+  <a href="{% url 'about' %}"><strong>О компании</strong><span>Контакты, реквизиты, как мы работаем</span></a>
+</nav>
+
+{% if showcase.categories %}
+<div class="section-title"><h2>Что есть для этой машины</h2></div>
+<div class="chips">
+  {% for c, n, url in showcase.categories %}<a class="chip" href="{{ url }}">{{ c.name }} <span class="chip-n">{{ n }}</span></a>{% endfor %}
+</div>
+{% endif %}
+
+{% if picks %}
+<div class="section-title"><h2>Популярное</h2><a href="{% url 'parts' %}">Весь каталог →</a></div>
+<div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>
+{% endif %}
+
+<div class="section-title"><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div>
+<div class="chips">
+  {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+  {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+</div>
+
+{% if sale_products %}
+<div class="section-title"><h2>Распродажа</h2><a href="{% url 'sale' %}">Все предложения →</a></div>
+<div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
+{% endif %}
+
+<div class="grid three" style="margin-top:32px">
+  <div class="card flat"><h3>Проверяем совместимость</h3><p class="muted">У каждой детали — привязка к кузову и рестайлингу. Если данных не хватает, менеджер проверит по VIN или фото до оплаты.</p></div>
+  <div class="card flat"><h3>Доставка — отдельной строкой</h3><p class="muted">Стоимость доставки видна отдельно от товаров. Если её нужно рассчитать, мы так и пишем, а не показываем ноль.</p></div>
+  <div class="card flat"><h3>Гараж на все машины</h3><p class="muted">Сохраните несколько автомобилей и получайте уведомления о новых деталях именно для них.</p></div>
+</div>
+{% endblock %}

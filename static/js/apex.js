@@ -1,0 +1,168 @@
+(function () {
+  "use strict";
+
+  // Подборщик: марка → модель → кузов → рестайлинг. При смене уровня зависимые сбрасываются.
+  function initPicker(root) {
+    var api = root.dataset.api;
+    var levels = ["brand", "model", "body", "ver"];
+    var selects = {};
+    levels.forEach(function (l) { selects[l] = root.querySelector('[data-level="' + l + '"]'); });
+    var imageBox = root.querySelector(".picker-image");
+    var versionInput = root.querySelector("[data-version-input]");
+    var submit = root.querySelector("[data-picker-submit]");
+    var placeholderHTML = imageBox ? imageBox.innerHTML : "";
+
+    function reset(fromIndex) {
+      for (var i = fromIndex; i < levels.length; i++) {
+        var s = selects[levels[i]];
+        if (!s) continue;
+        s.innerHTML = '<option value="">—</option>';
+        s.disabled = true;
+      }
+      if (fromIndex <= 3) showImage(null);
+      if (versionInput && fromIndex <= 3) versionInput.value = "";
+      updateSubmit();
+    }
+
+    function updateSubmit() {
+      if (!submit) return;
+      var needExact = root.dataset.requireExact === "1";
+      var ok = needExact ? !!(selects.ver && selects.ver.value) : !!(selects.brand && selects.brand.value);
+      submit.disabled = !ok;
+    }
+
+    function showImage(item) {
+      if (!imageBox) return;
+      if (item && item.image) {
+        imageBox.innerHTML = '<img src="' + item.image + '" alt="' + (item.caption || "") .replace(/"/g, "&quot;") + '">';
+      } else if (item) {
+        imageBox.innerHTML = '<div>Изображение этого кузова пока не загружено</div>';
+      } else {
+        imageBox.innerHTML = placeholderHTML;
+      }
+    }
+
+    function load(level, parent, selected) {
+      var s = selects[level];
+      if (!s) return Promise.resolve();
+      return fetch(api + "?level=" + level + "&parent=" + encodeURIComponent(parent))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          s.innerHTML = '<option value="">Выберите</option>';
+          data.items.forEach(function (it) {
+            var o = document.createElement("option");
+            o.value = it.id; o.textContent = it.name;
+            o._item = it;
+            if (String(it.id) === String(selected)) o.selected = true;
+            s.appendChild(o);
+          });
+          s.disabled = data.items.length === 0;
+          if (level === "ver" && data.items.length === 1 && !selected) {
+            s.selectedIndex = 1;
+            s.dispatchEvent(new Event("change"));
+          }
+        });
+    }
+
+    levels.forEach(function (level, idx) {
+      var s = selects[level];
+      if (!s) return;
+      s.addEventListener("change", function () {
+        reset(idx + 1);
+        if (level === "ver") {
+          var opt = s.options[s.selectedIndex];
+          showImage(opt && opt._item ? opt._item : null);
+          if (versionInput) versionInput.value = s.value;
+          updateSubmit();
+          return;
+        }
+        if (s.value && levels[idx + 1]) load(levels[idx + 1], s.value);
+        updateSubmit();
+      });
+    });
+
+    // Восстановление сохранённого выбора.
+    var init = root.dataset;
+    var chain = Promise.resolve();
+    if (init.brand) {
+      chain = chain.then(function () { return load("model", init.brand, init.model); });
+      if (init.model) chain = chain.then(function () { return load("body", init.model, init.body); });
+      if (init.body) chain = chain.then(function () { return load("ver", init.body, init.ver); });
+      chain.then(function () {
+        var v = selects.ver;
+        if (v && v.value) {
+          var opt = v.options[v.selectedIndex];
+          showImage(opt && opt._item);
+        }
+        updateSubmit();
+      });
+    } else {
+      reset(1);
+    }
+    updateSubmit();
+  }
+
+  function initGallery(root) {
+    var main = root.querySelector(".main img");
+    root.querySelectorAll(".thumbs button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        main.src = btn.dataset.src;
+        main.alt = btn.dataset.alt || "";
+        root.querySelectorAll(".thumbs button").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+      });
+    });
+  }
+
+  // Гараж: смена машины стрелками ← →; активная машина и раздел — в зоне видимости горизонтальных лент.
+  function initGarage(root) {
+    root.querySelectorAll(".filters-pills a.active, .carpick__item.active").forEach(function (a) {
+      var strip = a.parentElement;
+      strip.scrollLeft = Math.max(0, a.offsetLeft - (strip.clientWidth - a.offsetWidth) / 2);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      if (e.key === "ArrowLeft" && root.dataset.prev) location.href = root.dataset.prev;
+      if (e.key === "ArrowRight" && root.dataset.next) location.href = root.dataset.next;
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-garage]").forEach(initGarage);
+    // На телефоне фильтры свёрнуты, чтобы товары были видны сразу.
+    if (window.innerWidth < 900) {
+      document.querySelectorAll("details.mobile-filters").forEach(function (d) { d.removeAttribute("open"); });
+    }
+    document.querySelectorAll("[data-picker]").forEach(initPicker);
+    document.querySelectorAll("[data-gallery]").forEach(initGallery);
+    document.querySelectorAll("[data-autosubmit]").forEach(function (el) {
+      el.addEventListener("change", function () { el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit(); });
+    });
+    // Пересчёт доставки при смене города или способа — без создания заказа.
+    document.querySelectorAll("[data-recalc]").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var form = el.form;
+        var flag = document.createElement("input");
+        flag.type = "hidden"; flag.name = "recalc"; flag.value = "1";
+        form.appendChild(flag);
+        form.submit();
+      });
+    });
+    // Защита от двойного клика по кнопке отправки.
+    document.querySelectorAll("form[data-once]").forEach(function (form) {
+      form.addEventListener("submit", function () {
+        form.querySelectorAll("button[type=submit]").forEach(function (b) {
+          setTimeout(function () { b.disabled = true; }, 0);
+        });
+      });
+    });
+    // Выпадающий подборщик в hero закрывается по клику мимо и по Esc.
+    document.querySelectorAll("details.car-hero__change").forEach(function (box) {
+      document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.open = false; });
+    });
+    document.querySelectorAll("[data-confirm]").forEach(function (el) {
+      el.addEventListener("click", function (e) { if (!confirm(el.dataset.confirm)) e.preventDefault(); });
+    });
+  });
+})();

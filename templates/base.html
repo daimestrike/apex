@@ -1,0 +1,113 @@
+{% load static apex %}<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ shop.company_name }} — {{ shop.tagline }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ shop.tagline }}. Подбор по марке, модели и кузову, доставка по России.{% endblock %}">
+  {% block robots %}{% endblock %}
+  {% block canonical %}{% endblock %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=21">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<div class="topbar">
+  <div class="wrap">
+    <a href="{% url 'city' %}?next={{ request.get_full_path|urlencode }}" title="Город доставки">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg> {% if current_city %}{{ current_city.name }}{% else %}Выберите город{% endif %}
+    </a>
+    <span class="grow"></span>
+    <a class="hide-sm" href="{% url 'delivery' %}">Доставка и оплата</a>
+    <a class="hide-sm" href="{% url 'returns' %}">Возврат и гарантия</a>
+    <a class="hide-sm" href="{% url 'lead_form' %}">Подбор детали</a>
+    <a href="tel:{{ shop.phone }}">{{ shop.phone }}</a>
+  </div>
+</div>
+<header class="header">
+  <div class="wrap">
+    <a class="logo" href="{% url 'home' %}"><span></span>{{ shop.company_name }}</a>
+    {% with path=request.path %}
+    <nav class="nav" aria-label="Основные разделы">
+      <a href="{% url 'parts' %}" class="{% if path|slice:':7' == '/parts/' %}active{% endif %}">Запчасти</a>
+      <a href="{% url 'bodykit' %}" class="{% if path|slice:':9' == '/bodykit/' %}active{% endif %}">Боди кит</a>
+      <a href="{% url 'sale' %}" class="sale {% if path == '/sale/' %}active{% endif %}">Распродажа</a>
+      <a href="{% url 'partners' %}" class="{% if path == '/partners/' %}active{% endif %}">Сотрудничество</a>
+      <a href="{% url 'about' %}" class="{% if path == '/about/' %}active{% endif %}">О компании</a>
+    </nav>
+    {% endwith %}
+    <form class="search-form" action="{% url 'search' %}" role="search">
+      <label class="sr-only" for="q">Поиск</label>
+      <input id="q" name="q" type="search" placeholder="Название, SKU, кузов: G30, W213…" value="{{ q|default:'' }}">
+      <button type="submit" aria-label="Искать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    </form>
+    <div class="actions">
+      <a class="icon-btn" href="{% url 'garage' %}" title="Мой гараж">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l2-5h14l2 5v6h-2a2 2 0 01-4 0H9a2 2 0 01-4 0H3z"/><path d="M3 11h18"/></svg>
+        <span class="label">Гараж</span></a>
+      {% if user.is_authenticated %}
+      <a class="icon-btn" href="{% url 'notifications' %}" title="Уведомления">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+        {% if unread_notifications %}<span class="badge-dot">{{ unread_notifications }}</span>{% endif %}</a>
+      {% endif %}
+      <a class="icon-btn" href="{% if user.is_authenticated %}{% url 'account' %}{% else %}{% url 'login' %}{% endif %}" title="Личный кабинет">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <span class="label">{% if user.is_authenticated %}Кабинет{% else %}Войти{% endif %}</span></a>
+      <a class="icon-btn" href="{% url 'cart' %}" title="Корзина">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg>
+        {% if cart_count %}<span class="badge-dot">{{ cart_count }}</span>{% endif %}<span class="label">Корзина</span></a>
+    </div>
+  </div>
+</header>
+{% if active_car and not hide_car_chip %}
+<div class="car-chip">
+  <div class="wrap">
+    {% if active_car.image %}<img src="{{ active_car.image.url }}" alt="">{% endif %}
+    <span>Подбор для: <strong>{{ active_car.label }}</strong></span>
+    <a href="{% url 'parts' %}?{{ active_car.querystring }}">Запчасти</a>
+    <a href="{% url 'bodykit' %}?{{ active_car.querystring }}">Боди киты</a>
+    <a href="{% url 'sale' %}?{{ active_car.querystring }}">Распродажа</a>
+    <span class="grow"></span>
+    <a class="muted small" href="{% url 'parts' %}?car=reset">Сбросить машину</a>
+  </div>
+</div>
+{% endif %}
+{% if city_conflict %}
+<div class="wrap" style="margin-top:12px">
+  <form class="notice info row" method="post" action="{% url 'city_resolve' %}">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <span class="grow">В профиле указан город <b>{{ city_conflict.profile }}</b>, а сейчас выбран <b>{{ city_conflict.session }}</b>. Какой использовать?</span>
+    <button class="btn small secondary" name="choice" value="profile">{{ city_conflict.profile }}</button>
+    <button class="btn small" name="choice" value="session">{{ city_conflict.session }} — сохранить в профиль</button>
+  </form>
+</div>
+{% endif %}
+<main>
+  <div class="wrap">
+    {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+    {% block content %}{% endblock %}
+  </div>
+</main>
+<footer class="footer">
+  <div class="wrap cols">
+    <div>
+      <a class="logo" href="{% url 'home' %}"><span></span>{{ shop.company_name }}</a>
+      <p style="margin-top:12px">{{ shop.tagline }}.<br>{{ shop.address }} · {{ shop.working_hours }}</p>
+      <p class="small">{{ shop.requisites }}</p>
+    </div>
+    <div><h4>Каталог</h4><ul>
+      <li><a href="{% url 'parts' %}">Запчасти</a></li><li><a href="{% url 'bodykit' %}">Боди кит</a></li>
+      <li><a href="{% url 'sale' %}">Распродажа</a></li><li><a href="{% url 'lead_form' %}">Подбор с менеджером</a></li></ul></div>
+    <div><h4>Покупателям</h4><ul>
+      <li><a href="{% url 'delivery' %}">Доставка и оплата</a></li><li><a href="{% url 'returns' %}">Возврат и гарантия</a></li>
+      <li><a href="{% url 'garage' %}">Мой гараж</a></li><li><a href="{% url 'account' %}">Личный кабинет</a></li></ul></div>
+    <div><h4>Компания</h4><ul>
+      <li><a href="{% url 'about' %}">О компании</a></li><li><a href="{% url 'partners' %}">Сотрудничество</a></li>
+      <li><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></li><li><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></li></ul></div>
+  </div>
+</footer>
+<script src="{% static 'js/apex.js' %}?v=12"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

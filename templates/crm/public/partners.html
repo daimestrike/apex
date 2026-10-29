@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Сотрудничество — {{ shop.company_name }}{% endblock %}
+{% block content %}
+<h1>Сотрудничество</h1>
+<div class="split right">
+  <div class="stack">
+    <div class="card">{{ shop.partners_text|linebreaks }}
+      <div class="grid three" style="margin-top:12px">
+        <div><h3>Магазинам</h3><p class="small muted">Поставки ассортимента и заказных позиций.</p></div>
+        <div><h3>Сервисам</h3><p class="small muted">Детали под установку для ваших клиентов.</p></div>
+        <div><h3>Студиям</h3><p class="small muted">Боди киты и комплексные проекты.</p></div>
+      </div>
+    </div>
+  </div>
+  <form method="post" class="card form" data-once>{% csrf_token %}
+    <h2>Заявка</h2>
+    {{ form.non_field_errors }}{{ form.website }}
+    {% for field in form.visible_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endfor %}
+    <button class="btn block">Отправить заявку</button>
+    <p class="small muted" style="margin-top:10px">Партнёрские условия назначаются после рассмотрения заявки.</p>
+  </form>
+</div>
+{% endblock %}

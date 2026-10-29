@@ -1,0 +1,24 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Товары{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Товары</h1><div class="row"><a class="btn secondary" href="{% url 'crm:import' %}">Импорт CSV</a><a class="btn" href="{% url 'crm:product_new' %}">Новый товар</a></div></div>
+<form class="filters-bar"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Название, SKU, артикул">
+  <select name="publication" data-autosubmit><option value="">Любая публикация</option>{% for v, l in publications %}<option value="{{ v }}" {% if request.GET.publication == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="section" data-autosubmit><option value="">Все разделы</option><option value="parts" {% if request.GET.section == 'parts' %}selected{% endif %}>Запчасти</option><option value="bodykit" {% if request.GET.section == 'bodykit' %}selected{% endif %}>Боди кит</option></select>
+  <select name="sale_mode" data-autosubmit><option value="">Любой режим</option><option value="in_stock" {% if request.GET.sale_mode == 'in_stock' %}selected{% endif %}>В наличии</option><option value="on_order" {% if request.GET.sale_mode == 'on_order' %}selected{% endif %}>Под заказ</option></select>
+  <select name="category" data-autosubmit><option value="">Все категории</option>{% for c in categories %}<option value="{{ c.slug }}" {% if request.GET.category == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <button class="btn secondary small">Найти</button></form>
+<div class="card table-wrap" style="padding:0"><table class="data">
+  <thead><tr><th></th><th>Товар</th><th>Категория</th><th>Режим</th><th class="num">Остаток</th><th class="num">Цена</th><th class="num">Кузовов</th><th>Публикация</th></tr></thead>
+  <tbody>{% for p in page %}<tr>
+    <td>{% with c=p.cover %}{% if c %}<img src="{{ c.image.url }}" alt="" style="width:56px;height:42px;object-fit:cover;border-radius:6px">{% endif %}{% endwith %}</td>
+    <td><a href="{% url 'crm:product_edit' p.pk %}"><b>{{ p.name }}</b></a><div class="small muted">{{ p.sku }}</div></td>
+    <td>{{ p.category }}<div class="small muted">{{ p.get_section_display }}</div></td>
+    <td>{{ p.get_sale_mode_display }}</td>
+    <td class="num">{% if p.sale_mode == 'in_stock' %}{{ p.stock }}{% if p.reserved %} <span class="small muted">(рез. {{ p.reserved }})</span>{% endif %}{% else %}—{% endif %}</td>
+    <td class="num">{% if p.price %}{{ p.price|rub }}{% else %}<span class="muted">по запросу</span>{% endif %}</td>
+    <td class="num">{{ p.n_compat }}</td>
+    <td><span class="status {{ p.publication }}">{{ p.get_publication_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="8" class="muted">Товаров нет</td></tr>{% endfor %}</tbody></table></div>
+{% include "includes/pagination.html" %}
+{% endblock %}

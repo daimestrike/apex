@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Вход — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:0 auto">
+  <h1>Вход</h1>
+  <form method="post" class="form">{% csrf_token %}
+    {{ form.as_div }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn block">Войти</button>
+  </form>
+  <p class="small" style="margin-top:14px"><a href="{% url 'password_reset' %}">Забыли пароль?</a> · <a href="{% url 'register' %}">Регистрация</a></p>
+</div>
+{% endblock %}

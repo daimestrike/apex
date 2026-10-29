@@ -1,0 +1,37 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Обращение #{{ lead.pk }}{% endblock %}
+{% block content %}
+<div class="crm-top"><div><a href="{% url 'crm:leads' %}">← Обращения</a><h1 style="margin:4px 0 0">#{{ lead.pk }} · {{ lead.get_kind_display }}</h1></div>
+  <div class="row"><span class="status {{ lead.status }}">{{ lead.get_status_display }}</span>
+  <a class="btn" href="{% url 'crm:order_create' %}?lead={{ lead.pk }}{% if lead.customer_id %}&customer={{ lead.customer_id }}{% endif %}">Создать заказ</a></div></div>
+<div class="split right">
+  <div class="stack">
+    <div class="card">
+      <dl class="kv">
+        <dt>Клиент</dt><dd>{{ lead.name }} · <a href="tel:{{ lead.phone }}">{{ lead.phone|phone }}</a>{% if lead.email %} · {{ lead.email }}{% endif %}</dd>
+        <dt>Город</dt><dd>{{ lead.city|default:"—" }}</dd>
+        <dt>Автомобиль</dt><dd>{% if lead.version %}{{ lead.version.full_name }}{% endif %}{% if lead.car_text %}<div class="muted">«{{ lead.car_text }}»</div>{% endif %}</dd>
+        {% if lead.product %}<dt>Товар</dt><dd><a href="{{ lead.product.get_absolute_url }}" target="_blank">{{ lead.product.name }}</a> ({{ lead.sku }})</dd>{% elif lead.sku %}<dt>SKU</dt><dd>{{ lead.sku }}</dd>{% endif %}
+        <dt>Задача</dt><dd>{{ lead.task|linebreaksbr }}</dd>
+        {% if lead.desired_date %}<dt>Пожелания по дате</dt><dd>{{ lead.desired_date }}</dd>{% endif %}
+        <dt>Источник</dt><dd class="small">{{ lead.source_url|default:"—"|truncatechars:70 }}{% if lead.utm_source %}<br>utm: {{ lead.utm_source }} / {{ lead.utm_campaign }}{% endif %}{% if lead.landing_url %}<br>вход: {{ lead.landing_url|truncatechars:60 }}{% endif %}</dd>
+      </dl>
+      {% if lead.photos.all %}<div class="thumbs-edit" style="margin-top:12px">{% for ph in lead.photos.all %}<a href="{{ ph.image.url }}" target="_blank"><img src="{{ ph.image.url }}" alt="Фото клиента"></a>{% endfor %}</div>{% endif %}
+    </div>
+    {% if lead.orders.all %}<div class="card"><h3>Заказы по обращению</h3>{% for o in lead.orders.all %}<a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a> <span class="status {{ o.status }}">{{ o.get_status_display }}</span> {{ o.full_cost|rub }}<br>{% endfor %}</div>{% endif %}
+    {% include "crm/_comments.html" %}
+    {% include "crm/_log.html" %}
+  </div>
+  <aside class="stack">
+    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="action" value="update"><h3>Этап и ответственный</h3>{{ form.as_div }}<button class="btn small">Сохранить</button></form>
+    <div class="card"><h3>Карточка клиента</h3>
+      {% if lead.customer %}<a href="{% url 'crm:client' lead.customer_id %}">{{ lead.customer }}</a>
+      {% else %}
+        {% for c in candidates %}<form method="post" class="row" style="margin-bottom:6px">{% csrf_token %}<input type="hidden" name="action" value="link_customer"><input type="hidden" name="customer" value="{{ c.pk }}"><span class="grow small">{{ c }} · {{ c.phone|phone }} {{ c.email }}</span><button class="btn small secondary">Привязать</button></form>
+        {% empty %}<p class="small muted">Совпадений по телефону и email нет.</p>{% endfor %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="link_customer"><button class="btn small" name="create" value="1">Создать клиента</button></form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}

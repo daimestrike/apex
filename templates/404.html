@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}<div class="card empty"><h1>Страница не найдена</h1><p class="muted">Возможно, товар снят с публикации или ссылка устарела.</p>
+<div class="row" style="justify-content:center"><a class="btn" href="{% url 'parts' %}">В каталог</a><a class="btn secondary" href="{% url 'lead_form' %}">Подбор с менеджером</a></div></div>{% endblock %}

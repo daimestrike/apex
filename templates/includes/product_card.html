@@ -1,0 +1,22 @@
+{% load apex %}
+<article class="pcard">
+  <a class="thumb" href="{{ p.get_absolute_url }}" tabindex="-1">
+    {% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt|default:p.name }}" loading="lazy">{% endif %}{% endwith %}
+    <span class="flags">
+      {% if p.active_sale %}<span class="tag accent">Распродажа</span>{% endif %}
+      {% if p.sale_mode == 'on_order' %}<span class="tag dark">Под заказ</span>{% else %}<span class="tag ok">В наличии</span>{% endif %}
+    </span>
+  </a>
+  <div class="body">
+    <a class="name" href="{{ p.get_absolute_url }}">{{ p.name }}</a>
+    <div class="meta">{{ p.sku }} · {{ p.get_unit_display }}{% if p.sale_mode == 'on_order' and p.lead_time %} · {{ p.lead_time }}{% endif %}</div>
+    {% if p.compat %}<span class="tag {{ p.compat.status|compat_class }}">{% if p.compat.status == 'confirmed' %}✓ Подходит{% elif p.compat.status == 'universal' %}Универсальный{% else %}Требует проверки{% endif %}</span>
+    {% elif p.is_universal %}<span class="tag muted">Универсальный</span>{% endif %}
+    <div class="price">
+      {% with price=p.current_price old=p.display_old_price %}
+      {% if price %}<span class="price-now">{{ price|rub }}</span>{% if old %}<span class="price-old">{{ old|rub }}</span>{% endif %}
+      {% else %}<span class="price-request">Цена по запросу</span>{% endif %}
+      {% endwith %}
+    </div>
+  </div>
+</article>

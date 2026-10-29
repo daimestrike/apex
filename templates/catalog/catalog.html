@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load apex %}
+{% block title %}{% if category.seo_title %}{{ category.seo_title }}{% else %}{{ title }}{% if selection %} для {{ selection.label }}{% endif %} — {{ shop.company_name }}{% endif %}{% endblock %}
+{% block description %}{% if category.seo_description %}{{ category.seo_description }}{% else %}{{ title }} с проверкой совместимости по кузову и рестайлингу. Режимы «В наличии» и «Под заказ».{% endif %}{% endblock %}
+{% block robots %}{% if not indexable %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ canonical }}">{% endblock %}
+{% block content %}
+<nav class="breadcrumbs"><a href="{% url 'home' %}">Главная</a> / {% if category %}<a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}">{% if section == 'bodykit' %}Боди кит{% else %}Запчасти{% endif %}</a> / {% endif %}<span>{{ title }}</span></nav>
+<div class="row between" style="align-items:flex-end;margin-bottom:16px">
+  <div>
+    <h1>{{ title }}</h1>
+    {% if is_sale %}<p class="muted" style="margin:0">Подборку формирует магазин. Режим продажи товара сохраняется: в наличии или под заказ.</p>{% endif %}
+    {% if section == 'bodykit' %}<p class="muted" style="margin:0">Все комплекты — под заказ. Состав, совместимость и ориентир срока — в карточке; итог подтверждает менеджер.</p>{% endif %}
+    {% if is_search and q %}<p class="muted" style="margin:0">По запросу «{{ q }}»</p>{% endif %}
+  </div>
+</div>
+
+<div class="split">
+  <aside class="filters">
+    <details class="mobile-filters" open>
+      <summary class="btn secondary block" style="margin-bottom:10px">Фильтры и автомобиль</summary>
+      <div class="card">
+        <form method="get" action="">
+          <h3>Автомобиль</h3>
+          {% include "includes/car_picker.html" with pid="side" %}
+          {% if selection %}<a class="small" href="{% qs car='reset' brand='' model='' body='' ver='' page='' %}">Сбросить автомобиль</a>{% endif %}
+          {% for key in request.GET %}{% if key not in 'brand model body ver page car cat mode pmin pmax material sort q' %}<input type="hidden" name="{{ key }}" value="{{ request.GET|get_item:key }}">{% endif %}{% endfor %}
+          {% if is_search %}<h3>Запрос</h3><input type="search" name="q" value="{{ q }}">{% elif q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+          {% if categories and not request.resolver_match.kwargs.category_slug %}
+            {% if categories %}<h3>Категория</h3>
+            <select name="cat"><option value="">Все категории</option>
+              {% for c in categories %}<option value="{{ c.slug }}" {% if category.pk == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </select>{% endif %}
+          {% endif %}
+          {% if section != 'bodykit' %}
+          <h3>Наличие</h3>
+          <select name="mode">
+            <option value="">Все</option>
+            <option value="in_stock" {% if request.GET.mode == 'in_stock' %}selected{% endif %}>В наличии</option>
+            <option value="on_order" {% if request.GET.mode == 'on_order' %}selected{% endif %}>Под заказ</option>
+          </select>
+          {% endif %}
+          <h3>Цена, ₽</h3>
+          <div class="row" style="flex-wrap:nowrap">
+            <input type="number" name="pmin" min="0" placeholder="от" value="{{ request.GET.pmin }}">
+            <input type="number" name="pmax" min="0" placeholder="до" value="{{ request.GET.pmax }}">
+          </div>
+          {% if materials %}<h3>Материал</h3>
+          <select name="material"><option value="">Любой</option>
+            {% for m in materials %}<option {% if request.GET.material == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+          </select>{% endif %}
+          <input type="hidden" name="sort" value="{{ sort }}">
+          <button class="btn block" style="margin-top:16px">Показать</button>
+          {% if has_filters %}<a class="btn ghost block" href="?{% if selection %}{{ selection.querystring }}{% endif %}">Сбросить фильтры</a>{% endif %}
+        </form>
+      </div>
+    </details>
+  </aside>
+
+  <section>
+    <div class="toolbar">
+      <div><strong>{{ count }}</strong> {{ count|plural:"товар,товара,товаров" }}{% if selection %} для <strong>{{ selection.label }}</strong>{% endif %}</div>
+      <form method="get" class="row">
+        {% for key, value in request.GET.items %}{% if key != 'sort' and key != 'page' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <label for="sort" class="sr-only">Сортировка</label>
+        <select id="sort" name="sort" data-autosubmit>{% for k, label in sorts %}<option value="{{ k }}" {% if k == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      </form>
+    </div>
+    {% if selection and not selection.is_exact %}
+      <div class="notice info" style="margin-bottom:14px">Уточните кузов и рестайлинг — тогда отметка «Подходит» станет точной.</div>
+    {% endif %}
+    {% if products %}
+      <div class="grid products">{% for p in products %}{% include "includes/product_card.html" %}{% endfor %}</div>
+      {% include "includes/pagination.html" %}
+    {% else %}
+      <div class="card empty">
+        <h2>Ничего не нашлось</h2>
+        <p class="muted">Попробуйте убрать часть фильтров{% if selection %} или сбросить автомобиль{% endif %}. Если нужной детали нет — подберём её вручную.</p>
+        <div class="row" style="justify-content:center">
+          {% if has_filters %}<a class="btn secondary" href="?{% if selection %}{{ selection.querystring }}{% endif %}">Убрать фильтры</a>{% endif %}
+          <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор</a>
+        </div>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

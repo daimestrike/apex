@@ -1,0 +1,14 @@
+{% load apex %}
+<a class="pmini" href="{{ p.get_absolute_url }}">
+  <span class="pmini__img">
+    {% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt|default:p.name }}" loading="lazy">{% endif %}{% endwith %}
+    {% if p.active_sale %}<span class="tag accent">Распродажа</span>{% elif p.sale_mode == 'on_order' %}<span class="tag dark">Под заказ</span>{% endif %}
+  </span>
+  <span class="pmini__name">{{ p.name }}</span>
+  <span class="pmini__meta">
+    {% if p.compat.status == 'confirmed' %}<span class="fit ok">✓ Подходит</span>{% elif p.compat.status == 'universal' %}<span class="fit">Универсальный</span>{% elif p.compat %}<span class="fit warn">Проверим</span>{% endif %}
+    {% with price=p.current_price old=p.display_old_price %}
+    {% if price %}<span class="pmini__price">{{ price|rub }}{% if old %} <s>{{ old|rub }}</s>{% endif %}</span>{% else %}<span class="pmini__price">По запросу</span>{% endif %}
+    {% endwith %}
+  </span>
+</a>

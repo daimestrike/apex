@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% load apex %}
+{% block title %}Оформление заказа — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<h1>Оформление заказа</h1>
+<form method="post" class="split right form" data-once novalidate>{% csrf_token %}
+  {{ form.idempotency_key }}
+  <div class="stack">
+    {% if form.non_field_errors %}<div class="notice bad">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="card">
+      <h2>Контакты</h2>
+      {% if not user.is_authenticated %}<p class="small muted">Уже покупали? <a href="{% url 'login' %}?next={% url 'checkout' %}">Войдите</a> — подставим данные и гараж.</p>{% endif %}
+      <div class="form-grid">
+        <div>{{ form.name.label_tag }}{{ form.name.errors }}{{ form.name }}</div>
+        <div>{{ form.phone.label_tag }}{{ form.phone.errors }}{{ form.phone }}</div>
+        <div>{{ form.email.label_tag }}{{ form.email.errors }}{{ form.email }}<span class="helptext">{{ form.email.help_text }}</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Получение</h2>
+      <div class="form-grid">
+        <div>{{ form.city.label_tag }}{{ form.city.errors }}<select name="city" id="id_city" data-recalc>{% for value, label in form.city.field.choices %}<option value="{{ value }}" {% if form.city.value|stringformat:'s' == value|stringformat:'s' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <span class="helptext">Можно заказать в другой город — основной адрес в профиле не изменится.</span></div>
+      </div>
+      {% if form.delivery_method.field.choices %}
+      {{ form.delivery_method.errors }}
+      <div class="choice-list">
+        {% for value, label in form.delivery_method.field.choices %}
+        <label class="choice"><input type="radio" name="delivery_method" value="{{ value }}" {% if value == method %}checked{% endif %} data-recalc> {{ label }}</label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="notice warn">Для этого города нет настроенных способов доставки — выберите другой город или свяжитесь с нами.</div>
+      {% endif %}
+      {% if method == 'courier' %}
+      <div class="form-grid" style="margin-top:14px">
+        {% if has_addresses %}<div class="wide">{{ form.saved_address.label_tag }}{{ form.saved_address.errors }}{{ form.saved_address }}</div>{% endif %}
+        <div class="wide">{{ form.address.label_tag }}{{ form.address.errors }}{{ form.address }}</div>
+        <div>{{ form.recipient.label_tag }}{{ form.recipient }}</div>
+      </div>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>Автомобиль и комментарий</h2>
+      <div class="form-grid">
+        <div class="wide">{{ form.version.label_tag }}{{ form.version }}<span class="helptext">Менеджер сверит совместимость с этой машиной. Не знаете кузов — оставьте «Не указан» и опишите машину в комментарии.</span></div>
+        <div class="wide">{{ form.comment.label_tag }}{{ form.comment }}</div>
+      </div>
+    </div>
+  </div>
+  <aside class="card stack">
+    <h2>Ваш заказ</h2>
+    <ul class="small" style="padding-left:18px;margin:0">
+      {% for line in summary.lines %}<li>{{ line.product.name }} × {{ line.qty }} — {{ line.total|rub }}{% for w in line.warnings %}<div class="muted">{{ w }}</div>{% endfor %}</li>{% endfor %}
+    </ul>
+    {% include "includes/totals.html" %}
+    {% if summary.price_changes %}
+      <div class="notice bad">Цена изменилась с момента добавления в корзину:
+        <ul>{% for line in summary.price_changes %}<li>{{ line.product.name }}: {{ line.item.price_seen|rub }} → {{ line.product.current_price|rub }}</li>{% endfor %}</ul>
+        <label class="checkbox" style="margin-top:8px">{{ form.accept_prices }} {{ form.accept_prices.label }}</label>
+      </div>
+    {% endif %}
+    {% if summary.has_blockers %}<div class="notice bad">В корзине есть позиции, которые нельзя заказать. <a href="{% url 'cart' %}">Вернуться в корзину</a></div>{% endif %}
+    <button class="btn block" type="submit" {% if summary.has_blockers or not form.delivery_method.field.choices %}disabled{% endif %}>Отправить заказ</button>
+    <p class="small muted">Оплата — после подтверждения менеджером: он проверит наличие, совместимость и доставку. {{ shop.response_promise }}</p>
+  </aside>
+</form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}О компании — {{ shop.company_name }}{% endblock %}
+{% block content %}
+<h1>О компании</h1>
+<div class="split right">
+  <div class="stack">
+    <div class="card">{{ shop.about_text|linebreaks }}</div>
+    <div class="grid two">
+      <div class="card flat"><h3>Подбор по кузову</h3><p class="muted">Каждая деталь привязана к марке, модельному ряду, кузову и рестайлингу. Нет данных — не ставим отметку «подходит».</p></div>
+      <div class="card flat"><h3>Два режима продажи</h3><p class="muted">«В наличии» — отгружаем со склада. «Под заказ» — привозим под вас, срок и цену подтверждаем до оплаты.</p></div>
+      <div class="card flat"><h3>Прозрачная доставка</h3><p class="muted">Доставка отдельной строкой: сколько и кому платите. Нерассчитанную стоимость не показываем нулём.</p></div>
+      <div class="card flat"><h3>Скидка постоянным клиентам</h3><p class="muted">Накопительная программа для клиентов с покупками от 1 млн ₽ — условия публикуются после утверждения.</p></div>
+    </div>
+  </div>
+  <aside class="card">
+    <h2>Контакты</h2>
+    <dl class="kv">
+      <dt>Телефон</dt><dd><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></dd>
+      <dt>Email</dt><dd><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></dd>
+      <dt>Адрес</dt><dd>{{ shop.address }}</dd>
+      <dt>Часы</dt><dd>{{ shop.working_hours }}</dd>
+    </dl>
+    <h3 style="margin-top:16px">Реквизиты</h3>
+    <p class="small">{{ shop.requisites|linebreaksbr }}</p>
+  </aside>
+</div>
+{% endblock %}

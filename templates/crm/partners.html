@@ -1,0 +1,9 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Заявки партнёров{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Заявки партнёров</h1></div>
+<div class="chips" style="margin-bottom:12px"><a class="chip {% if not request.GET.status %}active{% endif %}" href="?">Все</a>{% for v, l in statuses %}<a class="chip {% if request.GET.status == v %}active{% endif %}" href="?status={{ v }}">{{ l }}</a>{% endfor %}</div>
+<div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>Компания</th><th>Тип</th><th>Контакт</th><th>Город</th><th>Статус</th><th>Ответственный</th></tr></thead>
+<tbody>{% for a in page %}<tr><td><a href="{% url 'crm:partner' a.pk %}"><b>{{ a.company }}</b></a><div class="small muted">{{ a.created|date:"d.m.Y" }}</div></td><td>{{ a.get_business_type_display }}</td><td>{{ a.name }}<div class="small muted">{{ a.phone }}</div></td><td>{{ a.city }}</td><td><span class="status {{ a.status }}">{{ a.get_status_display }}</span></td><td>{{ a.assignee|staff_name }}</td></tr>{% empty %}<tr><td colspan="6" class="muted">Заявок нет</td></tr>{% endfor %}</tbody></table></div>
+{% include "includes/pagination.html" %}
+{% endblock %}

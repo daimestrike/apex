@@ -1,0 +1,11 @@
+{% extends "crm/base.html" %}{% load apex %}
+{% block title %}Распродажа{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Распродажа</h1><a class="btn" href="{% url 'crm:sale_new' %}">Добавить позицию</a></div>
+<p class="muted">Подборку формирует администратор: тот же товар, тот же остаток и режим продажи — без копий. После окончания акции товар уходит из подборки, карточка остаётся.</p>
+<div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>#</th><th>Товар</th><th class="num">Обычная</th><th class="num">Акция</th><th>Период</th><th>Статус</th></tr></thead>
+<tbody>{% for e in entries %}<tr><td>{{ e.position }}</td><td><a href="{% url 'crm:sale_edit' e.pk %}"><b>{{ e.product.name }}</b></a><div class="small muted">{{ e.product.sku }} · {{ e.product.get_sale_mode_display }}</div></td>
+<td class="num">{{ e.product.price|rub }}</td><td class="num"><b>{{ e.sale_price|rub }}</b></td><td class="small">{{ e.starts_at|date:"d.m.Y H:i" }} — {{ e.ends_at|date:"d.m.Y H:i"|default:"без срока" }}</td>
+<td>{% if e.is_active %}<span class="status published">идёт</span>{% elif not e.is_published %}<span class="status hidden">выключена</span>{% elif e.starts_at > now %}<span class="status new">запланирована</span>{% else %}<span class="status closed">завершена</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Позиций нет</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
