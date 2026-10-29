@@ -20,12 +20,12 @@
     <p class="ahero__media-label">В каталоге APEX <span>Подбор под конкретный кузов</span></p>
     {% for version in hero_versions %}
     <figure class="ahero__panel" id="hero-car-{{ version.pk }}" data-hero-panel{% if not forloop.first %} hidden{% endif %}>
-      <img class="ahero__photo" src="{{ version.photo.url }}" alt="{{ version.full_name }}" width="1600" height="1000" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
+      <img class="ahero__photo" src="{{ version.hero_photo.url }}" style="object-position: {{ version.hero_photo.position }}" alt="{{ version.full_name }}" width="1600" height="1000" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
       <figcaption class="ahero__caption">
         <div><strong>{{ version.body.model }}</strong><span>{{ version.body.code }} · {{ version.get_restyling_display }}{% if version.years %} · {{ version.years }}{% endif %}</span></div>
         <a href="{% url 'select_car' %}?ver={{ version.pk }}" aria-label="Подобрать детали для {{ version.full_name }}">Детали <span aria-hidden="true">↗</span></a>
       </figcaption>
-      {% if version.photo_credit %}<p class="ahero__credit">{% if version.photo_url %}<a href="{{ version.photo_url }}" target="_blank" rel="noopener">{{ version.photo_credit }}</a>{% else %}{{ version.photo_credit }}{% endif %}</p>{% endif %}
+      {% if version.hero_photo.credit %}<p class="ahero__credit">{% if version.hero_photo.source %}<a href="{{ version.hero_photo.source }}" target="_blank" rel="noopener">{{ version.hero_photo.credit }}</a>{% else %}{{ version.hero_photo.credit }}{% endif %}</p>{% endif %}
     </figure>
     {% endfor %}
     {% if hero_versions|length > 1 %}
