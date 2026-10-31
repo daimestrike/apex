@@ -2,12 +2,14 @@ class AttributionMiddleware:
     """Сохраняет первое касание: UTM, страницу входа и реферер (BR05)."""
 
     UTM = ("utm_source", "utm_medium", "utm_campaign")
+    # Служебные адреса не заводят сессию: мониторинг и поисковые роботы иначе наполняют таблицу сессий.
+    SKIP = ("/crm/", "/static/", "/media/", "/healthz", "/robots.txt", "/sitemap.xml", "/payments/webhook/")
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if not request.path.startswith(("/crm/", "/static/", "/media/")):
+        if not request.path.startswith(self.SKIP):
             session = request.session
             if "attribution" not in session:
                 session["attribution"] = {

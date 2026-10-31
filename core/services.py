@@ -1,13 +1,20 @@
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
+from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.models import AnalyticsEvent, AuditLog, City, DeliveryMethod, DeliveryPayer, DeliveryTariff, Outbox
+
+logger = logging.getLogger(__name__)
 
 
 # --- деньги ---------------------------------------------------------------
@@ -92,11 +99,19 @@ def track(request, name, sku="", order_id="", lead_id="", **data):
     )
 
 
+# Паузы между повторами: 1 мин, 5 мин, 15 мин, 1 ч, 4 ч. После OUTBOX_MAX_ATTEMPTS попыток письмо остаётся
+# «Ошибкой» в CRM → «Очередь отправки», откуда его можно отправить вручную.
+RETRY_MINUTES = [1, 5, 15, 60, 240]
+
+
 def queue_email(to, subject, body, related=""):
+    """Письмо сохраняется в очередь вместе с данными запроса и уходит только после фиксации транзакции:
+    откат заказа не рассылает писем о нём, а сбой почты не откатывает заказ."""
     if not to:
         return None
-    message = Outbox.objects.create(to=to, subject=subject, body=body, related=related)
-    deliver(message)
+    message = Outbox.objects.create(to=to, subject=subject, body=body, related=related, next_attempt_at=timezone.now())
+    if settings.EMAIL_SEND_INLINE:
+        transaction.on_commit(lambda: deliver(message))
     return message
 
 
@@ -105,14 +120,38 @@ def deliver(message: Outbox):
     try:
         send_mail(message.subject, message.body, None, [message.to])
     except Exception as exc:  # сбой отправки не теряет обращение — оно уже сохранено
-        message.status = Outbox.Status.FAILED
         message.last_error = str(exc)[:1000]
+        if message.attempts < settings.OUTBOX_MAX_ATTEMPTS:
+            pause = RETRY_MINUTES[min(message.attempts, len(RETRY_MINUTES)) - 1]
+            message.status = Outbox.Status.PENDING
+            message.next_attempt_at = timezone.now() + timedelta(minutes=pause)
+        else:
+            message.status = Outbox.Status.FAILED
+            message.next_attempt_at = None
+            logger.error("Письмо #%s не отправлено после %s попыток: %s", message.pk, message.attempts, exc)
     else:
         message.status = Outbox.Status.SENT
         message.sent_at = timezone.now()
+        message.next_attempt_at = None
         message.last_error = ""
     message.save()
     return message
+
+
+def send_due(limit=50, now=None):
+    """Отправить письма, у которых подошёл срок. Письмо «забирается» условным обновлением срока, поэтому два
+    параллельных обработчика не отправят его дважды."""
+    now = now or timezone.now()
+    sent = 0
+    due = (Outbox.objects.filter(Q(next_attempt_at__lte=now) | Q(next_attempt_at__isnull=True), status=Outbox.Status.PENDING)
+           .order_by("next_attempt_at").values_list("pk", "next_attempt_at")[:limit])
+    for pk, at in due:
+        if not Outbox.objects.filter(pk=pk, next_attempt_at=at).update(next_attempt_at=now + timedelta(minutes=10)):
+            continue
+        message = Outbox.objects.get(pk=pk)
+        deliver(message)
+        sent += message.status == Outbox.Status.SENT
+    return sent
 
 
 # --- город и доставка -------------------------------------------------------

@@ -77,6 +77,7 @@ urlpatterns = [
     path("crm/", include("crm.urls")),
     # индексация
     path("robots.txt", core_views.robots, name="robots"),
+    path("healthz", core_views.healthz, name="healthz"),
     path("sitemap.xml", sitemap, {"sitemaps": core_views.SITEMAPS}, name="sitemap"),
 ]
 

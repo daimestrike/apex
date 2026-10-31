@@ -200,9 +200,18 @@ class Command(BaseCommand):
         parser.add_argument("--redraw-images", action="store_true", help="Перерисовать демо-изображения кузовов и товаров")
         parser.add_argument("--demo-sales", action="store_true",
                             help="Добавить демо-заказы и обращения за две недели, чтобы проверить CRM")
+        parser.add_argument("--demo-accounts", action="store_true",
+                            help="Создать демо-сотрудников и клиента с общим паролем (на боевом сервере — только явно)")
 
     @transaction.atomic
-    def handle(self, *args, reset=False, redraw_images=False, demo_sales=False, **options):
+    def handle(self, *args, reset=False, redraw_images=False, demo_sales=False, demo_accounts=False, **options):
+        from django.conf import settings
+
+        # На боевом сервере демо-аккаунты с общим паролем и демо-продажи не создаются без явного флага.
+        demo_accounts = demo_accounts or not settings.PRODUCTION
+        if demo_sales and settings.PRODUCTION:
+            self.stderr.write("--demo-sales на боевом сервере недоступен: демо-заказы смешаются с настоящими.")
+            return
         if reset:
             self.stdout.write("Очистка…")
             from orders.models import Order
@@ -221,21 +230,25 @@ class Command(BaseCommand):
         ShopSettings.get()
         DiscountRule.get()  # процент не утверждён — программа выключена до решения владельца
 
-        self._roles_and_users()
+        self._roles_and_users(demo_accounts)
         cities = self._cities()
         versions = self._cars(redraw=redraw_images)
         self._catalog(versions, redraw=redraw_images)
-        self._client(versions, cities)
+        if demo_accounts:
+            self._client(versions, cities)
         if demo_sales:
             self._demo_sales(versions, cities)
         self.stdout.write(self.style.SUCCESS(
             f"Готово: {Brand.objects.count()} марок, {BodyVersion.objects.count()} версий кузова, "
-            f"{Product.objects.count()} товаров. Тестовые аккаунты — в DEMO_USERS этой команды."
+            f"{Product.objects.count()} товаров."
+            + (" Тестовые аккаунты — в DEMO_USERS этой команды." if demo_accounts else " Демо-аккаунты не созданы.")
         ))
 
-    def _roles_and_users(self):
+    def _roles_and_users(self, demo_accounts=True):
         for role in ROLES:
             Group.objects.get_or_create(name=role)
+        if not demo_accounts:
+            return
         User = get_user_model()
         for email, name, roles, superuser in DEMO_USERS:
             user, created = User.objects.get_or_create(username=email, defaults={"email": email, "first_name": name})

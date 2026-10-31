@@ -29,6 +29,12 @@ def sign(body: bytes) -> str:
 
 # --- провайдер ------------------------------------------------------------------
 
+def online_enabled():
+    """Можно ли платить на сайте. В коде есть только тестовый провайдер «mock»; на боевом сервере он выключен,
+    пока не подключён настоящий (APEX_PAYMENT_PROVIDER=none — оплата по счёту от менеджера)."""
+    return settings.PAYMENT_PROVIDER == "mock" and settings.ALLOW_MOCK_PAYMENTS
+
+
 def create_remote(payment, return_url):
     MockProviderPayment.objects.create(
         external_id=payment.external_id, amount=payment.amount,
@@ -46,6 +52,8 @@ def fetch_remote_status(external_id):
 
 @transaction.atomic
 def start_payment(order: Order, return_url: str) -> str:
+    if not online_enabled():
+        raise PaymentError("Онлайн-оплата пока не подключена — менеджер пришлёт реквизиты для оплаты")
     order = Order.objects.select_for_update().get(pk=order.pk)
     if not order.can_pay:
         raise PaymentError("Заказ сейчас нельзя оплатить: он не подтверждён, предложение истекло или итог не окончательный")

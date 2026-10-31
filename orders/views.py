@@ -16,7 +16,9 @@ from customers.services import get_customer, loyalty_state
 from orders import cart as cart_service
 from orders.forms import AddToCartForm, CheckoutForm
 from orders.models import CartItem, MockProviderPayment, Order
-from orders.payments import PaymentError, mock_provider_complete, process_webhook, reconcile, start_payment
+from orders.payments import (
+    PaymentError, mock_provider_complete, online_enabled, process_webhook, reconcile, start_payment,
+)
 from orders.services import OrderError, create_order
 
 
@@ -175,7 +177,8 @@ def order_detail(request, number):
         for payment in order.payments.filter(status="pending"):
             reconcile(payment)
         order.refresh_from_db()
-    return render(request, "orders/order_detail.html", {"order": order, "items": order.items.all()})
+    return render(request, "orders/order_detail.html", {"order": order, "items": order.items.all(),
+                                                        "online_payment": online_enabled()})
 
 
 @require_POST
@@ -191,7 +194,9 @@ def order_pay(request, number):
 
 
 def mock_provider(request, external_id):
-    """Страница тестового провайдера. Сумма берётся с его стороны, а не из браузера."""
+    """Страница тестового провайдера. Сумма берётся с его стороны, а не из браузера. На боевом сервере её нет."""
+    if not online_enabled():
+        raise Http404
     remote = get_object_or_404(MockProviderPayment, external_id=external_id)
     if request.method == "POST":
         mock_provider_complete(external_id, request.POST.get("result") == "success")

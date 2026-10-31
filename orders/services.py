@@ -296,16 +296,32 @@ def cancel_order(order, actor, reason):
 
 def mark_paid_on_receipt(order, actor, amount):
     """Оплата при получении фиксируется сотрудником как отдельный платёж."""
+    return mark_paid_manual(order, actor, amount, "cash")
+
+
+MANUAL_METHODS = {"cash": "Оплата при получении", "invoice": "Оплата по счёту"}
+
+
+def mark_paid_manual(order, actor, amount, method, document=""):
+    """Деньги, полученные мимо сайта (наличные при получении, перевод по счёту), — отдельный платёж с отметкой
+    сотрудника. Для перевода по счёту нужен номер платёжного документа, чтобы сверить с выпиской."""
     import uuid
 
+    if method not in MANUAL_METHODS:
+        raise OrderError("Неизвестный способ оплаты")
+    if method == "invoice" and not document.strip():
+        raise OrderError("Укажите номер платёжного поручения")
+    if order.status == OrderStatus.CANCELLED:
+        raise OrderError("Заказ отменён")
     payment = Payment.objects.create(
-        order=order, provider="cash", external_id=f"cash-{uuid.uuid4().hex[:12]}", amount=amount,
+        order=order, provider=method, external_id=f"{method}-{uuid.uuid4().hex[:12]}", amount=amount,
         offer_version=order.offer_version, status=Payment.Status.SUCCEEDED,
     )
     from orders.payments import refresh_payment_status
 
     refresh_payment_status(order)
-    audit(order, "payment_manual", f"Оплата при получении {format_rub(amount)}", actor=actor)
+    note = f"{MANUAL_METHODS[method]} {format_rub(amount)}" + (f", документ {document.strip()}" if document.strip() else "")
+    audit(order, "payment_manual", note, actor=actor)
     return payment
 
 

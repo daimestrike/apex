@@ -146,6 +146,7 @@ class Outbox(models.Model):
     attempts = models.PositiveIntegerField(default=0)
     last_error = models.TextField(blank=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    next_attempt_at = models.DateTimeField("Следующая попытка", null=True, blank=True, db_index=True)
     related = models.CharField(max_length=60, blank=True)
 
     class Meta:

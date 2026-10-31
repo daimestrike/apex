@@ -12,7 +12,7 @@
     {% if order.status == 'new' or order.status == 'checking' %}
     <div class="notice info"><b>Что дальше:</b> менеджер проверит наличие, совместимость и стоимость доставки и подтвердит заказ. {{ shop.response_promise }} Оплата станет доступна после подтверждения.</div>
     {% elif order.status == 'confirmed' and order.can_pay %}
-    <div class="notice ok"><b>Заказ подтверждён.</b> Предложение действует до {{ order.confirmed_until|date:"d.m.Y H:i" }}. Можно оплатить.</div>
+    <div class="notice ok"><b>Заказ подтверждён.</b> Предложение действует до {{ order.confirmed_until|date:"d.m.Y H:i" }}. {% if online_payment %}Можно оплатить.{% else %}Менеджер пришлёт реквизиты для оплаты.{% endif %}</div>
     {% elif order.status == 'confirmed' and order.offer_expired %}
     <div class="notice warn">Срок предложения истёк. Свяжитесь с менеджером — он обновит условия.</div>
     {% elif order.status == 'cancelled' %}
@@ -52,9 +52,10 @@
       <tr class="grand"><td>{% if order.is_total_final %}Итого{% else %}Предварительно{% endif %}</td><td>{{ order.full_cost|rub }}</td></tr>
       {% if order.delivery_payer == 'carrier' and order.delivery_cost %}<tr><td>К оплате магазину</td><td>{{ order.payable_amount|rub }}</td></tr>{% endif %}
     </table>
-    {% if order.can_pay %}
+    {% if order.can_pay and online_payment %}
       <form method="post" action="{% url 'order_pay' order.number %}" data-once>{% csrf_token %}<input type="hidden" name="t" value="{{ order.token }}">
         <button class="btn block">Оплатить {{ order.payable_amount|rub }}</button></form>
+    {% elif order.can_pay %}<div class="notice info">Оплата по счёту: реквизиты пришлёт менеджер, статус оплаты появится здесь.</div>
     {% elif order.payment_status == 'paid' %}<div class="notice ok">Оплачено</div>{% endif %}
     <p class="small muted">Сохраните ссылку на эту страницу — по ней виден статус заказа. {% if not user.is_authenticated %}<a href="{% url 'register' %}">Зарегистрируйтесь</a>, чтобы видеть все заказы в кабинете.{% endif %}</p>
   </aside>

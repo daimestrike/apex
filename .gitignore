@@ -6,3 +6,5 @@ media/
 staticfiles/
 .claude/
 .DS_Store
+backups/
+.env

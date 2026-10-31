@@ -221,7 +221,7 @@ def _order_action(request, order):
         amount = rub_to_kop(post.get("amount"))
         if not amount or amount <= 0:
             raise OrderError("Укажите сумму")
-        order_services.mark_paid_on_receipt(order, user, amount)
+        order_services.mark_paid_manual(order, user, amount, post.get("method", "cash"), post.get("document", ""))
     elif action == "refund":
         if not can_prices(user):
             raise OrderError("Возвраты оформляет старший менеджер или администратор")

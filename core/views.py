@@ -97,5 +97,18 @@ class StaticSitemap(Sitemap):
 SITEMAPS = {"static": StaticSitemap, "categories": CategorySitemap, "products": ProductSitemap}
 
 
+def healthz(request):
+    """Проверка для мониторинга и балансировщика: приложение отвечает и база доступна. Без сессий и cookies."""
+    from django.db import connection
+    from django.http import JsonResponse
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except Exception:  # база недоступна — балансировщик снимет сервер с раздачи
+        return JsonResponse({"status": "error", "db": "unavailable"}, status=503)
+    return JsonResponse({"status": "ok"})
+
+
 def handler404(request, exception=None):
     return render(request, "404.html", status=404)
