@@ -179,3 +179,31 @@ def emit_sale_event(entry):
         SaleEntry.objects.filter(pk=entry.pk).update(notified=True)
         return sent
     return 0
+
+
+def landing_showcase(bodies=8):
+    """Для главной без выбранной машины: кузова с реальным фото и марки — с числом деталей в продаже."""
+    from cars.models import Brand, selectable_versions
+
+    links = (Compatibility.objects.filter(status__in=Compatibility.LISTED, product__in=Product.objects.published())
+             .filter(version__in=selectable_versions()))
+    per_version, per_brand = {}, {}
+    for version_id, brand_id, product_id in links.values_list("version_id", "version__body__model__brand_id",
+                                                              "product_id"):
+        per_version.setdefault(version_id, set()).add(product_id)
+        per_brand.setdefault(brand_id, set()).add(product_id)
+    versions = list(selectable_versions().exclude(photo="").filter(pk__in=per_version)
+                    .select_related("body__model__brand"))
+    versions.sort(key=lambda v: (-len(per_version[v.pk]), v.pk))
+    picked, seen = [], set()
+    for v in versions:  # один кузов — одна карточка, иначе дорестайлинг и рестайлинг займут два места
+        if v.body_id not in seen:
+            seen.add(v.body_id)
+            v.parts = len(per_version[v.pk])
+            picked.append(v)
+    brands = list(Brand.objects.filter(pk__in=selectable_versions().values("body__model__brand_id"))
+                  .order_by("sort", "name"))
+    for brand in brands:
+        brand.parts = len(per_brand.get(brand.pk, ()))
+    return {"bodies": picked[:bodies], "brands": brands,
+            "total_bodies": selectable_versions().values("body_id").distinct().count()}

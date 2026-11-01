@@ -155,3 +155,28 @@ class SpotEditorTests(Base):
         page = self.client.get(reverse("crm:car_model", args=[self.model.pk]))
         self.assertContains(page, "data-spot-editor", count=1)
         self.assertContains(page, "&quot;wheels&quot;: &quot;Колёса&quot;")
+
+
+class LandingTests(Base):
+    def test_guest_landing_shows_bodies_with_photos_brands_and_cta(self):
+        self.g30_rest.photo = png()
+        self.g30_rest.photo_credit = "Фото: Автор · CC BY 4.0"
+        self.g30_rest.save()
+        self.product("FIT1", versions=[self.g30_rest])
+        self.product("FIT2", versions=[self.g30_rest])
+        self.product("DRAFT", versions=[self.g30_rest], publish=False)  # черновик не считается
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, 'class="body-card"', count=1)
+        self.assertContains(page, "2 детали")
+        self.assertContains(page, "Автор · CC BY 4.0")  # авторство фото под карточками
+        self.assertContains(page, f'?brand={self.brand.slug}')
+        self.assertContains(page, "Не нашли нужную деталь?")
+
+    def test_landing_with_selected_car_skips_body_showcase(self):
+        self.g30_rest.photo = png()
+        self.g30_rest.save()
+        self.product("FIT1", versions=[self.g30_rest])
+        self.client.get(reverse("select_car") + f"?ver={self.g30_rest.pk}")
+        page = self.client.get(reverse("home"))
+        self.assertNotContains(page, "bodies-title")
+        self.assertContains(page, "Как мы работаем")

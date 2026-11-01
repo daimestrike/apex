@@ -56,6 +56,32 @@
     {% include "includes/car_picker.html" with pid="hero" submit_label="Показать детали" %}
   </form>
 </section>
+
+{% if landing.bodies %}
+<section class="bodies" aria-labelledby="bodies-title">
+  <div class="section-title">
+    <div><h2 id="bodies-title">Кузова, под которые уже есть детали</h2>
+      <p class="muted">{{ landing.total_bodies }} {{ landing.total_bodies|plural:"кузов,кузова,кузовов" }} в справочнике — выберите свой или найдите его выше</p></div>
+    <a class="link-more" href="#picker">Другая машина</a>
+  </div>
+  <div class="bodies__grid">
+    {% for v in landing.bodies %}
+    <a class="body-card" href="{% url 'select_car' %}?ver={{ v.pk }}">
+      <img src="{{ v.photo.url }}" alt="{{ v.full_name }}" loading="lazy" decoding="async">
+      <span class="body-card__text"><b>{{ v.body.model.brand.name }} {{ v.body.model.name }}</b><span>{{ v.body.code }} · {{ v.get_restyling_display|lower }}</span></span>
+      <span class="body-card__n">{{ v.parts }} {{ v.parts|plural:"деталь,детали,деталей" }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="bodies__credits">{% for v in landing.bodies %}{% if v.photo_credit %}{{ v.body.code }}: {% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit|cut:"Фото: " }}</a>{% else %}{{ v.photo_credit|cut:"Фото: " }}{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}</p>
+</section>
+{% endif %}
+{% if landing.brands %}
+<section class="brands" aria-labelledby="brands-title">
+  <div class="section-title"><h2 id="brands-title">Марки</h2></div>
+  <div class="chips">{% for b in landing.brands %}<a class="chip{% if not b.parts %} empty{% endif %}" href="{% url 'select_car' %}?brand={{ b.slug }}">{{ b.name }}{% if b.parts %} <span class="chip-n">{{ b.parts }}</span>{% endif %}</a>{% endfor %}</div>
+</section>
+{% endif %}
 {% endif %}
 
 <nav class="sections" aria-label="Разделы магазина">
@@ -89,9 +115,23 @@
 <div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
 {% endif %}
 
-<div class="grid three" style="margin-top:32px">
-  <div class="card flat"><h3>Проверяем совместимость</h3><p class="muted">У каждой детали — привязка к кузову и рестайлингу. Если данных не хватает, менеджер проверит по VIN или фото до оплаты.</p></div>
-  <div class="card flat"><h3>Доставка — отдельной строкой</h3><p class="muted">Стоимость доставки видна отдельно от товаров. Если её нужно рассчитать, мы так и пишем, а не показываем ноль.</p></div>
-  <div class="card flat"><h3>Гараж на все машины</h3><p class="muted">Сохраните несколько автомобилей и получайте уведомления о новых деталях именно для них.</p></div>
-</div>
+<section class="howto" aria-labelledby="howto-title">
+  <div class="section-title"><h2 id="howto-title">Как мы работаем</h2></div>
+  <ol class="howto__steps">
+    <li><span aria-hidden="true">1</span><h3>Укажите машину</h3><p>Марка, кузов и рестайлинг — или машина из гаража. В каталоге останутся только детали, которые на неё встают.</p></li>
+    <li><span aria-hidden="true">2</span><h3>Проверим до оплаты</h3><p>У каждой детали — привязка к кузову. Если данных не хватает, менеджер проверит по VIN или фото и подтвердит заказ.</p></li>
+    <li><span aria-hidden="true">3</span><h3>Доставим или установим</h3><p>Доставка по России отдельной строкой, без «нуля» вместо расчёта. Нужна установка — подскажем сервис.</p></li>
+  </ol>
+</section>
+
+<section class="cta-band" aria-labelledby="cta-title">
+  <div>
+    <h2 id="cta-title">Не нашли нужную деталь?</h2>
+    <p>Подберём под заказ: напишите машину и что хотите изменить — ответим с ценой и сроком. Сохраните машину в гараж, и мы сообщим о новинках именно для неё.</p>
+  </div>
+  <div class="cta-band__actions">
+    <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор</a>
+    <a class="ahero__help" href="{% url 'garage' %}">Мой гараж <span aria-hidden="true">→</span></a>
+  </div>
+</section>
 {% endblock %}

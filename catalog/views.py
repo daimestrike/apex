@@ -13,7 +13,8 @@ from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
 from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
 from catalog.services import (
-    COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, search, storefront_products,
+    COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, landing_showcase, search,
+    storefront_products,
 )
 from core.services import available_methods, current_city, quote_delivery, rub_to_kop, track
 from customers.services import get_customer, loyalty_state
@@ -61,6 +62,7 @@ def home(request):
         "bodykit_categories": Category.objects.filter(is_active=True, section=Section.BODYKIT),
         "brands": car_selection.picker_brands(),
         "selection": selection,
+        "landing": None if selection else landing_showcase(),
     })
 
 
