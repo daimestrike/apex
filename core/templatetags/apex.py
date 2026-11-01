@@ -67,6 +67,14 @@ def plural(n, forms):
 
 
 @register.filter
+def km(value):
+    """45000 → «45 000 км» (неразрывные пробелы)."""
+    if value in (None, ""):
+        return ""
+    return f"{int(value):,}".replace(",", "\u00a0") + "\u00a0км"
+
+
+@register.filter
 def compat_class(status):
     return {
         "confirmed": "ok", "universal": "ok", "needs_check": "warn", "not_fit": "bad", "unknown": "muted",

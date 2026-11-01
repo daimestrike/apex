@@ -16,10 +16,11 @@ from django.views.decorators.http import require_POST
 from cars import selection as car_selection
 from catalog.models import Product
 from core.models import City
-from core.services import queue_email
-from customers.forms import AddressForm, GarageCarForm, LoginForm, ProfileForm, RegisterForm, SubscriptionForm
+from core.services import queue_email, rate_limited, track
+from customers.forms import (AddressForm, CarLogForm, GarageCarForm, LoginForm, ProfileForm, ProjectSendForm,
+                             RegisterForm, SubscriptionForm)
 from customers import garage as garage_service
-from customers.models import Address, Customer, GarageCar, LoyaltyEntry, Notification, ProjectItem
+from customers.models import Address, CarLogEntry, Customer, GarageCar, LoyaltyEntry, Notification, ProjectItem
 from customers.services import get_customer, loyalty_state, notification_link
 from core.templatetags.apex import plural
 from orders.cart import add_item as add_to_cart
@@ -237,6 +238,8 @@ def garage(request):
     if selected:
         index = cars.index(selected)
         context.update(garage_service.garage_state(customer, selected, request.GET.get("cat", "")))
+        context.update(log_form=CarLogForm(initial={"date": timezone.localdate()}),
+                       send_form=ProjectSendForm(initial={"phone": customer.phone}))
         context.update(
             position=index + 1,
             prev_car=cars[index - 1] if len(cars) > 1 else None,
@@ -292,6 +295,62 @@ def project_to_cart(request, pk):
     if skipped:
         messages.warning(request, "Остались в проекте (нет цены или больше не подходят): " + ", ".join(skipped))
     return redirect("cart" if moved else "garage")
+
+
+@customer_required
+@require_POST
+def project_send(request, pk):
+    """Проект машины — менеджеру: подбор, проверка совместимости, установка. Повторная отправка обновляет обращение."""
+    car = get_object_or_404(GarageCar.objects.select_related("version__body__model__brand"), pk=pk,
+                            customer=request.customer)
+    form = ProjectSendForm(request.POST)
+    if not car.project.exists():
+        messages.error(request, "В проекте пока нет деталей — добавьте хотя бы одну.")
+    elif not form.is_valid():
+        messages.error(request, "Проверьте телефон: " + " ".join(form.errors.get("phone", ["нужен для связи"])))
+    elif rate_limited(request, "project", limit=5, window=3600):
+        messages.error(request, "Слишком много отправок подряд — менеджер уже видит ваш проект.")
+    else:
+        data = form.cleaned_data
+        customer = request.customer
+        if not customer.phone:
+            customer.phone = data["phone"]
+            customer.save(update_fields=["phone"])
+        lead, created = garage_service.project_lead(car, data["phone"], data["install"], data["comment"].strip())
+        track(request, "project_lead", lead_id=lead.pk)
+        if created:
+            queue_email(customer.email, f"Проект {car.title} у менеджера",
+                        f"Мы получили проект тюнинга для {car.title}. Менеджер проверит совместимость и сроки и "
+                        "свяжется с вами.", related=f"lead:{lead.pk}")
+            messages.success(request, f"Проект отправлен менеджеру — обращение #{lead.pk}. Свяжемся в рабочее время.")
+        else:
+            messages.success(request, f"Менеджер получил обновлённый проект — обращение #{lead.pk}.")
+    return redirect(reverse("garage") + "#project")
+
+
+@customer_required
+@require_POST
+def car_log_add(request, pk):
+    car = get_object_or_404(GarageCar, pk=pk, customer=request.customer)
+    form = CarLogForm(request.POST)
+    if form.is_valid():
+        entry = form.save(commit=False)
+        entry.car = car
+        entry.save()
+        messages.success(request, f"Запись «{entry.title}» в истории {car.title}")
+    else:
+        errors = [e for field_errors in form.errors.values() for e in field_errors]
+        messages.error(request, "Запись не добавлена: " + " ".join(errors))
+    return redirect(reverse("garage") + "#history")
+
+
+@customer_required
+@require_POST
+def car_log_delete(request, pk, entry_id):
+    entry = get_object_or_404(CarLogEntry, pk=entry_id, car__pk=pk, car__customer=request.customer)
+    entry.delete()
+    messages.info(request, f"Запись «{entry.title}» удалена")
+    return redirect(reverse("garage") + "#history")
 
 
 @customer_required

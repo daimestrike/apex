@@ -1,11 +1,19 @@
 """Логика гаража: зоны машины, проект тюнинга, прокачка по группам и отправка проекта в корзину."""
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Dict, List, Optional
+
+from django.urls import reverse
+from django.utils import timezone
 
 from cars.selection import CarSelection
 from catalog.models import Product, ProductDependency, Publication, SaleMode, Slot
 from catalog.services import active_sale_q, car_showcase, compat_for, filter_by_car, storefront_products
+from core.services import audit, format_rub
+from core.templatetags.apex import km, plural
+from crm.dashboard import CLOSED_LEADS
+from crm.models import Lead
 from customers.models import GarageCar, ProjectItem
 from orders.models import OrderItem, OrderStatus
 
@@ -95,17 +103,103 @@ def build_project(car: GarageCar, ordered_ids) -> Project:
     return project
 
 
+def ordered_items(customer, car: GarageCar) -> List[OrderItem]:
+    """Детали, заказанные клиентом под кузов этой машины (без отменённых заказов), новые сверху."""
+    return list(
+        OrderItem.objects.filter(order__customer=customer, order__version=car.version)
+        .exclude(order__status=OrderStatus.CANCELLED)
+        .select_related("order", "product__category")
+        .order_by("-order__created", "id")
+    )
+
+
+@dataclass
+class HistoryRow:
+    date: date
+    title: str
+    sub: str
+    kind: str  # order | own
+    url: str = ""
+    status: str = ""
+    entry: object = None
+
+
+def history(car: GarageCar, ordered: List[OrderItem], limit=30) -> List[HistoryRow]:
+    """История машины: заказы под неё и записи владельца в одной ленте, новые сверху."""
+    rows, orders = [], {}
+    for item in ordered:
+        orders.setdefault(item.order, []).append(item.name)
+    for order, names in orders.items():
+        sub = ", ".join(names[:3]) + (f" и ещё {len(names) - 3}" if len(names) > 3 else "")
+        rows.append(HistoryRow(timezone.localtime(order.created).date(), f"Заказ {order.number}", sub, "order",
+                               reverse("account_order", args=[order.number]), order.get_status_display()))
+    for entry in car.log.all():
+        sub = " · ".join(filter(None, [km(entry.mileage), entry.note]))
+        rows.append(HistoryRow(entry.date, entry.title, sub, "own", entry=entry))
+    rows.sort(key=lambda r: (r.date, r.kind == "own"), reverse=True)
+    return rows[:limit]
+
+
+def project_brief(car: GarageCar) -> Dict:
+    """Короткая сводка проекта для CRM: позиции, количество и сумма по текущим ценам (без проверки совместимости)."""
+    items = list(car.project.all())
+    total, priced = 0, True
+    for item in items:
+        price = item.product.current_price()
+        if price is None:
+            priced = False
+        else:
+            total += price * item.qty
+    return {"items": items, "qty": sum(i.qty for i in items), "total": total, "priced": priced,
+            "last": max((i.added for i in items), default=None)}
+
+
+def project_lead(car: GarageCar, phone: str, install=False, comment="", actor=None):
+    """Проект машины — менеджеру: открытое обращение по этой машине обновляется, иначе создаётся новое.
+
+    Возвращает (обращение, создано ли)."""
+    customer = car.customer
+    project = build_project(car, {i.product_id for i in ordered_items(customer, car) if i.product_id})
+    lines = []
+    for item in project.items:
+        price = item.product.current_price()
+        lines.append(f"— {item.product.name} ({item.product.sku}) · {format_rub(price) if price else 'цена по запросу'}")
+    total = format_rub(project.total) + ("" if project.priced else " + позиции по запросу")
+    details = [f"{car.year} г." if car.year else "", f"VIN {car.vin}" if car.vin else ""]
+    task = "\n".join(filter(None, [
+        f"Проект тюнинга из гаража: {car.title}" + (f" ({', '.join(filter(None, details))})" if any(details) else ""),
+        *lines,
+        f"Итого: {project.qty} {plural(project.qty, 'позиция,позиции,позиций')} на {total}" if lines else "",
+        "Нужна установка" if install else "",
+        f"Комментарий клиента: {comment}" if comment else "",
+    ]))
+    kind = Lead.Kind.INSTALL if install else Lead.Kind.SELECTION
+    lead = (Lead.objects.filter(garage_car=car).exclude(status__in=CLOSED_LEADS).order_by("-created").first())
+    if lead:
+        stamp = timezone.localtime().strftime("%d.%m %H:%M")
+        lead.task = f"{lead.task}\n\nОбновление {stamp}:\n{task}"
+        lead.phone = phone or lead.phone
+        if install:
+            lead.kind = kind
+        lead.save(update_fields=["task", "phone", "kind", "updated"])
+        audit(lead, "project_update", "Клиент отправил обновлённый проект из гаража", actor)
+        return lead, False
+    lead = Lead.objects.create(
+        kind=kind, customer=customer, name=customer.name, phone=phone, email=customer.email, city=customer.city,
+        version=car.version, car_text=car.title, garage_car=car, task=task,
+        product=project.items[0].product if len(project.items) == 1 else None,
+        source_url="Гараж клиента · проект машины",
+    )
+    audit(lead, "project_lead", "Обращение по проекту из гаража", actor)
+    return lead, True
+
+
 def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
     """Всё для экрана гаража выбранной машины."""
     selection = selection_for(car)
     showcase = car_showcase(selection, limit=12)
 
-    ordered = list(
-        OrderItem.objects.filter(order__customer=customer, order__version=car.version)
-        .exclude(order__status=OrderStatus.CANCELLED)
-        .select_related("order", "product__category")
-        .order_by("-order__created")
-    )
+    ordered = ordered_items(customer, car)
     ordered_ids = {i.product_id for i in ordered if i.product_id}
     project = build_project(car, ordered_ids)
     project_ids = {i.product_id for i in project.items}
@@ -154,4 +248,7 @@ def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
         "ordered_total": sum(i.line_total for i in ordered),
         "shelf": shelf, "tab": tab, "active_category": active_category,
         "active_slot": active_category.slot if active_category else "",
+        "history": history(car, ordered),
+        "mileage": car.log.exclude(mileage=None).values_list("mileage", flat=True).first(),
+        "open_lead": car.leads.exclude(status__in=CLOSED_LEADS).order_by("-created").first(),
     }

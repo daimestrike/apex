@@ -4,7 +4,7 @@ from django.db import models
 from cars.models import BodyVersion
 from catalog.models import Product
 from core.models import City
-from customers.models import Customer
+from customers.models import Customer, GarageCar
 
 
 class Lead(models.Model):
@@ -36,6 +36,10 @@ class Lead(models.Model):
         BodyVersion, null=True, blank=True, on_delete=models.PROTECT, verbose_name="Автомобиль из справочника"
     )
     car_text = models.CharField("Автомобиль (как указал клиент)", max_length=200, blank=True)
+    garage_car = models.ForeignKey(
+        GarageCar, null=True, blank=True, on_delete=models.SET_NULL, related_name="leads",
+        verbose_name="Машина из гаража", help_text="Обращение по проекту тюнинга этой машины",
+    )
     task = models.TextField("Задача")
     desired_date = models.CharField("Пожелания по дате", max_length=100, blank=True)
     product = models.ForeignKey(Product, null=True, blank=True, on_delete=models.SET_NULL, verbose_name="Товар")

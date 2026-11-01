@@ -17,6 +17,7 @@ from crm.models import Lead, PartnerApplication, StaffComment
 from crm import dashboard as board
 from crm.permissions import can_admin, can_content, can_prices, can_sales, require
 from crm.services import create_manual_order, merge_customers, possible_duplicates
+from crm.views_garage import client_garage
 from customers.models import Customer, LoyaltyEntry
 from customers.services import loyalty_state, notify_order
 from orders import services as order_services
@@ -246,7 +247,9 @@ def order_create(request):
     if source:
         initial = {"name": source.name, "phone": source.phone, "email": source.email, "city": source.city}
     if lead:
-        initial.update(version=lead.version_id, lines=f"{lead.sku} 1" if lead.sku else "")
+        project = list(lead.garage_car.project.select_related("product")) if lead.garage_car_id else []
+        lines = "\n".join(f"{i.product.sku} {i.qty}" for i in project) or (f"{lead.sku} 1" if lead.sku else "")
+        initial.update(version=lead.version_id, lines=lines)
     form = f.ManualOrderForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -385,7 +388,7 @@ def client_detail(request, pk):
         "form": f.ClientForm(instance=customer),
         "orders": customer.orders.all(),
         "leads": customer.leads.all(),
-        "cars": customer.cars.select_related("version__body__model__brand"),
+        "garage": client_garage(customer),
         "addresses": customer.addresses.select_related("city"),
         "loyalty": loyalty_state(customer),
         "ledger": customer.loyalty_entries.select_related("order", "author")[:50],

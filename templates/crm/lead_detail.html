@@ -14,6 +14,7 @@
         <dt>Клиент</dt><dd>{{ lead.name }} · <a href="tel:{{ lead.phone }}">{{ lead.phone|phone }}</a>{% if lead.email %} · {{ lead.email }}{% endif %}</dd>
         <dt>Город</dt><dd>{{ lead.city|default:"—" }}</dd>
         <dt>Автомобиль</dt><dd>{% if lead.version %}{{ lead.version.full_name }}{% endif %}{% if lead.car_text %}<div class="muted">«{{ lead.car_text }}»</div>{% endif %}</dd>
+        {% if lead.garage_car %}{% with n=lead.garage_car.project.count %}<dt>Проект из гаража</dt><dd>{% if n %}Сейчас в проекте {{ n }} {{ n|plural:"позиция,позиции,позиций" }} — «Создать заказ» подставит их{% else %}Проект пуст: клиент отправил его в корзину или очистил{% endif %} · <a href="{% url 'crm:client' lead.garage_car.customer_id %}">машины клиента</a></dd>{% endwith %}{% endif %}
         {% if lead.product %}<dt>Товар</dt><dd><a href="{{ lead.product.get_absolute_url }}" target="_blank">{{ lead.product.name }}</a> ({{ lead.sku }})</dd>{% elif lead.sku %}<dt>SKU</dt><dd>{{ lead.sku }}</dd>{% endif %}
         <dt>Задача</dt><dd>{{ lead.task|linebreaksbr }}</dd>
         {% if lead.desired_date %}<dt>Пожелания по дате</dt><dd>{{ lead.desired_date }}</dd>{% endif %}

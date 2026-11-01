@@ -7,6 +7,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
@@ -85,6 +86,16 @@ def visitor_id(request) -> str:
     if not request.session.session_key:
         request.session.save()
     return hashlib.sha256(request.session.session_key.encode()).hexdigest()[:16]
+
+
+def rate_limited(request, key, limit=5, window=600):
+    """Ограничение частоты форм: не больше limit отправок за окно с одного посетителя."""
+    cache_key = f"rl:{key}:{visitor_id(request)}"
+    count = cache.get(cache_key, 0)
+    if count >= limit:
+        return True
+    cache.set(cache_key, count + 1, window)
+    return False
 
 
 def track(request, name, sku="", order_id="", lead_id="", **data):

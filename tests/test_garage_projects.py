@@ -1,0 +1,128 @@
+"""Гараж ↔ CRM: история машины, проект менеджеру, проекты клиентов в CRM и заказ из проекта."""
+from datetime import timedelta
+
+from django.urls import reverse
+from django.utils import timezone
+
+from crm.dashboard import free_projects
+from crm.models import Lead
+from crm.permissions import CONTENT, MANAGER
+from customers.models import CarLogEntry, Customer, GarageCar, ProjectItem
+from tests.test_acceptance import Base
+
+
+class GarageBase(Base):
+    def setUp(self):
+        super().setUp()
+        self.buyer = self.user("owner@test.local")
+        self.customer = Customer.objects.get(user=self.buyer)
+        self.car = GarageCar.objects.create(customer=self.customer, version=self.g30_rest, name="Каждый день",
+                                            year=2021, is_primary=True)
+        self.lamp = self.product("LAMP", versions=[self.g30_rest], price=64_900_00)
+        self.grille = self.product("GRILLE", versions=[self.g30_rest], price=24_900_00)
+        for p in (self.lamp, self.grille):
+            ProjectItem.objects.create(car=self.car, product=p)
+        self.client.force_login(self.buyer)
+
+
+class CarHistoryTests(GarageBase):
+    def test_owner_logs_work_and_mileage_and_orders_join_the_timeline(self):
+        order = self.make_order(self.lamp, customer=self.customer)
+        order.version = self.g30_rest
+        order.save(update_fields=["version"])
+        resp = self.client.post(reverse("car_log_add", args=[self.car.pk]), {
+            "date": timezone.localdate().isoformat(), "title": "Поставил фонари", "mileage": "48200", "note": "Сервис"})
+        self.assertRedirects(resp, reverse("garage") + "#history", fetch_redirect_response=False)
+        page = self.client.get(reverse("garage"))
+        self.assertContains(page, "Поставил фонари")
+        self.assertContains(page, "48 200 км")  # пробег в шапке машины
+        titles = [row.title for row in page.context["history"]]
+        self.assertEqual(titles[0], "Поставил фонари")
+        self.assertTrue(any(t.startswith("Заказ ") for t in titles))
+
+    def test_future_date_is_rejected_and_strangers_cannot_touch_the_log(self):
+        tomorrow = (timezone.localdate() + timedelta(days=1)).isoformat()
+        self.client.post(reverse("car_log_add", args=[self.car.pk]), {"date": tomorrow, "title": "Из будущего"})
+        self.assertFalse(CarLogEntry.objects.exists())
+
+        entry = CarLogEntry.objects.create(car=self.car, date=timezone.localdate(), title="ТО")
+        self.client.force_login(self.user("stranger@test.local"))
+        url = reverse("car_log_delete", args=[self.car.pk, entry.pk])
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertEqual(self.client.post(reverse("car_log_add", args=[self.car.pk]),
+                                          {"date": timezone.localdate().isoformat(), "title": "Чужое"}).status_code, 404)
+        self.assertTrue(CarLogEntry.objects.filter(pk=entry.pk).exists())
+
+
+class ProjectToManagerTests(GarageBase):
+    def send(self, **data):
+        return self.client.post(reverse("project_send", args=[self.car.pk]), {"phone": "+7 918 555-44-33", **data})
+
+    def test_project_becomes_one_lead_that_later_sends_update(self):
+        self.send(comment="До весны", install="on")
+        lead = Lead.objects.get()
+        self.assertEqual((lead.garage_car, lead.kind, lead.customer, lead.version),
+                         (self.car, Lead.Kind.INSTALL, self.customer, self.g30_rest))
+        for text in ("LAMP", "GRILLE", "89\u00a0800", "До весны", "Нужна установка"):
+            self.assertIn(text, lead.task)
+
+        ProjectItem.objects.create(car=self.car, product=self.product("SPOILER", versions=[self.g30_rest]))
+        self.send()
+        self.assertEqual(Lead.objects.count(), 1)
+        lead.refresh_from_db()
+        self.assertIn("Обновление", lead.task)
+        self.assertIn("SPOILER", lead.task)
+        self.assertContains(self.client.get(reverse("garage")), f"Обращение #{lead.pk}")
+
+    def test_empty_project_or_bad_phone_creates_nothing(self):
+        self.send(phone="123")
+        ProjectItem.objects.all().delete()
+        self.send()
+        self.assertFalse(Lead.objects.exists())
+
+    def test_customer_without_phone_gets_it_saved(self):
+        Customer.objects.filter(pk=self.customer.pk).update(phone="")
+        self.send()
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.phone, "+79185554433")
+
+
+class CrmProjectsTests(GarageBase):
+    def setUp(self):
+        super().setUp()
+        self.manager = self.user("mgr@test.local", groups=[MANAGER], staff=True)
+        self.client.force_login(self.manager)
+
+    def test_manager_sees_projects_takes_one_and_order_clears_it(self):
+        self.assertEqual(free_projects(), 1)
+        page = self.client.get(reverse("crm:projects"))
+        self.assertContains(page, "Товар LAMP")
+        self.assertContains(page, "89\u00a0800")
+
+        resp = self.client.post(reverse("crm:project_lead", args=[self.car.pk]))
+        lead = Lead.objects.get()
+        self.assertRedirects(resp, reverse("crm:lead", args=[lead.pk]), fetch_redirect_response=False)
+        self.assertEqual((lead.assignee, lead.status), (self.manager, Lead.Status.IN_PROGRESS))
+        self.assertEqual(free_projects(), 0)
+        self.client.post(reverse("crm:project_lead", args=[self.car.pk]))  # второй раз — тот же лид
+        self.assertEqual(Lead.objects.count(), 1)
+
+        form = self.client.get(reverse("crm:order_create") + f"?lead={lead.pk}").context["form"]
+        self.assertEqual(set(form.initial["lines"].splitlines()), {"LAMP 1", "GRILLE 1"})
+        self.client.post(reverse("crm:order_create"), {
+            "lead": lead.pk, "name": "Покупатель", "phone": "+79180000000", "city": self.city.pk,
+            "delivery_method": "pickup", "version": self.g30_rest.pk, "lines": "LAMP 1", "payment_terms": "prepay"})
+        lead.refresh_from_db()
+        self.assertEqual(lead.status, Lead.Status.WON)
+        self.assertEqual(list(self.car.project.values_list("product__sku", flat=True)), ["GRILLE"])
+
+    def test_client_card_shows_garage_project(self):
+        page = self.client.get(reverse("crm:client", args=[self.customer.pk]))
+        self.assertContains(page, "Взять проект в работу")
+        self.assertContains(page, "89\u00a0800")
+
+    def test_content_manager_has_no_access(self):
+        self.client.force_login(self.user("content@test.local", groups=[CONTENT], staff=True))
+        self.assertEqual(self.client.get(reverse("crm:projects")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("crm:project_lead", args=[self.car.pk])).status_code, 403)
+        self.assertFalse(Lead.objects.exists())

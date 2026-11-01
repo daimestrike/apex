@@ -32,7 +32,7 @@
       <div class="garage__title">
         <p class="eyebrow">{{ v.brand.name }}{% if selected.name %} · {{ selected.name }}{% endif %}{% if selected.is_primary %} · основная{% endif %}</p>
         <h2>{{ v.body.model.name }} <span>{{ v.body.code }}</span></h2>
-        <p class="muted">{% if v.body.title %}{{ v.body.title }} · {% endif %}{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}{% if selected.year %} · {{ selected.year }} г.{% endif %}{% if selected.vin %} · VIN ···{{ selected.vin|slice:"-4:" }}{% endif %}</p>
+        <p class="muted">{% if v.body.title %}{{ v.body.title }} · {% endif %}{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}{% if selected.year %} · {{ selected.year }} г.{% endif %}{% if selected.vin %} · VIN ···{{ selected.vin|slice:"-4:" }}{% endif %}{% if mileage %} · {{ mileage|km }}{% endif %}</p>
         <p class="garage__meta">
           {% if not selected.notify %}Уведомления выключены · {% endif %}{% if not v.is_selectable %}<span class="warn-text">Кузов в архиве справочника</span> · {% endif %}
           <a class="link-more" href="{% url 'garage_edit' selected.pk %}">Настроить машину</a>
@@ -60,7 +60,7 @@
         {% else %}<p class="muted small">Для этого кузова пока нет деталей по зонам — <a href="{% url 'lead_form' %}?kind=selection">запросите подбор</a>.</p>{% endif %}
       </section>
 
-      <section class="panel">
+      <section class="panel" id="project">
         <div class="panel__head"><h3>Проект {{ v.body.code }}</h3>{% if project.items %}<span class="count">{{ project.qty }}</span>{% endif %}</div>
         {% if project.items %}
         <ul class="bag">
@@ -90,6 +90,22 @@
         <form method="post" action="{% url 'project_to_cart' selected.pk %}" data-once>{% csrf_token %}
           <button class="btn block">Собрать в корзину</button></form>
         <p class="muted small center">Скидки, доставка и проверка совместимости — при оформлении.</p>
+        {% if open_lead %}
+        <div class="handoff on">
+          <b>Проект у менеджера</b>
+          <span>Обращение #{{ open_lead.pk }} · {{ open_lead.get_status_display|lower }}{% if open_lead.assignee %} · ведёт {{ open_lead.assignee|staff_name }}{% endif %}</span>
+        </div>
+        {% endif %}
+        <details class="handoff"{% if send_form.errors %} open{% endif %}>
+          <summary>{% if open_lead %}Отправить изменения менеджеру{% else %}Обсудить проект с менеджером{% endif %}</summary>
+          <p class="muted small">Проверим совместимость и сроки, предложим установку. Ничего не списываем — это не заказ.</p>
+          <form method="post" action="{% url 'project_send' selected.pk %}" class="form compact" data-once>{% csrf_token %}
+            <label>Телефон для связи<input type="tel" name="phone" value="{{ send_form.phone.value|default:'' }}" required autocomplete="tel" placeholder="+7 900 000-00-00"></label>
+            <label>Комментарий<input name="comment" maxlength="500" placeholder="Сроки, бюджет, вопросы по деталям"></label>
+            <label class="check"><input type="checkbox" name="install"> Нужна установка</label>
+            <button class="btn secondary block">{% if open_lead %}Отправить изменения{% else %}Отправить проект{% endif %}</button>
+          </form>
+        </details>
         {% else %}
         <p class="muted small">Соберите тюнинг под эту машину: нажмите точку на кузове или «Добавить в проект» у детали. Потом весь проект — в корзину одной кнопкой.</p>
         <a class="btn secondary block" href="#tuning">Выбрать детали</a>
@@ -129,6 +145,43 @@
       <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор у менеджера</a>
     </div>
     {% endif %}
+  </section>
+
+  <section class="garage__log" id="history">
+    <div class="section-title"><div><h2>История машины</h2>
+      <p class="muted">Заказы под {{ selected.version.body.code }} попадают сюда сами. Добавляйте установку, сервис и пробег — пригодится при подборе и продаже.</p></div></div>
+    <div class="log-grid">
+      {% if history %}
+      <ol class="timeline">
+        {% for row in history %}
+        <li class="timeline__item {{ row.kind }}">
+          <time datetime="{{ row.date|date:'Y-m-d' }}">{{ row.date|date:"j E Y" }}</time>
+          <div class="timeline__body">
+            <b>{% if row.url %}<a href="{{ row.url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</b>
+            {% if row.status %}<span class="tag">{{ row.status }}</span>{% endif %}
+            {% if row.sub %}<p>{{ row.sub }}</p>{% endif %}
+          </div>
+          {% if row.entry %}
+          <form method="post" action="{% url 'car_log_delete' selected.pk row.entry.pk %}">{% csrf_token %}
+            <button class="bag__remove" data-confirm="Удалить запись «{{ row.title }}»?" aria-label="Удалить запись «{{ row.title }}»">Удалить</button></form>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <div class="card empty"><p>Пока пусто. Первая запись — например, текущий пробег.</p></div>
+      {% endif %}
+      <form method="post" action="{% url 'car_log_add' selected.pk %}" class="panel form compact">{% csrf_token %}
+        <h3>Новая запись</h3>
+        <div class="row2">
+          <label>Дата<input type="date" name="date" value="{{ log_form.date.value|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" required></label>
+          <label>Пробег, км<input type="number" name="mileage" min="0" inputmode="numeric" placeholder="{{ mileage|default:'45000' }}"></label>
+        </div>
+        <label>Что сделано<input name="title" maxlength="120" required placeholder="Поставил выхлоп, прошёл ТО…"></label>
+        <label>Подробности<input name="note" maxlength="500" placeholder="Где ставили, что заметили"></label>
+        <button class="btn secondary block">Добавить в историю</button>
+      </form>
+    </div>
   </section>
   {% else %}
   <section class="garage__empty">

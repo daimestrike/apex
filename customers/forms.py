@@ -1,10 +1,11 @@
 from django import forms
+from django.utils import timezone
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm
 
 from cars.models import BodyVersion, selectable_versions
 from core.models import City
-from customers.models import Address, Customer, GarageCar
+from customers.models import Address, CarLogEntry, Customer, GarageCar
 from orders.forms import PhoneField
 from core.services import validate_image
 
@@ -105,3 +106,27 @@ class GarageCarForm(forms.ModelForm):
             if (y_from and year < y_from) or (y_to and year > y_to):
                 self.add_error("year", f"Этот кузов выпускался {version.years}")
         return data
+
+
+class CarLogForm(forms.ModelForm):
+    class Meta:
+        model = CarLogEntry
+        fields = ["date", "title", "mileage", "note"]
+        widgets = {
+            "date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "title": forms.TextInput(attrs={"placeholder": "Поставил выхлоп, прошёл ТО…"}),
+            "mileage": forms.NumberInput(attrs={"placeholder": "45 000", "min": 0}),
+        }
+
+    def clean_date(self):
+        value = self.cleaned_data["date"]
+        if value and value > timezone.localdate():
+            raise forms.ValidationError("Дата ещё не наступила")
+        return value
+
+
+class ProjectSendForm(forms.Form):
+    phone = PhoneField(label="Телефон для связи")
+    install = forms.BooleanField(label="Нужна установка", required=False)
+    comment = forms.CharField(label="Комментарий", required=False, max_length=500,
+                              widget=forms.TextInput(attrs={"placeholder": "Сроки, бюджет, вопросы по деталям"}))

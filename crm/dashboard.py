@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from core.models import Outbox
 from crm.models import Lead, PartnerApplication
+from customers.models import GarageCar
 from orders.models import Order, OrderStatus, PaymentStatus
 
 CLOSED_ORDERS = [OrderStatus.FULFILLED, OrderStatus.CANCELLED]
@@ -122,6 +123,7 @@ def attention(now=None):
          "ждут оплаты", f"{orders_url}?pay=awaiting"),
         ("muted", PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(), "заявок партнёров",
          reverse("crm:partners") + "?status=new"),
+        ("muted", free_projects(), "проектов в гаражах без обращения", reverse("crm:projects") + "?state=free"),
     ]
     return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
 
@@ -142,6 +144,13 @@ def catalog_attention():
     return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
 
 
+def free_projects():
+    """Машины с собранным проектом, по которому никто не работает."""
+    return (GarageCar.objects.filter(project__isnull=False)
+            .exclude(leads__status__in=[s for s in Lead.Status.values if s not in CLOSED_LEADS])
+            .distinct().count())
+
+
 def sidebar_counters():
     """Счётчики в меню CRM: что ждёт первого касания."""
     return {
@@ -149,6 +158,7 @@ def sidebar_counters():
         "orders": Order.objects.filter(status=OrderStatus.NEW).count(),
         "partners": PartnerApplication.objects.filter(status=PartnerApplication.Status.NEW).count(),
         "outbox": Outbox.objects.filter(status=Outbox.Status.FAILED).count(),
+        "projects": free_projects(),
     }
 
 

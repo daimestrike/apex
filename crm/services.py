@@ -13,7 +13,7 @@ from catalog.services import emit_product_events, snapshot
 from cars.models import BodyVersion
 from core.models import AuditLog
 from core.services import audit, make_slug, quote_delivery, rub_to_kop
-from customers.models import Customer
+from customers.models import Customer, ProjectItem
 from customers.services import loyalty_state
 from orders.cart import price_product
 from orders.models import Order, OrderItem
@@ -55,6 +55,8 @@ def create_manual_order(customer, data, actor, lead=None):
     if lead:
         lead.status = lead.Status.WON
         lead.save(update_fields=["status", "updated"])
+        if lead.garage_car_id:  # заказанное уходит из проекта машины, в гараже оно теперь «заказано»
+            ProjectItem.objects.filter(car_id=lead.garage_car_id, product__in=[p for p, _ in data["lines"]]).delete()
     return order
 
 

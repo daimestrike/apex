@@ -2,7 +2,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 from django.contrib.sitemaps.views import sitemap
+from django.templatetags.static import static as static_url
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from cars import views as cars_views
 from catalog import views as catalog_views
@@ -71,12 +73,16 @@ urlpatterns = [
     path("account/garage/<int:pk>/select/", customer_views.garage_select, name="garage_select"),
     path("account/garage/<int:pk>/project/<int:product_id>/", customer_views.project_toggle, name="project_toggle"),
     path("account/garage/<int:pk>/project/cart/", customer_views.project_to_cart, name="project_to_cart"),
+    path("account/garage/<int:pk>/project/send/", customer_views.project_send, name="project_send"),
+    path("account/garage/<int:pk>/log/", customer_views.car_log_add, name="car_log_add"),
+    path("account/garage/<int:pk>/log/<int:entry_id>/delete/", customer_views.car_log_delete, name="car_log_delete"),
     path("account/notifications/", customer_views.notifications, name="notifications"),
     path("account/notifications/<int:pk>/", customer_views.notification_open, name="notification_open"),
     # CRM
     path("crm/", include("crm.urls")),
     # индексация
     path("robots.txt", core_views.robots, name="robots"),
+    path("favicon.ico", RedirectView.as_view(url=static_url("img/favicon.svg"), permanent=True)),
     path("healthz", core_views.healthz, name="healthz"),
     path("sitemap.xml", sitemap, {"sitemaps": core_views.SITEMAPS}, name="sitemap"),
 ]

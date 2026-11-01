@@ -93,6 +93,23 @@ class ProjectItem(models.Model):
         constraints = [models.UniqueConstraint(fields=["car", "product"], name="uniq_project_item")]
 
 
+class CarLogEntry(models.Model):
+    """Запись в истории машины, которую ведёт владелец: установка, сервис, пробег. Заказы попадают в историю сами."""
+
+    car = models.ForeignKey(GarageCar, on_delete=models.CASCADE, related_name="log")
+    date = models.DateField("Дата")
+    title = models.CharField("Что сделано", max_length=120)
+    mileage = models.PositiveIntegerField("Пробег, км", null=True, blank=True)
+    note = models.CharField("Подробности", max_length=500, blank=True, help_text="Где ставили, что заметили")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-id"]
+
+    def __str__(self):
+        return self.title
+
+
 class Notification(models.Model):
     class Kind(models.TextChoices):
         NEW = "new", "Новый совместимый товар"

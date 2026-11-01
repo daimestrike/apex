@@ -1,6 +1,6 @@
 from django.urls import path
 
-from crm import views, views_catalog as cat
+from crm import views, views_catalog as cat, views_garage
 
 app_name = "crm"
 
@@ -16,6 +16,8 @@ urlpatterns = [
     path("clients/", views.clients, name="clients"),
     path("clients/new/", views.client_create, name="client_create"),
     path("clients/<int:pk>/", views.client_detail, name="client"),
+    path("projects/", views_garage.projects, name="projects"),
+    path("projects/<int:pk>/lead/", views_garage.project_to_lead, name="project_lead"),
     path("partners/", views.partners, name="partners"),
     path("partners/<int:pk>/", views.partner_detail, name="partner"),
     path("outbox/", views.outbox, name="outbox"),

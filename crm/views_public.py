@@ -1,23 +1,12 @@
 from django.contrib import messages
-from django.core.cache import cache
 from django.shortcuts import redirect, render
 
 from cars import selection as car_selection
 from catalog.models import Product
-from core.services import queue_email, track, visitor_id
+from core.services import queue_email, rate_limited, track
 from crm.forms_public import LeadForm, PartnerForm
 from crm.models import Lead, LeadPhoto
 from customers.services import get_customer
-
-
-def _rate_limited(request, key, limit=5, window=600):
-    """Ограничение частоты форм: не больше limit отправок за окно с одного посетителя."""
-    cache_key = f"rl:{key}:{visitor_id(request)}"
-    count = cache.get(cache_key, 0)
-    if count >= limit:
-        return True
-    cache.set(cache_key, count + 1, window)
-    return False
 
 
 def lead_form(request):
@@ -36,7 +25,7 @@ def lead_form(request):
     files = request.FILES.getlist("photos") if request.method == "POST" else []
     form = LeadForm(request.POST or None, request.FILES or None, initial=initial, files_list=files)
     if request.method == "POST" and form.is_valid():
-        if _rate_limited(request, "lead"):
+        if rate_limited(request, "lead"):
             messages.error(request, "Слишком много заявок подряд — попробуйте позже или позвоните нам")
             return redirect("lead_form")
         data = form.cleaned_data
@@ -63,7 +52,7 @@ def lead_form(request):
 def partners(request):
     form = PartnerForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        if _rate_limited(request, "partner"):
+        if rate_limited(request, "partner"):
             messages.error(request, "Слишком много заявок подряд — попробуйте позже")
             return redirect("partners")
         app = form.save(commit=False)

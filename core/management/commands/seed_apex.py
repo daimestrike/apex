@@ -24,7 +24,7 @@ from core.demo_art import car_image, product_image, shape_for
 from core.models import City, DeliveryMethod, DeliveryPayer, DeliveryTariff, ShopSettings
 from core.services import make_slug
 from crm.permissions import ADMIN, CONTENT, MANAGER, ROLES, SENIOR
-from customers.models import Customer, DiscountRule, GarageCar, ProjectItem
+from customers.models import CarLogEntry, Customer, DiscountRule, GarageCar, ProjectItem
 
 DEMO_PASSWORD = "apex-demo-2026"
 DEMO_USERS = [
@@ -353,7 +353,7 @@ class Command(BaseCommand):
                 "pack_width_cm": 60, "pack_height_cm": 40, "is_featured": n % 3 == 0,
                 "description": (f"{name} от APEX. Деталь подобрана под конкретные кузова — список совместимости ниже. "
                                 "Перед заказом проверьте обязательные доработки рядом с кнопкой заказа."),
-                "old_price": int(price * 100 * 1.15) if price and n % 5 == 1 else None,
+                "old_price": int(round(price * 1.15, -2)) * 100 if price and n % 5 == 1 else None,  # круглая цена до скидки
             })
             created_products[sku] = product
             if not created:
@@ -488,3 +488,8 @@ class Command(BaseCommand):
                         product = Product.objects.filter(sku=sku).first()
                         if product:
                             ProjectItem.objects.get_or_create(car=car, product=product)
+                    today = timezone.localdate()
+                    for days, title, km, note in [(400, "Купил машину", 31_500, "У официального дилера, один владелец"),
+                                                  (160, "Плановое ТО", 42_000, "Масло, фильтры, тормозная жидкость")]:
+                        CarLogEntry.objects.create(car=car, date=today - timedelta(days=days), title=title,
+                                                   mileage=km, note=note)
