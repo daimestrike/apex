@@ -29,6 +29,52 @@
     controls.hidden = false;
   }
 
+  function initSpotEditor(root) {
+    var field = root.closest("form").querySelector("textarea[name$='photo_spots']");
+    var frame = root.querySelector(".spot-editor__frame");
+    var slot = root.querySelector("[data-spot-slot]");
+    var labels = JSON.parse(root.dataset.slots);
+    if (!field || !frame) return;
+    function read() {
+      try { var v = JSON.parse(field.value || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
+      catch (e) { return null; }
+    }
+    function draw() {
+      frame.querySelectorAll(".spot-dot").forEach(function (d) { d.remove(); });
+      var spots = read();
+      root.classList.toggle("invalid", spots === null);
+      Object.keys(spots || {}).forEach(function (key) {
+        var xy = spots[key];
+        var dot = document.createElement("span");
+        dot.className = "spot-dot" + (key === slot.value ? " active" : "") + (xy[0] > 70 ? " flip" : "");
+        dot.style.left = xy[0] + "%";
+        dot.style.top = xy[1] + "%";
+        dot.textContent = labels[key] || key;
+        frame.appendChild(dot);
+      });
+    }
+    function write(spots) {
+      field.value = JSON.stringify(spots);
+      draw();
+    }
+    frame.addEventListener("click", function (e) {
+      var spots = read() || {};
+      var box = frame.querySelector("img").getBoundingClientRect();
+      var x = Math.round((e.clientX - box.left) / box.width * 100);
+      var y = Math.round((e.clientY - box.top) / box.height * 100);
+      spots[slot.value] = [Math.min(100, Math.max(0, x)), Math.min(100, Math.max(0, y))];
+      write(spots);
+    });
+    root.querySelector("[data-spot-clear]").addEventListener("click", function () {
+      var spots = read() || {};
+      delete spots[slot.value];
+      write(spots);
+    });
+    slot.addEventListener("change", draw);
+    field.addEventListener("input", draw);
+    draw();
+  }
+
   // Подборщик: марка → модель → кузов → рестайлинг. При смене уровня зависимые сбрасываются.
   function initPicker(root) {
     var api = root.dataset.api;
@@ -207,6 +253,8 @@
         crmSearch.focus();
       });
     }
+    // CRM: точки зон на реальном фото кузова — выбрать зону и щёлкнуть по фото.
+    document.querySelectorAll("[data-spot-editor]").forEach(initSpotEditor);
     document.querySelectorAll("[data-confirm]").forEach(function (el) {
       el.addEventListener("click", function (e) { if (!confirm(el.dataset.confirm)) e.preventDefault(); });
     });

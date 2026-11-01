@@ -89,6 +89,9 @@
         <ul>{% for d in required %}<li><a href="{{ d.depends_on.get_absolute_url }}">{{ d.depends_on.name }}</a>{% if d.qty > 1 %} × {{ d.qty }}{% endif %}{% if d.reason %} — {{ d.reason }}{% endif %}</li>{% endfor %}</ul></div>
       {% endif %}
 
+      {% if compat and compat.status != 'confirmed' and compat.status != 'universal' and not preview %}
+      <p class="buy-fit {% if compat.status == 'not_fit' %}bad{% else %}warn{% endif %}">{% if compat.status == 'not_fit' %}Не подходит{% else %}Не подтверждено{% endif %} для {{ selection.label }}</p>
+      {% endif %}
       {% if priced.unit_price and not preview %}
       <form method="post" action="{% url 'cart_add' product.pk %}" class="row" style="margin-top:14px">{% csrf_token %}
         <label for="qty" class="sr-only">Количество</label>
@@ -98,7 +101,17 @@
       {% elif not preview %}
       <a class="btn block" style="margin-top:14px" href="{% url 'lead_form' %}?kind=price&sku={{ product.sku }}">Запросить расчёт</a>
       {% endif %}
+      {% if garage_car and not preview %}
+      <form method="post" action="{% url 'project_toggle' garage_car.pk product.pk %}" class="buy-project">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% if garage_car.has_product %}<input type="hidden" name="action" value="remove">
+        <button class="btn secondary block on">✓ В проекте {{ garage_car.version.body.code }}</button>
+        <span class="small muted">Весь проект — в <a href="{% url 'garage' %}#project">гараже</a></span>
+        {% else %}<button class="btn secondary block">Добавить в проект {{ garage_car.version.body.code }}</button>{% endif %}
+      </form>
+      {% else %}
       <a class="btn secondary block" style="margin-top:8px" href="{% url 'lead_form' %}?kind=compat&sku={{ product.sku }}">Проверить совместимость</a>
+      {% endif %}
       <a class="btn ghost block" href="{% url 'lead_form' %}?kind=install&sku={{ product.sku }}">Нужна установка</a>
       {% if loyalty.is_program_active and loyalty.percent and not priced.discount_percent and priced.is_sale %}<p class="small muted">Накопительная скидка не суммируется с распродажей по правилам магазина.</p>{% endif %}
     </div>

@@ -17,7 +17,7 @@ from django.utils import timezone
 from cars.models import Body, BodyVersion, Brand, CarModel, Visibility
 from catalog.models import (
     Category, Compatibility, Manufacturer, Product, ProductDependency, ProductImage, Publication, SaleEntry,
-    SearchSynonym,
+    SearchSynonym, Slot,
 )
 from catalog.services import emit_product_events, emit_sale_event, snapshot
 from core.models import AuditLog, City, DeliveryTariff, ShopSettings
@@ -307,7 +307,8 @@ def car_model(request, pk):
     for body in model.bodies.prefetch_related("versions"):
         versions = [(v, f.BodyVersionForm(instance=v, prefix=f"v{body.pk}-{v.pk}")) for v in body.versions.all()]
         bodies.append((body, versions, f.BodyVersionForm(prefix=f"v{body.pk}-new")))
-    return render(request, "crm/car_model.html", {"model": model, "form": form, "body_form": body_form, "bodies": bodies})
+    return render(request, "crm/car_model.html", {"model": model, "form": form, "body_form": body_form, "bodies": bodies,
+                                                  "slots": Slot.choices, "slots_json": json.dumps(dict(Slot.choices), ensure_ascii=False)})
 
 
 # --- распродажа -------------------------------------------------------------------

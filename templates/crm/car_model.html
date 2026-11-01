@@ -14,6 +14,14 @@
         <div>
           <form method="post" enctype="multipart/form-data" class="form form-grid">{% csrf_token %}<input type="hidden" name="form" value="version"><input type="hidden" name="body" value="{{ body.pk }}"><input type="hidden" name="id" value="{{ v.pk }}">
             {% for field in vform %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endfor %}
+            {% if v.photo %}
+            <div class="wide spot-editor" data-spot-editor data-slots="{{ slots_json }}">
+              <div class="spot-editor__frame"><img src="{{ v.photo.url }}" alt="Фото {{ v.full_name }}"></div>
+              <div class="row small"><label class="row">Зона <select data-spot-slot>{% for value, label in slots %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+                <button type="button" class="btn small ghost" data-spot-clear>Убрать точку зоны</button></div>
+              <p class="small muted">Выберите зону и щёлкните по фото — координаты попадут в «Точки зон на фото». Точку можно поставить заново. Затем «Сохранить версию».</p>
+            </div>
+            {% endif %}
             <div class="wide"><button class="btn small">Сохранить версию</button></div></form>
           {% include "crm/_node_actions.html" with obj=v target="version" %}
         </div>

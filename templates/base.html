@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#f5f5f7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=24">
+  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=27">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -66,7 +66,7 @@
 {% if active_car and not hide_car_chip %}
 <div class="car-chip">
   <div class="wrap">
-    {% if active_car.image %}<img src="{{ active_car.image.url }}" alt="">{% endif %}
+    {% if active_car.photo %}<img class="real" src="{{ active_car.photo.url }}" alt="">{% elif active_car.image %}<img src="{{ active_car.image.url }}" alt="">{% endif %}
     <span>Подбор для: <strong>{{ active_car.label }}</strong></span>
     <a href="{% url 'parts' %}?{{ active_car.querystring }}">Запчасти</a>
     <a href="{% url 'bodykit' %}?{{ active_car.querystring }}">Боди киты</a>
@@ -110,7 +110,7 @@
       <li><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></li><li><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></li></ul></div>
   </div>
 </footer>
-<script src="{% static 'js/apex.js' %}?v=13"></script>
+<script src="{% static 'js/apex.js' %}?v=16"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

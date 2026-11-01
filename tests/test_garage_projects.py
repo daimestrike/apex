@@ -6,9 +6,9 @@ from django.utils import timezone
 
 from crm.dashboard import free_projects
 from crm.models import Lead
-from crm.permissions import CONTENT, MANAGER
+from crm.permissions import ADMIN, CONTENT, MANAGER
 from customers.models import CarLogEntry, Customer, GarageCar, ProjectItem
-from tests.test_acceptance import Base
+from tests.test_acceptance import Base, png
 
 
 class GarageBase(Base):
@@ -126,3 +126,32 @@ class CrmProjectsTests(GarageBase):
         self.assertEqual(self.client.get(reverse("crm:projects")).status_code, 403)
         self.assertEqual(self.client.post(reverse("crm:project_lead", args=[self.car.pk])).status_code, 403)
         self.assertFalse(Lead.objects.exists())
+
+
+class ProductPageProjectTests(GarageBase):
+    def test_fitting_part_goes_to_project_from_product_page(self):
+        spoiler = self.product("SPOILER", versions=[self.g30_rest])
+        self.client.get(reverse("garage_select", args=[self.car.pk]))  # машина из гаража выбрана
+        page = self.client.get(spoiler.get_absolute_url())
+        self.assertContains(page, "Добавить в проект G30")
+        self.client.post(reverse("project_toggle", args=[self.car.pk, spoiler.pk]), {"next": spoiler.get_absolute_url()})
+        self.assertContains(self.client.get(spoiler.get_absolute_url()), "В проекте G30")
+
+    def test_part_for_another_body_warns_and_offers_no_project(self):
+        other = self.product("F10ONLY", versions=[self.f10_pre])
+        self.client.get(reverse("garage_select", args=[self.car.pk]))
+        page = self.client.get(other.get_absolute_url())
+        self.assertContains(page, "buy-fit")
+        self.assertNotContains(page, "в проект G30")
+
+
+class SpotEditorTests(Base):
+    def test_body_with_photo_gets_click_editor(self):
+        self.g30_rest.photo = png()
+        self.g30_rest.photo_spots = {"wheels": [48, 76]}
+        self.g30_rest.save()
+        admin = self.user("admin@test.local", groups=[ADMIN], staff=True)
+        self.client.force_login(admin)
+        page = self.client.get(reverse("crm:car_model", args=[self.model.pk]))
+        self.assertContains(page, "data-spot-editor", count=1)
+        self.assertContains(page, "&quot;wheels&quot;: &quot;Колёса&quot;")

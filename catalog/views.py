@@ -237,6 +237,13 @@ def product_detail(request, slug):
     city = current_city(request)
     quotes = [quote_delivery(city, m, [(product, 1)]) for m in available_methods(city)]
 
+    # Машина из гаража: деталь можно положить в её проект прямо отсюда.
+    garage_car = None
+    if customer and selection and selection.garage_car_id and compat and compat["status"] in ("confirmed", "universal"):
+        garage_car = customer.cars.filter(pk=selection.garage_car_id).select_related("version__body").first()
+        if garage_car:
+            garage_car.has_product = garage_car.project.filter(product=product).exists()
+
     related = storefront_products().filter(category=product.category).exclude(pk=product.pk)
     if selection:
         related = filter_by_car(related, selection)
@@ -248,6 +255,7 @@ def product_detail(request, slug):
         "compat": compat,
         "compat_label": COMPAT_LABELS.get(compat["status"]) if compat else "",
         "compat_groups": groups,
+        "garage_car": garage_car,
         "priced": priced,
         "loyalty": loyalty,
         "old_price": product.display_old_price(),

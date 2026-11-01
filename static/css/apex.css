@@ -93,6 +93,7 @@ p { margin: 0 0 1em; }
 .car-chip { background: var(--surface); border-bottom: 1px solid var(--line-soft); }
 .car-chip .wrap { display: flex; gap: 16px; align-items: center; min-height: 48px; flex-wrap: wrap; font-size: 14px; }
 .car-chip img { width: 72px; height: 30px; object-fit: contain; }
+.car-chip img.real { width: 54px; height: 32px; object-fit: cover; border-radius: 7px; }
 .menu-toggle { display: none; }
 @media (max-width: 1240px) { .actions .label { display: none; } }
 @media (max-width: 1080px) {
@@ -519,6 +520,17 @@ body.crm { background: var(--bg); font-size: 14px; letter-spacing: -.01em; }
 .funnel b { text-align: right; font-size: 17px; }
 .funnel small { text-align: right; color: var(--ink-3); white-space: nowrap; }
 
+/* CRM: разметка точек зон на фото кузова */
+.spot-editor { display: grid; gap: 8px; }
+.spot-editor__frame { position: relative; cursor: crosshair; border-radius: 12px; overflow: hidden; }
+.tree-version .spot-editor__frame img { display: block; width: 100%; aspect-ratio: auto; object-fit: initial; border-radius: 0; }
+.spot-dot { position: absolute; transform: translate(-6px, -6px); pointer-events: none; display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); white-space: nowrap; }
+.spot-dot::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(255, 255, 255, .85); }
+.spot-dot.active::before { background: var(--brand); }
+.spot-dot.flip { flex-direction: row-reverse; transform: translate(calc(-100% + 6px), -6px); }
+.spot-editor.invalid .spot-editor__frame { outline: 2px solid var(--bad); }
+
 /* CRM: машины и проекты из гаражей */
 .car-cell { display: flex; align-items: center; gap: 12px; min-width: 240px; }
 .car-cell > span:last-child { display: grid; gap: 2px; }
@@ -775,6 +787,13 @@ table.data tr[data-href]:hover td { background: var(--surface-2); }
 .gpart__foot { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gpart__price { font-weight: 600; font-size: 17px; white-space: nowrap; }
 .gpart__price s { font-weight: 400; font-size: 13px; color: var(--ink-4); }
+/* Карточка товара: совместимость и проект рядом с покупкой */
+.buy-fit { margin: 12px 0 0; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.buy-fit::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.buy-fit.warn { color: var(--warn); } .buy-fit.bad { color: var(--bad); }
+.buy-project { margin-top: 8px; display: grid; gap: 6px; text-align: center; }
+.buy-project .btn.on { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+
 /* Передача проекта менеджеру и история машины */
 .handoff { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 14px; font-size: 14px; }
 .handoff summary { cursor: pointer; color: var(--link); font-size: 15px; }

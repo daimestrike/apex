@@ -34,6 +34,11 @@ class CarSelection:
     def image(self):
         return self.version.image if self.version and self.version.image else None
 
+    @property
+    def photo(self):
+        """Реальное фото кузова, если оно есть в справочнике."""
+        return self.version.photo if self.version and self.version.photo else None
+
     def version_ids(self):
         """Все версии кузова, попадающие под выбор (для частичного выбора — вся ветка)."""
         if self.version:
