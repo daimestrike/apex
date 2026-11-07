@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from core.models import Outbox
 from crm.models import Lead, PartnerApplication
+from customers.garage import batch_ordered_product_ids, car_has_active_project
 from customers.models import GarageCar
 from orders.models import Order, OrderStatus, PaymentStatus
 
@@ -145,10 +146,19 @@ def catalog_attention():
 
 
 def free_projects():
-    """Машины с собранным проектом, по которому никто не работает."""
-    return (GarageCar.objects.filter(project__isnull=False)
-            .exclude(leads__status__in=[s for s in Lead.Status.values if s not in CLOSED_LEADS])
-            .distinct().count())
+    """Машины с актуальным проектом, по которому никто не работает (только снятые позиции не считаются)."""
+    open_status = [s for s in Lead.Status.values if s not in CLOSED_LEADS]
+    cars = list(
+        GarageCar.objects.filter(project__isnull=False)
+        .exclude(leads__status__in=open_status)
+        .distinct()
+        .select_related("customer")
+        .prefetch_related("project__product")
+    )
+    if not cars:
+        return 0
+    ordered = batch_ordered_product_ids(cars)
+    return sum(1 for car in cars if car_has_active_project(car, ordered.get(car.pk, set())))
 
 
 def sidebar_counters():

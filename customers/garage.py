@@ -12,7 +12,6 @@ from catalog.models import Product, ProductDependency, Publication, SaleMode, Sl
 from catalog.services import active_sale_q, car_showcase, compat_for, filter_by_car, storefront_products
 from core.services import audit, format_rub
 from core.templatetags.apex import km, plural
-from crm.dashboard import CLOSED_LEADS
 from crm.models import Lead
 from customers.models import GarageCar, ProjectItem
 from orders.models import OrderItem, OrderStatus
@@ -33,6 +32,7 @@ HOTSPOTS = {
 }
 
 INSTALLED, PROJECT, FREE = "installed", "project", "free"
+_CLOSED_LEADS = (Lead.Status.WON, Lead.Status.CLOSED)
 
 
 def selection_for(car: GarageCar) -> CarSelection:
@@ -103,6 +103,37 @@ def build_project(car: GarageCar, ordered_ids) -> Project:
     return project
 
 
+def ordered_product_ids(customer, car: GarageCar) -> set:
+    return {i.product_id for i in ordered_items(customer, car) if i.product_id}
+
+
+def batch_ordered_product_ids(cars: List[GarageCar]) -> Dict[int, set]:
+    """Для списка машин — уже заказанные product_id по каждой, одним запросом к заказам."""
+    if not cars:
+        return {}
+    by_pair = {(c.customer_id, c.version_id): c.pk for c in cars}
+    ids = {c.pk: set() for c in cars}
+    rows = (
+        OrderItem.objects.filter(order__customer_id__in={c.customer_id for c in cars},
+                                 order__version_id__in={c.version_id for c in cars})
+        .exclude(order__status=OrderStatus.CANCELLED)
+        .values_list("order__customer_id", "order__version_id", "product_id")
+    )
+    for customer_id, version_id, product_id in rows:
+        if not product_id:
+            continue
+        car_pk = by_pair.get((customer_id, version_id))
+        if car_pk is not None:
+            ids[car_pk].add(product_id)
+    return ids
+
+
+def car_has_active_project(car: GarageCar, ordered_ids=None) -> bool:
+    if ordered_ids is None:
+        ordered_ids = ordered_product_ids(car.customer, car)
+    return bool(build_project(car, ordered_ids).items)
+
+
 def ordered_items(customer, car: GarageCar) -> List[OrderItem]:
     """Детали, заказанные клиентом под кузов этой машины (без отменённых заказов), новые сверху."""
     return list(
@@ -142,8 +173,7 @@ def history(car: GarageCar, ordered: List[OrderItem], limit=30) -> List[HistoryR
 
 def project_brief(car: GarageCar) -> Dict:
     """Короткая сводка проекта для CRM: актуальные позиции, сумма и отдельно снятые с витрины."""
-    ordered_ids = {i.product_id for i in ordered_items(car.customer, car) if i.product_id}
-    project = build_project(car, ordered_ids)
+    project = build_project(car, ordered_product_ids(car.customer, car))
     last = max((i.added for i in car.project.all()), default=None)
     return {
         "items": project.items,
@@ -160,7 +190,7 @@ def project_lead(car: GarageCar, phone: str, install=False, comment="", actor=No
 
     Возвращает (обращение, создано ли)."""
     customer = car.customer
-    project = build_project(car, {i.product_id for i in ordered_items(customer, car) if i.product_id})
+    project = build_project(car, ordered_product_ids(customer, car))
     lines = []
     for item in project.items:
         price = item.product.current_price()
@@ -175,7 +205,7 @@ def project_lead(car: GarageCar, phone: str, install=False, comment="", actor=No
         f"Комментарий клиента: {comment}" if comment else "",
     ]))
     kind = Lead.Kind.INSTALL if install else Lead.Kind.SELECTION
-    lead = (Lead.objects.filter(garage_car=car).exclude(status__in=CLOSED_LEADS).order_by("-created").first())
+    lead = (Lead.objects.filter(garage_car=car).exclude(status__in=_CLOSED_LEADS).order_by("-created").first())
     if lead:
         stamp = timezone.localtime().strftime("%d.%m %H:%M")
         lead.task = f"{lead.task}\n\nОбновление {stamp}:\n{task}"
@@ -251,5 +281,5 @@ def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
         "active_slot": active_category.slot if active_category else "",
         "history": history(car, ordered),
         "mileage": car.log.exclude(mileage=None).values_list("mileage", flat=True).first(),
-        "open_lead": car.leads.exclude(status__in=CLOSED_LEADS).order_by("-created").first(),
+        "open_lead": car.leads.exclude(status__in=_CLOSED_LEADS).order_by("-created").first(),
     }

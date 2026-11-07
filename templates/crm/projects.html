@@ -2,7 +2,7 @@
 {% block title %}Проекты в гаражах{% endblock %}
 {% block content %}
 <div class="crm-top"><div><h1>Проекты в гаражах</h1>
-  <p class="muted">Детали, которые клиенты собрали под свои машины, но ещё не заказали{% if rows %} · {{ pipeline_total|rub }} по текущим ценам{% endif %}</p></div></div>
+  <p class="muted">Детали, которые клиенты собрали под свои машины, но ещё не заказали{% if pipeline_total %} · {{ pipeline_total|rub }} по актуальным позициям{% endif %}{% if stale_count %} · {{ stale_count }} {{ stale_count|plural:"проект только со снятыми деталями,проекта только со снятыми деталями,проектов только со снятыми деталями" }}{% endif %}</p></div></div>
 <nav class="seg-tabs" aria-label="Состояние проекта">
   <a href="?{% if q %}q={{ q|urlencode }}{% endif %}" class="{% if not state %}active{% endif %}">Все <small>{{ counts.all }}</small></a>
   <a href="?state=free{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if state == 'free' %}active{% endif %}">Без обращения{% if counts.free %} <small>{{ counts.free }}</small>{% endif %}</a>
@@ -21,8 +21,9 @@
     <td><div class="car-cell"><span class="car-thumb">{% if car.photo %}<img src="{{ car.photo.url }}" alt="">{% elif car.version.photo %}<img src="{{ car.version.photo.url }}" alt="">{% else %}{% include "includes/car_image.html" with version=car.version %}{% endif %}</span>
       <span><b>{{ car.version.brand.name }} {{ car.version.body.model.name }} {{ car.version.body.code }}</b><span class="small muted">{{ car.version.get_restyling_display }}{% if car.year %} · {{ car.year }}{% endif %}{% if car.name %} · «{{ car.name }}»{% endif %}</span></span></div></td>
     <td><a href="{% url 'crm:client' car.customer_id %}">{{ car.customer }}</a><div class="small muted nowrap">{{ car.customer.phone|phone|default:car.customer.email }}</div></td>
-    <td class="small">{% for i in b.items|slice:":3" %}{{ i.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.items|length > 3 %} и ещё {{ b.items|length|add:"-3" }}{% endif %}
-      {% if b.stale %}<div class="small muted">{{ b.stale|length }} {{ b.stale|length|plural:"позиция снята,позиции сняты,позиций снято" }}</div>{% endif %}
+    <td class="small">{% if b.items %}{% for i in b.items|slice:":3" %}{{ i.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.items|length > 3 %} и ещё {{ b.items|length|add:"-3" }}{% endif %}
+      {% if b.stale %}<div class="small muted">ещё {{ b.stale|length }} {{ b.stale|length|plural:"позиция снята,позиции сняты,позиций снято" }}</div>{% endif %}
+      {% else %}<span class="muted">Только снятые с продажи</span>{% endif %}
       <div class="muted">обновлён {{ b.last|timesince }} назад</div></td>
     <td class="num nowrap"><b>{{ b.total|rub }}</b>{% if not b.priced %}<div class="small muted">+ по запросу</div>{% endif %}<div class="small muted">{{ b.qty }} {{ b.qty|plural:"позиция,позиции,позиций" }}</div></td>
     <td>{% if r.lead %}<a href="{% url 'crm:lead' r.lead.pk %}">#{{ r.lead.pk }}</a> <span class="status {{ r.lead.status }}">{{ r.lead.get_status_display }}</span><div class="small muted">{{ r.lead.assignee|staff_name:"без ответственного" }}</div>
