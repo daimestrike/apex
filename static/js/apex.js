@@ -8,17 +8,12 @@
     if (!controls) return;
     var buttons = Array.from(controls.querySelectorAll("button[aria-controls]"));
     var panels = Array.from(root.querySelectorAll("[data-hero-panel]"));
-    var dots = root.querySelector("[data-hero-dots]");
-    var dotSpans = dots ? Array.from(dots.querySelectorAll("span")) : [];
-    function show(button, index) {
-      var target = button.getAttribute("aria-controls");
-      panels.forEach(function (panel) { panel.hidden = panel.id !== target; });
+    function show(button) {
+      panels.forEach(function (panel) { panel.hidden = panel.id !== button.getAttribute("aria-controls"); });
       buttons.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
-      dotSpans.forEach(function (dot, i) { dot.classList.toggle("on", i === index); });
     }
-    if (dots) dots.hidden = false;
     buttons.forEach(function (button, index) {
-      button.addEventListener("click", function () { show(button, index); });
+      button.addEventListener("click", function () { show(button); });
       button.addEventListener("keydown", function (event) {
         var next;
         if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
@@ -28,28 +23,10 @@
         else return;
         event.preventDefault();
         buttons[next].focus();
-        show(buttons[next], next);
+        show(buttons[next]);
       });
     });
     controls.hidden = false;
-  }
-
-  function initReveal() {
-    var nodes = document.querySelectorAll(".reveal");
-    if (!nodes.length) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      nodes.forEach(function (el) { el.classList.add("is-visible"); });
-      return;
-    }
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.08, rootMargin: "0px 0px -48px 0px" });
-    nodes.forEach(function (el) { io.observe(el); });
   }
 
   function initSpotEditor(root) {
@@ -226,7 +203,6 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("[data-hero]").forEach(initHero);
-    initReveal();
     document.querySelectorAll("[data-garage]").forEach(initGarage);
     // На телефоне фильтры свёрнуты, чтобы товары были видны сразу.
     if (window.innerWidth < 900) {

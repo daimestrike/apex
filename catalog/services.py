@@ -205,10 +205,5 @@ def landing_showcase(bodies=8):
                   .order_by("sort", "name"))
     for brand in brands:
         brand.parts = len(per_brand.get(brand.pk, ()))
-    return {
-        "bodies": picked[:bodies],
-        "brands": brands,
-        "total_bodies": selectable_versions().values("body_id").distinct().count(),
-        "total_skus": Product.objects.published().count(),
-        "brands_live": sum(1 for b in brands if b.parts),
-    }
+    return {"bodies": picked[:bodies], "brands": brands,
+            "total_bodies": selectable_versions().values("body_id").distinct().count()}

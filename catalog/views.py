@@ -35,8 +35,18 @@ def home(request):
     customer = get_customer(request)
     garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
     garage_car = next((c for c in garage_cars if selection and c.pk == selection.garage_car_id), None)
-    picks = [] if selection else list(storefront_products().filter(is_featured=True)[:8])
-    sale = storefront_products().filter(active_sale_q())[:4]
+    featured_picks = False
+    if selection:
+        picks = []
+        sale_limit = 4
+    else:
+        featured_qs = storefront_products().filter(is_featured=True)
+        featured_picks = featured_qs.exists()
+        picks = list(featured_qs[:8])
+        if not picks:
+            picks = list(storefront_products().order_by("-published_at", "-id")[:12])
+        sale_limit = 8
+    sale = storefront_products().filter(active_sale_q())[:sale_limit]
     categories = Category.objects.filter(is_active=True, section=Section.PARTS)
     hero_versions = []
     if not selection:
@@ -57,6 +67,7 @@ def home(request):
         "garage_cars": garage_cars,
         "garage_car": garage_car,
         "picks": picks,
+        "featured_picks": featured_picks,
         "sale_products": list(sale),
         "categories": categories,
         "bodykit_categories": Category.objects.filter(is_active=True, section=Section.BODYKIT),
