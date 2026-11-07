@@ -29,6 +29,11 @@
           <a class="ahero__help" href="#catalog">Каталог <span aria-hidden="true">→</span></a>
           <a class="ahero__help" href="{% url 'lead_form' %}?kind=selection">Помощь с подбором <span aria-hidden="true">→</span></a>
         </div>
+        <ul class="ahero__benefits ahero__benefits--in">
+          <li><span aria-hidden="true">01</span> Подбор по кузову</li>
+          <li><span aria-hidden="true">02</span> Проверка до оплаты</li>
+          <li><span aria-hidden="true">03</span> Доставка по России</li>
+        </ul>
       </div>
       <div class="ahero__dock">
         {% for version in hero_versions %}
@@ -64,11 +69,11 @@
     <p class="ahero__note">Начните с марки, кузова и рестайлинга.<br>Дальше — только детали под ваш автомобиль.</p>
   </div>
   {% endif %}
-  <ul class="ahero__benefits">
+  {% if not hero_versions %}<ul class="ahero__benefits">
     <li><span aria-hidden="true">01</span> Подбор по кузову и рестайлингу</li>
     <li><span aria-hidden="true">02</span> Проверка до оплаты</li>
     <li><span aria-hidden="true">03</span> Доставка по России</li>
-  </ul>
+  </ul>{% endif %}
 </section>
 
 {% if picks or sale_products or categories or bodykit_categories %}
