@@ -28,6 +28,21 @@ SORTS = OrderedDict([
     ("name", ("По названию", ["name"])),
 ])
 FILTER_PARAMS = ("q", "cat", "mode", "pmin", "pmax", "material", "sort", "page")
+# Кадры static/video/hero-reel.mp4 — в том же порядке, что и подпись под роликом.
+HERO_REEL = (
+    ("bmw", "G30", Restyling.PRE),
+    ("mercedes-benz", "W213", Restyling.REST),
+    ("porsche", "9Y0", Restyling.REST),
+)
+
+
+def _matches_hero_reel(versions):
+    if len(versions) != len(HERO_REEL):
+        return False
+    for version, (slug, code, restyling) in zip(versions, HERO_REEL):
+        if (version.body.model.brand.slug, version.body.code, version.restyling) != (slug, code, restyling):
+            return False
+    return True
 
 
 def home(request):
@@ -35,8 +50,18 @@ def home(request):
     customer = get_customer(request)
     garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
     garage_car = next((c for c in garage_cars if selection and c.pk == selection.garage_car_id), None)
-    picks = [] if selection else list(storefront_products().filter(is_featured=True)[:8])
-    sale = storefront_products().filter(active_sale_q())[:4]
+    featured_picks = False
+    if selection:
+        picks = []
+        sale = list(storefront_products().filter(active_sale_q())[:4])
+    else:
+        sale = list(storefront_products().filter(active_sale_q())[:8])
+        sale_ids = [p.pk for p in sale]
+        featured_qs = storefront_products().filter(is_featured=True).exclude(pk__in=sale_ids)
+        featured_picks = featured_qs.exists()
+        picks = list(featured_qs[:8])
+        if not picks:
+            picks = list(storefront_products().exclude(pk__in=sale_ids).order_by("-published_at", "-id")[:12])
     categories = Category.objects.filter(is_active=True, section=Section.PARTS)
     hero_versions = []
     if not selection:
@@ -50,14 +75,17 @@ def home(request):
         # Установки со своим справочником тоже получают фото, без привязки к демо-кодам.
         if len(hero_versions) < 3:
             hero_versions += list(photos.exclude(pk__in=[v.pk for v in hero_versions])[:3 - len(hero_versions)])
+    hero_film = _matches_hero_reel(hero_versions)
     return render(request, "catalog/home.html", {
         "showcase": car_showcase(selection, limit=10) if selection else None,
         "hide_car_chip": True,  # машина уже показана в hero
         "hero_versions": hero_versions,
+        "hero_film": hero_film,
         "garage_cars": garage_cars,
         "garage_car": garage_car,
         "picks": picks,
-        "sale_products": list(sale),
+        "featured_picks": featured_picks,
+        "sale_products": sale,
         "categories": categories,
         "bodykit_categories": Category.objects.filter(is_active=True, section=Section.BODYKIT),
         "brands": car_selection.picker_brands(),

@@ -166,7 +166,11 @@ class LandingTests(Base):
         self.product("FIT2", versions=[self.g30_rest])
         self.product("DRAFT", versions=[self.g30_rest], publish=False)  # черновик не считается
         page = self.client.get(reverse("home"))
-        self.assertContains(page, 'class="body-card"', count=1)
+        self.assertContains(page, "body-card")
+        self.assertContains(page, 'id="catalog"')
+        self.assertContains(page, "Товар FIT1")
+        self.assertContains(page, "Товар FIT2")
+        self.assertNotContains(page, "Товар DRAFT")
         self.assertContains(page, "2 детали")
         self.assertContains(page, "Автор · CC BY 4.0")  # авторство фото под карточками
         self.assertContains(page, f'?brand={self.brand.slug}')
