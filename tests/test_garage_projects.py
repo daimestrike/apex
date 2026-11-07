@@ -131,6 +131,24 @@ class CrmProjectsTests(GarageBase):
         self.assertEqual(brief["stale"][0].product_id, self.lamp.pk)
         self.assertEqual(brief["total"], 24_900_00)
 
+    def test_stale_only_project_is_not_counted_or_claimed(self):
+        self.lamp.publication = Publication.HIDDEN
+        self.grille.publication = Publication.HIDDEN
+        self.lamp.save(update_fields=["publication"])
+        self.grille.save(update_fields=["publication"])
+        self.assertEqual(free_projects(), 0)
+        self.assertEqual(self.client.post(reverse("crm:project_lead", args=[self.car.pk])).status_code, 302)
+        self.assertFalse(Lead.objects.exists())
+
+    def test_client_cannot_send_stale_only_project_to_manager(self):
+        self.lamp.publication = Publication.HIDDEN
+        self.grille.publication = Publication.HIDDEN
+        self.lamp.save(update_fields=["publication"])
+        self.grille.save(update_fields=["publication"])
+        self.client.force_login(self.buyer)
+        self.client.post(reverse("project_send", args=[self.car.pk]), {"phone": "+7 918 555-44-33"})
+        self.assertFalse(Lead.objects.exists())
+
     def test_content_manager_has_no_access(self):
         self.client.force_login(self.user("content@test.local", groups=[CONTENT], staff=True))
         self.assertEqual(self.client.get(reverse("crm:projects")).status_code, 403)
