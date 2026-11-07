@@ -38,15 +38,15 @@ def home(request):
     featured_picks = False
     if selection:
         picks = []
-        sale_limit = 4
+        sale = list(storefront_products().filter(active_sale_q())[:4])
     else:
-        featured_qs = storefront_products().filter(is_featured=True)
+        sale = list(storefront_products().filter(active_sale_q())[:8])
+        sale_ids = [p.pk for p in sale]
+        featured_qs = storefront_products().filter(is_featured=True).exclude(pk__in=sale_ids)
         featured_picks = featured_qs.exists()
         picks = list(featured_qs[:8])
         if not picks:
-            picks = list(storefront_products().order_by("-published_at", "-id")[:12])
-        sale_limit = 8
-    sale = storefront_products().filter(active_sale_q())[:sale_limit]
+            picks = list(storefront_products().exclude(pk__in=sale_ids).order_by("-published_at", "-id")[:12])
     categories = Category.objects.filter(is_active=True, section=Section.PARTS)
     hero_versions = []
     if not selection:
@@ -68,7 +68,7 @@ def home(request):
         "garage_car": garage_car,
         "picks": picks,
         "featured_picks": featured_picks,
-        "sale_products": list(sale),
+        "sale_products": sale,
         "categories": categories,
         "bodykit_categories": Category.objects.filter(is_active=True, section=Section.BODYKIT),
         "brands": car_selection.picker_brands(),

@@ -11,6 +11,7 @@
     <p class="ahero__lead">Оптика, аэродинамика и обвесы под ваш кузов. Создайте новый образ автомобиля — проверим совместимость до оплаты.</p>
     <div class="ahero__cta">
       <a class="btn" href="#picker">Подобрать детали <span aria-hidden="true">↗</span></a>
+      <a class="ahero__help" href="#catalog">Каталог <span aria-hidden="true">→</span></a>
       <a class="ahero__help" href="{% url 'lead_form' %}?kind=selection">Помощь с подбором <span aria-hidden="true">→</span></a>
     </div>
     <p class="ahero__note">Начните с марки, кузова и рестайлинга.<br>Дальше — только детали под ваш автомобиль.</p>
@@ -42,15 +43,29 @@
   </ul>
 </section>
 
-{% if picks or sale_products %}
+{% if picks or sale_products or categories or bodykit_categories %}
 <section class="home-shop" id="catalog" aria-labelledby="home-shop-title">
+  <div class="section-title home-shop__head">
+    <div>
+      <h2 id="home-shop-title">{% if featured_picks %}Популярные детали{% else %}Каталог{% endif %}</h2>
+      <p class="muted">{% if picks %}{{ picks|length }} {{ picks|length|plural:"позиция,позиции,позиций" }} с ценой и фото.{% endif %} Подбор под кузов — ниже, если знаете свою машину.</p>
+    </div>
+    <a href="{% url 'parts' %}">Все товары →</a>
+  </div>
+  {% if categories or bodykit_categories %}
+  <div class="chips home-shop__cats" aria-label="Категории">
+    {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+    {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+  </div>
+  {% endif %}
   {% if picks %}
-  <div class="section-title home-shop__head"><h2 id="home-shop-title">{% if featured_picks %}Популярное{% else %}Каталог{% endif %}</h2><a href="{% url 'parts' %}">Все товары →</a></div>
   <div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>
   {% endif %}
   {% if sale_products %}
-  <div class="section-title"><h2>Распродажа</h2><a href="{% url 'sale' %}">Все предложения →</a></div>
-  <div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
+  <div class="home-sale">
+    <div class="section-title"><h2>Распродажа</h2><a href="{% url 'sale' %}">Все предложения →</a></div>
+    <div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
+  </div>
   {% endif %}
 </section>
 {% endif %}
@@ -117,11 +132,13 @@
 <div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>
 {% endif %}
 
-<div class="section-title"><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div>
+{% if selection %}
+<div class="section-title"><h2>Все категории</h2></div>
 <div class="chips">
   {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
   {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
 </div>
+{% endif %}
 
 {% if selection and sale_products %}
 <div class="section-title"><h2>Распродажа</h2><a href="{% url 'sale' %}">Все предложения →</a></div>
