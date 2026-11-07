@@ -22,8 +22,8 @@
           <div class="crm-car__body">
             <span><b>{{ car.version.brand.name }} {{ car.version.body.model.name }} {{ car.version.body.code }}</b>{% if car.is_primary %} <span class="tag">основная</span>{% endif %}</span>
             <span class="small muted">{{ car.version.get_restyling_display }}{% if car.year %} · {{ car.year }} г.{% endif %}{% if car.name %} · «{{ car.name }}»{% endif %}{% if car.vin %} · VIN {{ car.vin }}{% endif %}</span>
-            {% if b.items %}<div class="crm-car__project"><span><b>Проект: {{ b.total|rub }}</b>{% if not b.priced %} + по запросу{% endif %} · {{ b.qty }} {{ b.qty|plural:"позиция,позиции,позиций" }}</span>
-              <span class="small muted">{% for i in b.items|slice:":4" %}{{ i.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.items|length > 4 %} и ещё {{ b.items|length|add:"-4" }}{% endif %}</span>
+            {% if b.items or b.stale %}<div class="crm-car__project"><span><b>Проект: {{ b.total|rub }}</b>{% if not b.priced %} + по запросу{% endif %} · {{ b.qty }} {{ b.qty|plural:"позиция,позиции,позиций" }}</span>
+              <span class="small muted">{% for i in b.items|slice:":4" %}{{ i.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.items|length > 4 %} и ещё {{ b.items|length|add:"-4" }}{% endif %}{% if b.stale %} · {{ b.stale|length }} {{ b.stale|length|plural:"снята,сняты,снято" }}{% endif %}</span>
               {% if g.lead %}<span class="small">Обращение <a href="{% url 'crm:lead' g.lead.pk %}">#{{ g.lead.pk }}</a> · {{ g.lead.get_status_display|lower }}</span>
               {% else %}<form method="post" action="{% url 'crm:project_lead' car.pk %}">{% csrf_token %}<button class="btn small secondary">Взять проект в работу</button></form>{% endif %}</div>{% endif %}
             {% if g.log %}<ul class="crm-car__log">{% for e in g.log %}<li><span class="muted">{{ e.date|date:"d.m.Y" }}</span> {{ e.title }}{% if e.mileage %} · {{ e.mileage|km }}{% endif %}</li>{% endfor %}</ul>{% endif %}
