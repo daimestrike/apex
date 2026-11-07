@@ -5,28 +5,85 @@
   // Выбор примера не меняет сохранённую машину — это делает ссылка «Детали».
   function initHero(root) {
     var controls = root.querySelector("[data-hero-controls]");
-    if (!controls) return;
-    var buttons = Array.from(controls.querySelectorAll("button[aria-controls]"));
     var panels = Array.from(root.querySelectorAll("[data-hero-panel]"));
-    function show(button) {
-      panels.forEach(function (panel) { panel.hidden = panel.id !== button.getAttribute("aria-controls"); });
-      buttons.forEach(function (item) { item.setAttribute("aria-pressed", String(item === button)); });
+    var photos = Array.from(root.querySelectorAll(".ahero__photo"));
+    var buttons = controls ? Array.from(controls.querySelectorAll("button[aria-controls]")) : [];
+    var video = root.querySelector("[data-hero-video]");
+    var pauseBtn = root.querySelector("[data-hero-pause]");
+    var bar = root.querySelector("[data-hero-progress]");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var index = 0;
+    var timer = null;
+    var paused = false;
+    if (!panels.length) return;
+
+    function show(i) {
+      index = i;
+      panels.forEach(function (panel, n) { panel.hidden = n !== i; });
+      photos.forEach(function (photo, n) { photo.classList.toggle("is-on", n === i); });
+      buttons.forEach(function (button, n) { button.setAttribute("aria-pressed", String(n === i)); });
     }
-    buttons.forEach(function (button, index) {
-      button.addEventListener("click", function () { show(button); });
+    function stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    function arm() {
+      stop();
+      if (paused || reduce || video || panels.length < 2) return;
+      timer = setInterval(function () { show((index + 1) % panels.length); }, 5600);
+    }
+    show(0);
+    buttons.forEach(function (button, i) {
+      button.addEventListener("click", function () {
+        show(i);
+        if (video && video.duration) {
+          video.currentTime = (i / panels.length) * video.duration;
+          if (!paused) video.play();
+        }
+        arm();
+      });
       button.addEventListener("keydown", function (event) {
         var next;
-        if (event.key === "ArrowRight") next = (index + 1) % buttons.length;
-        else if (event.key === "ArrowLeft") next = (index + buttons.length - 1) % buttons.length;
+        if (event.key === "ArrowRight") next = (i + 1) % buttons.length;
+        else if (event.key === "ArrowLeft") next = (i + buttons.length - 1) % buttons.length;
         else if (event.key === "Home") next = 0;
         else if (event.key === "End") next = buttons.length - 1;
         else return;
         event.preventDefault();
         buttons[next].focus();
-        show(buttons[next]);
+        buttons[next].click();
       });
     });
-    controls.hidden = false;
+    if (controls) controls.hidden = false;
+    if (video) {
+      if (reduce) {
+        video.removeAttribute("autoplay");
+        video.pause();
+      } else {
+        video.addEventListener("playing", function () { root.classList.add("is-playing"); });
+        video.addEventListener("timeupdate", function () {
+          if (!video.duration) return;
+          var shot = Math.min(panels.length - 1, Math.floor(video.currentTime / video.duration * panels.length));
+          if (shot !== index) show(shot);
+          if (bar) bar.style.width = (video.currentTime / video.duration * 100) + "%";
+        });
+        video.addEventListener("error", function () {
+          root.classList.remove("is-playing");
+          video = null;
+          arm();
+        });
+      }
+    } else {
+      arm();
+    }
+    if (pauseBtn) {
+      pauseBtn.addEventListener("click", function () {
+        paused = !paused;
+        pauseBtn.setAttribute("aria-pressed", String(paused));
+        pauseBtn.textContent = paused ? "Смотреть" : "Пауза";
+        if (video) { if (paused) video.pause(); else video.play(); }
+        if (paused) stop(); else arm();
+      });
+    }
   }
 
   function initSpotEditor(root) {

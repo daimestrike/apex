@@ -250,6 +250,61 @@ main { padding: 28px 0 72px; min-height: 60vh; }
   .ahero__switcher button span { margin-left: 2px; }
   .ahero__benefits { flex-direction: column; gap: 11px; padding: 18px 0 22px; }
 }
+
+/* Ролик в hero: кадр на весь блок, текст слева, подпись стеклом справа. */
+.ahero--film { display: block; padding: 0; gap: 0; background: #101318; }
+.ahero--film .ahero__stage { position: relative; }
+.ahero--film .ahero__frame { position: absolute; inset: 0; overflow: hidden; background: #1a1f26; }
+.ahero--film .ahero__video,
+.ahero--film .ahero__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ahero--film .ahero__video { opacity: 0; transition: opacity .6s ease; }
+.ahero--film.is-playing .ahero__video { opacity: 1; }
+.ahero--film .ahero__photo { opacity: 0; transform: scale(1.06); transition: opacity .8s ease; }
+.ahero--film .ahero__photo.is-on { opacity: 1; }
+.ahero--film.is-playing .ahero__photo { opacity: 0; }
+.ahero--film:not(.is-playing) .ahero__photo.is-on { animation: hero-ken 7s ease-out; }
+@keyframes hero-ken { from { transform: scale(1.04); } to { transform: scale(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ahero--film .ahero__photo, .ahero--film:not(.is-playing) .ahero__photo.is-on { animation: none; transform: none; }
+}
+.ahero--film .ahero__shade { position: absolute; inset: 0; background:
+  linear-gradient(90deg, rgba(16, 19, 24, .92) 0%, rgba(16, 19, 24, .72) 38%, rgba(16, 19, 24, .18) 68%, rgba(16, 19, 24, .35) 100%),
+  linear-gradient(180deg, rgba(16, 19, 24, .2), transparent 22%, transparent 62%, rgba(16, 19, 24, .55)); }
+.ahero--film .ahero__layout { position: relative; z-index: 1; min-height: 640px; display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px); gap: 28px; align-items: end; padding: 52px 44px 36px; }
+.ahero--film .ahero__copy { align-self: center; padding: 12px 0 28px; }
+.ahero--film .ahero__lead { max-width: 440px; }
+.ahero--film .ahero__dock { align-self: end; padding: 16px 16px 14px; border-radius: 18px;
+  background: rgba(12, 14, 18, .46); border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.ahero--film .ahero__now { margin: 0; }
+.ahero--film .ahero__now[hidden] { display: none; }
+.ahero--film .ahero__now figcaption { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 2px; }
+.ahero--film .ahero__now strong { grid-column: 1; grid-row: 1; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.ahero--film .ahero__now figcaption > span { grid-column: 1; grid-row: 2; color: #c5cbd3; font-size: 13px; }
+.ahero--film .ahero__now figcaption a { grid-column: 2; grid-row: 1 / span 2; justify-self: end; color: #fff; font-size: 13px; font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.ahero--film .ahero__now figcaption a:hover { background: rgba(255, 255, 255, .08); text-decoration: none; }
+.ahero--film .ahero__credit { min-height: 0; margin: 8px 0 0; }
+.ahero--film .ahero__switcher { margin-top: 12px; }
+.ahero--film .ahero__pause { margin-left: 4px; }
+.ahero--film .ahero__progress { height: 2px; margin-top: 12px; border-radius: 99px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.ahero--film .ahero__progress span { display: block; height: 100%; width: 0; background: #ff7947; }
+.ahero--film .ahero__benefits { margin: 0 44px; }
+@media (max-width: 860px) {
+  .ahero--film .ahero__frame { position: relative; height: 58vw; min-height: 230px; }
+  .ahero--film .ahero__shade { background: linear-gradient(180deg, rgba(16, 19, 24, .05), rgba(16, 19, 24, .2) 55%, #101318); }
+  .ahero--film .ahero__layout { min-height: 0; display: block; padding: 22px 20px 8px; }
+  .ahero--film .ahero__copy { padding: 0 0 8px; }
+  .ahero--film .ahero__dock { margin-top: 8px; }
+  .ahero--film .ahero__now figcaption { flex-wrap: wrap; }
+  .ahero--film .ahero__now figcaption a { margin-left: 0; }
+  .ahero--film .ahero__benefits { margin: 0 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ahero--film .ahero__video { display: none; }
+}
 .home-shop { margin-top: 8px; }
 .home-shop__head { margin-top: 36px; margin-bottom: 14px; }
 .home-shop__head p { margin: 6px 0 0; max-width: 560px; font-size: 15px; }
