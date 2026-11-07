@@ -46,9 +46,8 @@ def projects(request):
         if len(digits) >= 4:
             match |= Q(customer__phone__contains=digits[-10:])
         qs = qs.filter(match)
-    rows = []
-    for car in qs.order_by("-last_added")[:200]:
-        rows.append({"car": car, "brief": project_brief(car), "lead": car.open_leads[0] if car.open_leads else None})
+    rows = [{"car": car, "brief": project_brief(car), "lead": car.open_leads[0] if car.open_leads else None}
+            for car in qs.order_by("-last_added")[:200]]
     state = request.GET.get("state", "")
     counts = {"all": len(rows), "free": sum(1 for r in rows if not r["lead"])}
     if state == "free":

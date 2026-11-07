@@ -141,17 +141,18 @@ def history(car: GarageCar, ordered: List[OrderItem], limit=30) -> List[HistoryR
 
 
 def project_brief(car: GarageCar) -> Dict:
-    """Короткая сводка проекта для CRM: позиции, количество и сумма по текущим ценам (без проверки совместимости)."""
-    items = list(car.project.all())
-    total, priced = 0, True
-    for item in items:
-        price = item.product.current_price()
-        if price is None:
-            priced = False
-        else:
-            total += price * item.qty
-    return {"items": items, "qty": sum(i.qty for i in items), "total": total, "priced": priced,
-            "last": max((i.added for i in items), default=None)}
+    """Короткая сводка проекта для CRM: актуальные позиции, сумма и отдельно снятые с витрины."""
+    ordered_ids = {i.product_id for i in ordered_items(car.customer, car) if i.product_id}
+    project = build_project(car, ordered_ids)
+    last = max((i.added for i in car.project.all()), default=None)
+    return {
+        "items": project.items,
+        "stale": project.unavailable,
+        "qty": project.qty,
+        "total": project.total,
+        "priced": project.priced,
+        "last": last,
+    }
 
 
 def project_lead(car: GarageCar, phone: str, install=False, comment="", actor=None):

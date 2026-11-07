@@ -22,6 +22,7 @@
       <span><b>{{ car.version.brand.name }} {{ car.version.body.model.name }} {{ car.version.body.code }}</b><span class="small muted">{{ car.version.get_restyling_display }}{% if car.year %} · {{ car.year }}{% endif %}{% if car.name %} · «{{ car.name }}»{% endif %}</span></span></div></td>
     <td><a href="{% url 'crm:client' car.customer_id %}">{{ car.customer }}</a><div class="small muted nowrap">{{ car.customer.phone|phone|default:car.customer.email }}</div></td>
     <td class="small">{% for i in b.items|slice:":3" %}{{ i.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if b.items|length > 3 %} и ещё {{ b.items|length|add:"-3" }}{% endif %}
+      {% if b.stale %}<div class="small muted">{{ b.stale|length }} {{ b.stale|length|plural:"позиция снята,позиции сняты,позиций снято" }}</div>{% endif %}
       <div class="muted">обновлён {{ b.last|timesince }} назад</div></td>
     <td class="num nowrap"><b>{{ b.total|rub }}</b>{% if not b.priced %}<div class="small muted">+ по запросу</div>{% endif %}<div class="small muted">{{ b.qty }} {{ b.qty|plural:"позиция,позиции,позиций" }}</div></td>
     <td>{% if r.lead %}<a href="{% url 'crm:lead' r.lead.pk %}">#{{ r.lead.pk }}</a> <span class="status {{ r.lead.status }}">{{ r.lead.get_status_display }}</span><div class="small muted">{{ r.lead.assignee|staff_name:"без ответственного" }}</div>
