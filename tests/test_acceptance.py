@@ -518,6 +518,81 @@ class OrderFlowTests(Base):
         self.assertFalse(quote.is_final)
         self.assertEqual(quote.to_shop, 0)  # платится перевозчику, а не магазину
 
+    def test_not_fit_cannot_be_bought_for_selected_car(self):
+        from catalog.models import CompatStatus
+
+        part = self.product("BADFIT", versions=[self.f10_pre])
+        Compatibility.objects.create(product=part, version=self.g30_pre, status=CompatStatus.NOT_FIT)
+        session = self.client.session
+        session["car"] = CarSelection(self.brand, self.model, self.g30, self.g30_pre).to_session()
+        session.save()
+        self.client.post(reverse("cart_add", args=[part.pk]), {"qty": 1})
+        from orders.models import CartItem
+
+        self.assertFalse(CartItem.objects.exists())
+        page = self.client.get(part.get_absolute_url())
+        self.assertContains(page, "Не подходит")
+        self.assertNotContains(page, "В корзину")
+
+    def test_checkout_rejects_car_that_does_not_fit(self):
+        from catalog.models import CompatStatus
+
+        part = self.product("MIX", versions=[self.f10_pre])
+        Compatibility.objects.create(product=part, version=self.g30_pre, status=CompatStatus.NOT_FIT)
+        self.client.post(reverse("cart_add", args=[part.pk]), {"qty": 1})
+        session = self.client.session
+        session["car"] = CarSelection(self.brand, self.model, self.g30, self.g30_pre).to_session()
+        session.save()
+        response = self._checkout(version=self.g30_pre.pk)
+        self.assertContains(response, "не подходит")
+        self.assertFalse(Order.objects.exists())
+
+    def test_stock_limits_cart_quantity(self):
+        part = self.product("LASTQ", versions=[self.g30_pre], stock=2)
+        self.client.post(reverse("cart_add", args=[part.pk]), {"qty": 5})
+        from orders.models import CartItem
+
+        self.assertEqual(CartItem.objects.get().qty, 2)
+        response = self.client.post(reverse("cart_add", args=[part.pk]), {"qty": 1}, follow=True)
+        self.assertEqual(CartItem.objects.get().qty, 2)
+        self.assertContains(response, "максимум")
+
+    def test_cart_offers_required_companion(self):
+        lamp = self.product("LAMP", versions=[self.g30_pre])
+        bumper = self.product("BUMP", versions=[self.g30_pre])
+        bumper.name = "Бампер рестайлинга"
+        bumper.save(update_fields=["name"])
+        ProductDependency.objects.create(
+            product=lamp, depends_on=bumper, kind=ProductDependency.Kind.REQUIRED, reason="фары встают только с ним",
+        )
+        self.client.post(reverse("cart_add", args=[lamp.pk]), {"qty": 1})
+        page = self.client.get(reverse("cart"))
+        self.assertContains(page, "Бампер рестайлинга")
+        self.assertContains(page, "Добавить")
+
+    def test_login_merges_guest_cart_and_restores_it(self):
+        from django.test import Client
+
+        from orders.models import Cart, CartItem
+
+        user = self.user()
+        customer = Customer.objects.get(user=user)
+        kept = self.product("KEPT", versions=[self.g30_pre])
+        guest = self.product("GUEST", versions=[self.g30_pre])
+        owned = Cart.objects.create(customer=customer)
+        CartItem.objects.create(cart=owned, product=kept, qty=1, price_seen=kept.price)
+        self.client.post(reverse("cart_add", args=[guest.pk]), {"qty": 1})
+        self.client.force_login(user)
+        page = self.client.get(reverse("cart"))
+        self.assertContains(page, kept.name)
+        self.assertContains(page, guest.name)
+        self.assertEqual(Cart.objects.filter(customer=customer).count(), 1)
+        other = Client()
+        other.force_login(user)
+        again = other.get(reverse("cart"))
+        self.assertContains(again, kept.name)
+        self.assertContains(again, guest.name)
+
     def test_incompatible_item_creates_lead(self):
         from crm.models import Lead
 

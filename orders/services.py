@@ -5,7 +5,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 
+from cars.selection import CarSelection
 from catalog.models import Product, SaleMode
+from catalog.services import compat_for
 from core.models import DeliveryMethod, ShopSettings
 from core.services import audit, format_rub, queue_email, track
 from customers.models import Customer
@@ -61,12 +63,21 @@ def create_order(request, data, summary, idempotency_key):
         raise OrderError("В корзине есть позиции, которые нельзя заказать")
     if summary.price_changes and not data.get("accept_prices"):
         raise OrderError("Цена изменилась — подтвердите новый итог")
+    version = data.get("version")
+    order_selection = None
+    if version:
+        order_selection = CarSelection(version.body.model.brand, version.body.model, version.body, version)
+        for line in summary.lines:
+            if compat_for(line.product, order_selection)["status"] == "not_fit":
+                raise OrderError(
+                    f"«{line.product.name}» не подходит для {version.full_name}. "
+                    "Уберите позицию или укажите другую машину."
+                )
 
     city = data.get("city")
     quote = summary.quote
     customer = resolve_customer(request, data["name"], data["phone"], data.get("email", ""), city)
     attribution = request.session.get("attribution", {})
-    version = data.get("version")
     order = Order(
         idempotency_key=idempotency_key,
         customer=customer,
@@ -96,17 +107,9 @@ def create_order(request, data, summary, idempotency_key):
     except IntegrityError:
         return Order.objects.get(idempotency_key=idempotency_key), False
 
-    from catalog.services import compat_for
-    from cars.selection import CarSelection
-
-    order_selection = None
-    if version:
-        order_selection = CarSelection(version.body.model.brand, version.body.model, version.body, version)
     for line in summary.lines:
         product = line.product
-        compat = line.compat
-        if compat is None and order_selection:
-            compat = compat_for(product, order_selection)
+        compat = compat_for(product, order_selection) if order_selection else line.compat
         OrderItem.objects.create(
             order=order, product=product, sku=product.sku, name=product.name,
             unit=product.get_unit_display(), sale_mode=product.sale_mode, lead_time=product.lead_time,

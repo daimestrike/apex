@@ -51,8 +51,13 @@ def customer_required(view):
 def _resolve_city_on_login(sender, request, user, **kwargs):
     """Разницу между городом сессии и профиля клиент разрешает явно (FR08)."""
     customer = Customer.objects.filter(user=user).first()
+    if not customer:
+        return
+    from orders.cart import claim_cart
+
+    claim_cart(request, customer)
     session_city = request.session.get("city_id")
-    if not customer or not session_city:
+    if not session_city:
         return
     if customer.city_id is None:
         customer.city_id = session_city
@@ -64,11 +69,6 @@ def _resolve_city_on_login(sender, request, user, **kwargs):
             "profile": customer.city.name,
             "profile_id": customer.city_id,
         }
-    cart_id = request.session.get("cart_id")
-    if cart_id:
-        from orders.models import Cart
-
-        Cart.objects.filter(pk=cart_id).update(customer=customer)
 
 
 class ApexLoginView(LoginView):
@@ -306,6 +306,8 @@ def project_send(request, pk):
     form = ProjectSendForm(request.POST)
     if not car.project.exists():
         messages.error(request, "В проекте пока нет деталей — добавьте хотя бы одну.")
+    elif not garage_service.car_has_active_project(car):
+        messages.error(request, "В проекте нет актуальных деталей — удалите снятые с продажи или добавьте новые.")
     elif not form.is_valid():
         messages.error(request, "Проверьте телефон: " + " ".join(form.errors.get("phone", ["нужен для связи"])))
     elif rate_limited(request, "project", limit=5, window=3600):

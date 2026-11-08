@@ -4,9 +4,11 @@ from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 
+from catalog.models import Publication
 from crm.dashboard import free_projects
 from crm.models import Lead
 from crm.permissions import ADMIN, CONTENT, MANAGER
+from customers.garage import project_brief
 from customers.models import CarLogEntry, Customer, GarageCar, ProjectItem
 from tests.test_acceptance import Base, png
 
@@ -120,6 +122,32 @@ class CrmProjectsTests(GarageBase):
         page = self.client.get(reverse("crm:client", args=[self.customer.pk]))
         self.assertContains(page, "Взять проект в работу")
         self.assertContains(page, "89\u00a0800")
+
+    def test_project_brief_excludes_unpublished_and_flags_stale_positions(self):
+        self.lamp.publication = Publication.HIDDEN
+        self.lamp.save(update_fields=["publication"])
+        brief = project_brief(self.car)
+        self.assertEqual([i.product_id for i in brief["items"]], [self.grille.pk])
+        self.assertEqual(brief["stale"][0].product_id, self.lamp.pk)
+        self.assertEqual(brief["total"], 24_900_00)
+
+    def test_stale_only_project_is_not_counted_or_claimed(self):
+        self.lamp.publication = Publication.HIDDEN
+        self.grille.publication = Publication.HIDDEN
+        self.lamp.save(update_fields=["publication"])
+        self.grille.save(update_fields=["publication"])
+        self.assertEqual(free_projects(), 0)
+        self.assertEqual(self.client.post(reverse("crm:project_lead", args=[self.car.pk])).status_code, 302)
+        self.assertFalse(Lead.objects.exists())
+
+    def test_client_cannot_send_stale_only_project_to_manager(self):
+        self.lamp.publication = Publication.HIDDEN
+        self.grille.publication = Publication.HIDDEN
+        self.lamp.save(update_fields=["publication"])
+        self.grille.save(update_fields=["publication"])
+        self.client.force_login(self.buyer)
+        self.client.post(reverse("project_send", args=[self.car.pk]), {"phone": "+7 918 555-44-33"})
+        self.assertFalse(Lead.objects.exists())
 
     def test_content_manager_has_no_access(self):
         self.client.force_login(self.user("content@test.local", groups=[CONTENT], staff=True))
