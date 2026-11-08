@@ -51,7 +51,7 @@
   <aside class="card stack">
     <h2>Ваш заказ</h2>
     <ul class="small" style="padding-left:18px;margin:0">
-      {% for line in summary.lines %}<li>{{ line.product.name }} × {{ line.qty }} — {{ line.total|rub }}{% for w in line.warnings %}<div class="muted">{{ w }}</div>{% endfor %}</li>{% endfor %}
+      {% for line in summary.lines %}<li>{{ line.product.name }} × {{ line.qty }} — {{ line.total|rub }}{% for w in line.warnings %}<div class="muted">{{ w }}</div>{% endfor %}{% for b in line.blockers %}<div>{{ b }}</div>{% endfor %}</li>{% endfor %}
     </ul>
     {% include "includes/totals.html" %}
     {% if summary.price_changes %}

@@ -92,7 +92,9 @@
       {% if compat and compat.status != 'confirmed' and compat.status != 'universal' and not preview %}
       <p class="buy-fit {% if compat.status == 'not_fit' %}bad{% else %}warn{% endif %}">{% if compat.status == 'not_fit' %}Не подходит{% else %}Не подтверждено{% endif %} для {{ selection.label }}</p>
       {% endif %}
-      {% if priced.unit_price and not preview %}
+      {% if compat and compat.status == 'not_fit' and not preview %}
+      <a class="btn secondary block" style="margin-top:14px" href="{% url 'parts' %}?{{ selection.querystring }}">Детали для этой машины</a>
+      {% elif priced.unit_price and not preview %}
       <form method="post" action="{% url 'cart_add' product.pk %}" class="row" style="margin-top:14px">{% csrf_token %}
         <label for="qty" class="sr-only">Количество</label>
         <input id="qty" class="qty" type="number" name="qty" min="1" max="{% if product.sale_mode == 'in_stock' %}{{ product.available_qty }}{% else %}99{% endif %}" value="1">

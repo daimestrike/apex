@@ -10,7 +10,7 @@
   <div class="body">
     <a class="name" href="{{ p.get_absolute_url }}">{{ p.name }}</a>
     <div class="meta">{{ p.sku }} · {{ p.get_unit_display }}{% if p.sale_mode == 'on_order' and p.lead_time %} · {{ p.lead_time }}{% endif %}</div>
-    {% if p.compat %}<span class="tag {{ p.compat.status|compat_class }}">{% if p.compat.status == 'confirmed' %}✓ Подходит{% elif p.compat.status == 'universal' %}Универсальный{% else %}Требует проверки{% endif %}</span>
+    {% if p.compat %}<span class="tag {{ p.compat.status|compat_class }}">{% if p.compat.status == 'confirmed' %}✓ Подходит{% elif p.compat.status == 'universal' %}Универсальный{% elif p.compat.status == 'not_fit' %}Не подходит{% else %}Требует проверки{% endif %}</span>
     {% elif p.is_universal %}<span class="tag muted">Универсальный</span>{% endif %}
     <div class="price">
       {% with price=p.current_price old=p.display_old_price %}

@@ -3,45 +3,124 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import List, Optional
 
-from catalog.models import Publication, SaleMode
+from catalog.models import ProductDependency, Publication, SaleMode
 from catalog.services import compat_for
 from cars.selection import CarSelection
 from core.services import DeliveryQuote, percent_of, quote_delivery
 from customers.models import DiscountRule
 from orders.models import Cart, CartItem
 
+MAX_QTY = 99
+
+
+def _request_customer(request):
+    from customers.services import get_customer
+
+    return get_customer(request)
+
 
 def get_cart(request, create=False) -> Optional[Cart]:
-    cart = None
     cart_id = request.session.get("cart_id")
-    if cart_id:
-        cart = Cart.objects.filter(pk=cart_id).first()
+    cart = Cart.objects.filter(pk=cart_id).first() if cart_id else None
+    customer = _request_customer(request)
+    if customer is not None and (cart is None or cart.customer_id != customer.pk):
+        cart = claim_cart(request, customer)
     if cart is None and create:
-        cart = Cart.objects.create()
+        cart = Cart.objects.create(customer=customer)
         request.session["cart_id"] = cart.pk
     return cart
 
 
-def cart_count(request) -> int:
+def claim_cart(request, customer):
+    """При входе гостевая корзина сливается с корзиной клиента. Без гостевой — восстанавливается его корзина."""
     cart_id = request.session.get("cart_id")
-    if not cart_id:
+    session_cart = Cart.objects.filter(pk=cart_id).first() if cart_id else None
+    if session_cart is not None and session_cart.customer_id not in (None, customer.pk):
+        session_cart = None
+    target = Cart.objects.filter(customer=customer).order_by("-updated").first()
+    if session_cart is not None and (target is None or session_cart.pk == target.pk):
+        if session_cart.customer_id != customer.pk:
+            session_cart.customer = customer
+            session_cart.save(update_fields=["customer", "updated"])
+        target = session_cart
+    elif session_cart is not None and target is not None:
+        _merge_items(target, session_cart)
+    if target is not None:
+        for extra in Cart.objects.filter(customer=customer).exclude(pk=target.pk):
+            _merge_items(target, extra)
+        request.session["cart_id"] = target.pk
+    return target
+
+
+def _merge_items(target, source):
+    if source.pk == target.pk:
+        return
+    for item in list(source.items.select_related("product")):
+        cap = _qty_cap(item.product)
+        existing = target.items.filter(product_id=item.product_id, version_id=item.version_id).first()
+        if existing:
+            existing.qty = min(existing.qty + item.qty, cap or MAX_QTY)
+            if item.price_seen is not None and (existing.price_seen is None or item.price_seen < existing.price_seen):
+                existing.price_seen = item.price_seen
+            existing.save(update_fields=["qty", "price_seen"])
+            item.delete()
+        else:
+            item.qty = min(item.qty, cap or MAX_QTY)
+            item.cart = target
+            item.save(update_fields=["qty", "cart"])
+    source.delete()
+
+
+def cart_count(request) -> int:
+    cart = get_cart(request)
+    if cart is None:
         return 0
-    return sum(CartItem.objects.filter(cart_id=cart_id).values_list("qty", flat=True))
+    return sum(CartItem.objects.filter(cart=cart).values_list("qty", flat=True))
+
+
+def _qty_cap(product):
+    cap = MAX_QTY
+    if product.sale_mode == SaleMode.IN_STOCK:
+        cap = min(cap, product.available_qty)
+    return cap
 
 
 def add_item(request, product, qty, version=None):
+    try:
+        qty = int(qty)
+    except (TypeError, ValueError):
+        raise ValueError("Укажите количество от 1 до 99")
     if qty < 1:
         raise ValueError("Количество должно быть положительным")
+    notice = ""
+    cap = _qty_cap(product)
+    if product.sale_mode == SaleMode.IN_STOCK and cap < 1:
+        raise ValueError("Этого товара сейчас нет в наличии")
     cart = get_cart(request, create=True)
-    item, created = CartItem.objects.get_or_create(
-        cart=cart, product=product, version=version, defaults={"qty": qty, "price_seen": product.current_price()}
-    )
-    if not created:
-        item.qty += qty
-        item.price_seen = product.current_price()
-        item.save()
-    cart.save()
-    return item
+    item = CartItem.objects.filter(cart=cart, product=product, version=version).first()
+    already = item.qty if item else 0
+    room = (cap or 0) - already
+    if product.sale_mode == SaleMode.IN_STOCK and room < 1:
+        raise ValueError(f"В корзине уже максимум — {cap} {product.get_unit_display()}")
+    if qty > MAX_QTY - already:
+        qty = MAX_QTY - already
+        notice = f"В корзине не больше {MAX_QTY} {product.get_unit_display()}"
+    if cap and qty > room:
+        qty = room
+        notice = f"Добавили {qty}: в наличии {cap} {product.get_unit_display()}"
+    if qty < 1:
+        raise ValueError(f"В корзине уже максимум — {MAX_QTY} {product.get_unit_display()}")
+    if item is None:
+        item = CartItem.objects.create(
+            cart=cart, product=product, version=version, qty=qty, price_seen=product.current_price()
+        )
+    else:
+        item.qty = already + qty
+        if item.price_seen is None:
+            item.price_seen = product.current_price()
+        item.save(update_fields=["qty", "price_seen"])
+    cart.save(update_fields=["updated"])
+    return item, notice
 
 
 @dataclass
@@ -90,6 +169,7 @@ class Line:
     compat: Optional[dict]
     warnings: List[str] = field(default_factory=list)
     blockers: List[str] = field(default_factory=list)
+    missing: list = field(default_factory=list)
     price_changed: bool = False
 
     @property
@@ -152,9 +232,13 @@ def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, met
     rule = DiscountRule.get()
     lines = []
     if cart is not None:
-        items = cart.items.select_related(
+        items = list(cart.items.select_related(
             "product__category", "version__body__model__brand"
-        ).prefetch_related("product__compatibility", "product__images", "product__sale_entries")
+        ).prefetch_related(
+            "product__compatibility", "product__images", "product__sale_entries",
+            "product__dependencies__depends_on__category",
+        ))
+        in_cart = {item.product_id for item in items}
         for item in items:
             product = item.product
             priced = price_product(product, loyalty_percent, rule)
@@ -173,8 +257,19 @@ def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, met
                 line.warnings.append(f"Под заказ, ориентир срока: {product.lead_time}. Срок подтвердит менеджер.")
             for req in product.requirement_list:
                 line.warnings.append(f"Внимание: {req}")
-            if line.compat and line.compat["status"] not in ("confirmed", "universal"):
+            if line.compat and line.compat["status"] == "not_fit":
+                line.blockers.append(f"Не подходит для {item.version.full_name} — уберите из корзины")
+            elif line.compat and line.compat["status"] not in ("confirmed", "universal"):
                 line.warnings.append("Совместимость с вашей машиной проверит менеджер до оплаты")
+            for dep in product.dependencies.all():
+                other = dep.depends_on
+                if dep.kind != ProductDependency.Kind.REQUIRED or other.pk in in_cart:
+                    continue
+                if other.publication != Publication.PUBLISHED or not other.category.is_active or not other.has_price:
+                    continue
+                line.missing.append(dep)
+                reason = f" — {dep.reason}" if dep.reason else ""
+                line.warnings.append(f"Для установки нужен «{other.name}»{reason}")
             current = product.current_price()
             if item.price_seen is not None and current is not None and current != item.price_seen:
                 line.price_changed = True

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from cars import selection as car_selection
 from catalog.models import Product, Publication
+from catalog.services import compat_for
 from core.models import DeliveryMethod
 from core.services import available_methods, current_city, track
 from customers.services import get_customer, loyalty_state
@@ -58,9 +59,19 @@ def cart_add(request, product_id):
         return redirect(product.get_absolute_url())
     selection = car_selection.from_request(request)
     version = selection.version if selection and selection.is_exact else None
-    cart_service.add_item(request, product, form.cleaned_data["qty"], version)
-    track(request, "add_to_cart", sku=product.sku, qty=form.cleaned_data["qty"])
-    messages.success(request, f"«{product.name}» в корзине")
+    if version is not None and compat_for(product, selection)["status"] == "not_fit":
+        messages.error(request, f"«{product.name}» не подходит для {selection.label}")
+        return redirect(product.get_absolute_url())
+    try:
+        item, notice = cart_service.add_item(request, product, form.cleaned_data["qty"], version)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect(request.POST.get("next") or product.get_absolute_url())
+    track(request, "add_to_cart", sku=product.sku, qty=item.qty)
+    if notice:
+        messages.warning(request, notice)
+    else:
+        messages.success(request, f"«{product.name}» в корзине")
     return redirect(request.POST.get("next") or reverse("cart"))
 
 
@@ -77,8 +88,15 @@ def cart_update(request, item_id):
     elif qty < 0 or qty > 99:
         messages.error(request, "Количество должно быть от 1 до 99")
     else:
-        item.qty = qty
-        item.save(update_fields=["qty"])
+        product = item.product
+        if product.sale_mode == "in_stock" and qty > product.available_qty:
+            qty = product.available_qty
+            messages.warning(request, f"Доступно только {qty} {product.get_unit_display()}")
+        if qty < 1:
+            item.delete()
+        else:
+            item.qty = qty
+            item.save(update_fields=["qty"])
     return redirect("cart")
 
 
