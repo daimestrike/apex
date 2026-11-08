@@ -26,7 +26,7 @@ from crm.services import apply_import, parse_csv
 from customers.models import Customer, DiscountRule, GarageCar, LoyaltyEntry, Notification, ProjectItem
 from customers.services import loyalty_state
 from orders import services
-from orders.models import Order, OrderItem, OrderStatus, Payment, PaymentStatus
+from orders.models import CartItem, Order, OrderItem, OrderStatus, Payment, PaymentStatus
 from orders.payments import PaymentError, apply_event, process_webhook, sign, start_payment
 
 MEDIA = tempfile.mkdtemp()
@@ -452,6 +452,15 @@ class OrderFlowTests(Base):
         data.update(extra)
         return self.client.post(reverse("checkout"), data)
 
+    def _add(self, product, qty=1, version=None):
+        if version is not None:
+            session = self.client.session
+            session["car"] = CarSelection(
+                version.body.model.brand, version.body.model, version.body, version
+            ).to_session()
+            session.save()
+        return self.client.post(reverse("cart_add", args=[product.pk]), {"qty": qty})
+
     def test_double_submit_creates_one_order(self):
         p = self.product("ONE", versions=[self.g30_pre])
         self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 1})
@@ -477,6 +486,76 @@ class OrderFlowTests(Base):
         self.assertFalse(Order.objects.exists())
         self._checkout(key="k2", accept_prices="on")
         self.assertEqual(Order.objects.get().items_total, 1200_00)
+
+    def test_repeat_add_keeps_seen_price_until_explicit_consent(self):
+        p = self.product("AGAIN", versions=[self.g30_pre], price=1000_00)
+        self._add(p, version=self.g30_pre)
+        item = CartItem.objects.get()
+        self.assertEqual((item.version_id, item.qty, item.price_seen), (self.g30_pre.pk, 1, 1000_00))
+        Product.objects.filter(pk=p.pk).update(price=1300_00)
+        self._add(p, qty=2, version=self.g30_pre)
+        item.refresh_from_db()
+        self.assertEqual(CartItem.objects.count(), 1)
+        self.assertEqual((item.qty, item.price_seen), (3, 1000_00))
+        self._checkout(key="again-no")
+        self.assertFalse(Order.objects.exists())
+        self._checkout(key="again-yes", accept_prices="on")
+        order = Order.objects.get()
+        self.assertEqual(order.items.get().qty, 3)
+        self.assertEqual(order.items_total, 1300_00 * 3)
+
+    def test_repeat_add_without_price_change_needs_no_consent(self):
+        p = self.product("SAME", versions=[self.g30_pre], price=1000_00)
+        self._add(p, version=self.g30_pre)
+        self._add(p, qty=1, version=self.g30_pre)
+        item = CartItem.objects.get()
+        self.assertEqual((item.qty, item.price_seen), (2, 1000_00))
+        self._checkout()
+        order = Order.objects.get()
+        self.assertEqual(order.items.get().unit_price, 1000_00)
+        self.assertEqual(order.items_total, 2000_00)
+
+    def test_repeat_add_keeps_baseline_when_sale_starts(self):
+        from catalog.models import SaleEntry
+
+        p = self.product("SALESTART", versions=[self.g30_pre], price=1000_00)
+        self._add(p, version=self.g30_pre)
+        SaleEntry.objects.create(product=p, sale_price=700_00)
+        self._add(p, version=self.g30_pre)
+        item = CartItem.objects.get()
+        self.assertEqual((item.qty, item.price_seen), (2, 1000_00))
+        self._checkout(key="sale-no")
+        self.assertFalse(Order.objects.exists())
+        self._checkout(key="sale-yes", accept_prices="on")
+        self.assertEqual(Order.objects.get().items_total, 700_00 * 2)
+
+    def test_repeat_add_keeps_baseline_when_sale_ends(self):
+        from catalog.models import SaleEntry
+
+        p = self.product("SALEEND", versions=[self.g30_pre], price=1000_00)
+        sale = SaleEntry.objects.create(product=p, sale_price=700_00)
+        self._add(p, version=self.g30_pre)
+        self.assertEqual(CartItem.objects.get().price_seen, 700_00)
+        sale.is_published = False
+        sale.save()
+        self._add(p, version=self.g30_pre)
+        item = CartItem.objects.get()
+        self.assertEqual((item.qty, item.price_seen), (2, 700_00))
+        self._checkout(key="end-no")
+        self.assertFalse(Order.objects.exists())
+        self._checkout(key="end-yes", accept_prices="on")
+        self.assertEqual(Order.objects.get().items_total, 1000_00 * 2)
+
+    def test_cart_qty_update_does_not_accept_a_new_price(self):
+        p = self.product("QTY", versions=[self.g30_pre], price=1000_00)
+        self._add(p, version=self.g30_pre)
+        item = CartItem.objects.get()
+        Product.objects.filter(pk=p.pk).update(price=1500_00)
+        self.client.post(reverse("cart_update", args=[item.pk]), {"qty": 4})
+        item.refresh_from_db()
+        self.assertEqual((item.qty, item.price_seen), (4, 1000_00))
+        self._checkout()
+        self.assertFalse(Order.objects.exists())
 
     def test_zero_price_cannot_be_bought(self):
         p = self.product("NOPRICE", versions=[self.g30_pre], price=None)

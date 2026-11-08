@@ -37,9 +37,9 @@ def add_item(request, product, qty, version=None):
         cart=cart, product=product, version=version, defaults={"qty": qty, "price_seen": product.current_price()}
     )
     if not created:
+        # Повторное «В корзину» не согласие с новой ценой: базой остаётся цена первого добавления.
         item.qty += qty
-        item.price_seen = product.current_price()
-        item.save()
+        item.save(update_fields=["qty"])
     cart.save()
     return item
 
