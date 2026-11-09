@@ -5,14 +5,15 @@
 {% block canonical %}<link rel="canonical" href="{{ canonical }}">{% endblock %}
 {% block content %}
 <nav class="breadcrumbs"><a href="{% url 'home' %}">Главная</a> / {% if category %}<a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}">{% if section == 'bodykit' %}Боди кит{% else %}Запчасти{% endif %}</a> / {% endif %}<span>{{ title }}</span></nav>
-<div class="row between" style="align-items:flex-end;margin-bottom:16px">
+<header class="page-head">
+  <p class="eyebrow">{% if is_sale %}Распродажа{% elif is_search %}Поиск{% elif section == 'bodykit' %}Боди кит{% else %}Каталог{% endif %}</p>
   <div>
     <h1>{{ title }}</h1>
     {% if is_sale %}<p class="muted" style="margin:0">Подборку формирует магазин. Режим продажи товара сохраняется: в наличии или под заказ.</p>{% endif %}
     {% if section == 'bodykit' %}<p class="muted" style="margin:0">Все комплекты — под заказ. Состав, совместимость и ориентир срока — в карточке; итог подтверждает менеджер.</p>{% endif %}
     {% if is_search and q %}<p class="muted" style="margin:0">По запросу «{{ q }}»</p>{% endif %}
   </div>
-</div>
+</header>
 
 <div class="split">
   <aside class="filters">

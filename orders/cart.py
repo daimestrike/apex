@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import List, Optional
 
-from catalog.models import Publication, SaleMode
+from catalog.models import ProductDependency, Publication, SaleMode
 from catalog.services import compat_for
 from cars.selection import CarSelection
 from core.services import DeliveryQuote, percent_of, quote_delivery
@@ -29,17 +29,33 @@ def cart_count(request) -> int:
     return sum(CartItem.objects.filter(cart_id=cart_id).values_list("qty", flat=True))
 
 
+def fit_qty(product, qty):
+    """Сколько штук можно держать в корзине: не больше остатка и не больше 99."""
+    qty = max(0, min(int(qty), 99))
+    if product.sale_mode == SaleMode.IN_STOCK:
+        qty = min(qty, product.available_qty)
+    return qty
+
+
 def add_item(request, product, qty, version=None):
     if qty < 1:
         raise ValueError("Количество должно быть положительным")
     cart = get_cart(request, create=True)
     item, created = CartItem.objects.get_or_create(
-        cart=cart, product=product, version=version, defaults={"qty": qty, "price_seen": product.current_price()}
+        cart=cart, product=product, version=version, defaults={"qty": 0, "price_seen": product.current_price()}
     )
-    if not created:
-        item.qty += qty
-        item.price_seen = product.current_price()
-        item.save()
+    wanted = item.qty + qty
+    item.qty = fit_qty(product, wanted)
+    item.price_seen = product.current_price()
+    item._short = max(wanted - item.qty, 0)
+    if item.qty < 1:
+        if not created:
+            item.delete()
+        else:
+            item.delete()
+        cart.save()
+        return None
+    item.save()
     cart.save()
     return item
 
@@ -90,6 +106,7 @@ class Line:
     compat: Optional[dict]
     warnings: List[str] = field(default_factory=list)
     blockers: List[str] = field(default_factory=list)
+    missing: list = field(default_factory=list)
     price_changed: bool = False
 
     @property
@@ -173,12 +190,25 @@ def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, met
                 line.warnings.append(f"Под заказ, ориентир срока: {product.lead_time}. Срок подтвердит менеджер.")
             for req in product.requirement_list:
                 line.warnings.append(f"Внимание: {req}")
-            if line.compat and line.compat["status"] not in ("confirmed", "universal"):
+            if line.compat and line.compat["status"] == "not_fit":
+                line.warnings.append("Не подходит к выбранной машине — менеджер не подтвердит заказ с этой деталью")
+            elif line.compat and line.compat["status"] not in ("confirmed", "universal"):
                 line.warnings.append("Совместимость с вашей машиной проверит менеджер до оплаты")
             current = product.current_price()
             if item.price_seen is not None and current is not None and current != item.price_seen:
                 line.price_changed = True
             lines.append(line)
+        in_cart = {line.product.pk for line in lines}
+        deps = ProductDependency.objects.filter(
+            product_id__in=in_cart, kind=ProductDependency.Kind.REQUIRED,
+            depends_on__publication=Publication.PUBLISHED,
+        ).select_related("depends_on")
+        missing_by_product = {}
+        for dep in deps:
+            if dep.depends_on_id not in in_cart and dep.depends_on.has_price:
+                missing_by_product.setdefault(dep.product_id, []).append(dep)
+        for line in lines:
+            line.missing = missing_by_product.get(line.product.pk, [])
     quote = None
     if method:
         quote = quote_delivery(city, method, [(line.product, line.qty) for line in lines])

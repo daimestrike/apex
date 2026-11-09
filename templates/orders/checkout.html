@@ -2,7 +2,10 @@
 {% block title %}Оформление заказа — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1>Оформление заказа</h1>
+<header class="page-head">
+  <p class="eyebrow">Заказ</p>
+  <h1>Оформление</h1>
+</header>
 <form method="post" class="split right form" data-once novalidate>{% csrf_token %}
   {{ form.idempotency_key }}
   <div class="stack">
@@ -50,8 +53,14 @@
   </div>
   <aside class="card stack">
     <h2>Ваш заказ</h2>
-    <ul class="small" style="padding-left:18px;margin:0">
-      {% for line in summary.lines %}<li>{{ line.product.name }} × {{ line.qty }} — {{ line.total|rub }}{% for w in line.warnings %}<div class="muted">{{ w }}</div>{% endfor %}</li>{% endfor %}
+    <ul class="order-lines">
+      {% for line in summary.lines %}
+      <li>
+        {% with cover=line.product.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="">{% endif %}{% endwith %}
+        <span><b>{{ line.product.name }}</b><small>× {{ line.qty }}</small>{% for w in line.warnings %}<em>{{ w }}</em>{% endfor %}</span>
+        <b>{{ line.total|rub }}</b>
+      </li>
+      {% endfor %}
     </ul>
     {% include "includes/totals.html" %}
     {% if summary.price_changes %}

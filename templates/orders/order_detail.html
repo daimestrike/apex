@@ -3,10 +3,13 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
 {% if in_account %}<nav class="breadcrumbs"><a href="{% url 'account' %}">Кабинет</a> / <a href="{% url 'account_orders' %}">Заказы</a></nav>{% endif %}
-<div class="row between">
-  <h1>Заказ {{ order.number }}</h1>
-  <div class="row"><span class="status {{ order.status }}">{{ order.get_status_display }}</span><span class="status {{ order.payment_status }}">Оплата: {{ order.get_payment_status_display|lower }}</span><span class="status {{ order.delivery_status }}">Доставка: {{ order.get_delivery_status_display|lower }}</span></div>
-</div>
+<header class="page-head">
+  <p class="eyebrow">Заказ</p>
+  <div class="row between" style="align-items:flex-end">
+    <h1>{{ order.number }}</h1>
+    <div class="row"><span class="status {{ order.status }}">{{ order.get_status_display }}</span><span class="status {{ order.payment_status }}">Оплата: {{ order.get_payment_status_display|lower }}</span><span class="status {{ order.delivery_status }}">Доставка: {{ order.get_delivery_status_display|lower }}</span></div>
+  </div>
+</header>
 <div class="split right">
   <div class="stack">
     {% if order.status == 'new' or order.status == 'checking' %}
@@ -21,17 +24,20 @@
     {% if request.GET.payment == 'return' and order.payment_status != 'paid' %}
     <div class="notice warn">Мы ещё не получили подтверждение оплаты от платёжной системы. Статус обновится автоматически; если деньги списались — не платите повторно.</div>
     {% endif %}
-    <div class="card table-wrap">
-      <table class="data">
-        <thead><tr><th>Позиция</th><th class="num">Цена</th><th class="num">Кол-во</th><th class="num">Сумма</th></tr></thead>
-        <tbody>{% for item in items %}
-          <tr><td><b>{{ item.name }}</b><div class="small muted">{{ item.sku }} · {{ item.unit }} · {% if item.sale_mode == 'on_order' %}под заказ{% if item.lead_time %}, {{ item.lead_time }}{% endif %}{% else %}в наличии{% endif %}</div>
-            {% for w in item.warning_list %}<div class="small" style="color:var(--warn)">{{ w }}</div>{% endfor %}
-            <div class="small">Совместимость: <span class="tag {{ item.compat_status|compat_class }}">{{ item.get_compat_status_display }}</span></div></td>
-            <td class="num">{{ item.unit_price|rub }}</td><td class="num">{{ item.qty }}</td><td class="num">{{ item.line_total|rub }}</td></tr>
-        {% endfor %}</tbody>
-      </table>
-    </div>
+    <div class="cart-lines">{% for item in items %}
+      <article class="cart-line">
+        <span class="cart-line__photo">{% if item.product and item.product.cover %}<img src="{{ item.product.cover.image.url }}" alt="">{% endif %}</span>
+        <div class="cart-line__body">
+          <b class="cart-line__name">{{ item.name }}</b>
+          <div class="small muted">{{ item.sku }} · {{ item.unit }} · {% if item.sale_mode == 'on_order' %}под заказ{% if item.lead_time %}, {{ item.lead_time }}{% endif %}{% else %}в наличии{% endif %}</div>
+          {% for w in item.warning_list %}<div class="small warn-text">{{ w }}</div>{% endfor %}
+          <div class="small">Совместимость: <span class="tag {{ item.compat_status|compat_class }}">{{ item.get_compat_status_display }}</span></div>
+        </div>
+        <div class="cart-line__price">{{ item.unit_price|rub }}</div>
+        <div class="cart-line__qty"><span class="qty-static">{{ item.qty }}</span></div>
+        <div class="cart-line__sum">{{ item.line_total|rub }}</div>
+      </article>
+    {% endfor %}</div>
     <div class="card"><h2>Получение</h2>
       <dl class="kv">
         <dt>Получатель</dt><dd>{{ order.name }}, {{ order.phone|phone }}{% if order.recipient %} (получит {{ order.recipient }}){% endif %}</dd>

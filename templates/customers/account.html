@@ -2,7 +2,7 @@
 {% block title %}Личный кабинет — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1>Личный кабинет</h1>
+<header class="page-head"><p class="eyebrow">Кабинет</p><h1>Личный кабинет</h1></header>
 <div class="split">
   {% include "customers/_nav.html" %}
   <div class="stack">
@@ -43,13 +43,13 @@
     <div class="card">
       <div class="row between"><h2>Адреса доставки</h2><a class="btn small secondary" href="{% url 'address_new' %}">Добавить адрес</a></div>
       {% for a in addresses %}
-        <div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>{{ a }}{% if a.recipient %} · {{ a.recipient }}{% endif %} {% if a.is_default %}<span class="tag ok">основной</span>{% endif %}</span><a class="small" href="{% url 'address_edit' a.pk %}">изменить</a></div>
+        <div class="addr"><span>{{ a }}{% if a.recipient %} · {{ a.recipient }}{% endif %} {% if a.is_default %}<span class="tag ok">основной</span>{% endif %}</span><a class="small" href="{% url 'address_edit' a.pk %}">изменить</a></div>
       {% empty %}<p class="muted">Адресов пока нет. Город и адрес можно указать и при оформлении заказа.</p>{% endfor %}
     </div>
-    <div class="card">
-      <div class="row between"><h2>Последние заказы</h2><a href="{% url 'account_orders' %}">Все заказы →</a></div>
+    <section>
+      <div class="row between"><h2>Последние заказы</h2><a href="{% url 'account_orders' %}">Все заказы</a></div>
       {% include "customers/_orders_table.html" %}
-    </div>
+    </section>
   </div>
 </div>
 {% endblock %}

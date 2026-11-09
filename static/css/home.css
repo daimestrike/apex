@@ -6,7 +6,7 @@
    Слева крупный простой текст и список разделов, внизу кнопки магазина;
    справа большое фото машины, под ним переключатель; снизу тонкая строка с условиями. */
 .ahero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: 1fr auto;
-  gap: 0 56px; min-height: clamp(600px, calc(100vh - 150px), 780px); padding: 44px 44px 0; color: var(--ink); overflow: hidden;
+  gap: 0 56px; min-height: clamp(520px, calc(100vh - 260px), 680px); padding: 44px 44px 0; color: var(--ink); overflow: hidden;
   background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
   border-radius: 36px; box-shadow: var(--glass-shadow); }
 .ahero--no-photo { grid-template-columns: minmax(0, 1fr); min-height: 0; }
@@ -331,7 +331,9 @@ main h1, main h2, main h3 { text-wrap: balance; }
 main p { text-wrap: pretty; }
 main .eyebrow { display: block; margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--eyebrow-ink); }
 main .eyebrow::before { content: none; }
-.section-title { margin: 96px 0 30px; }
+.section-title { margin: 72px 0 24px; }
+.home-shelf .section-title { margin-top: 36px; margin-bottom: 16px; }
+.home-shelf .chips { margin-bottom: 18px; }
 .section-title h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.06; letter-spacing: -.028em; font-weight: 600; }
 .section-title p.muted { margin-top: 12px; font-size: 17px; color: var(--ink-3); }
 .apicker h2 { text-wrap: wrap; font-size: clamp(34px, 3.8vw, 50px); line-height: 1.04; letter-spacing: -.03em; font-weight: 600; }

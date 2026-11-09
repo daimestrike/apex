@@ -1,7 +1,9 @@
 {% load apex %}
-{% if orders %}<div class="table-wrap"><table class="data">
-  <thead><tr><th>Номер</th><th>Дата</th><th>Статус</th><th>Оплата</th><th class="num">Сумма</th></tr></thead>
-  <tbody>{% for o in orders %}<tr><td><a href="{% url 'account_order' o.number %}">{{ o.number }}</a></td><td>{{ o.created|date:"d.m.Y" }}</td>
-    <td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></td>
-    <td class="num">{{ o.full_cost|rub }}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<p class="muted">Заказов пока нет.</p>{% endif %}
+{% if orders %}<div class="order-rows">{% for o in orders %}
+  <a class="order-row" href="{% url 'account_order' o.number %}">
+    <span><b>{{ o.number }}</b><small>{{ o.created|date:"d.m.Y" }}</small></span>
+    <span class="order-row__status"><span class="status {{ o.status }}">{{ o.get_status_display }}</span><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></span>
+    <b class="order-row__sum">{{ o.full_cost|rub }}</b>
+  </a>
+{% endfor %}</div>
+{% else %}<p class="muted">Заказов пока нет. Собранные детали появятся здесь после оформления.</p>{% endif %}

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
-{% block content %}<h1>{% if address %}Адрес{% else %}Новый адрес{% endif %}</h1>
+{% block content %}
+<header class="page-head"><p class="eyebrow">Кабинет</p><h1>{% if address %}Адрес{% else %}Новый адрес{% endif %}</h1></header>
 <div class="split">{% include "customers/_nav.html" %}
-<div class="card" style="max-width:560px"><form method="post" class="form">{% csrf_token %}{{ form.as_div }}
+<div class="card"><form method="post" class="form">{% csrf_token %}{{ form.as_div }}
 <div class="row"><button class="btn">Сохранить</button>{% if address %}<button class="btn secondary" name="delete" value="1" data-confirm="Удалить адрес?">Удалить</button>{% endif %}</div>
 <p class="small muted" style="margin-top:12px">Изменение адреса не меняет уже оформленные заказы.</p></form></div></div>{% endblock %}

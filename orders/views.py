@@ -5,6 +5,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -58,10 +59,18 @@ def cart_add(request, product_id):
         return redirect(product.get_absolute_url())
     selection = car_selection.from_request(request)
     version = selection.version if selection and selection.is_exact else None
-    cart_service.add_item(request, product, form.cleaned_data["qty"], version)
-    track(request, "add_to_cart", sku=product.sku, qty=form.cleaned_data["qty"])
-    messages.success(request, f"«{product.name}» в корзине")
-    return redirect(request.POST.get("next") or reverse("cart"))
+    item = cart_service.add_item(request, product, form.cleaned_data["qty"], version)
+    nxt = request.POST.get("next") or ""
+    target = nxt if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}) else reverse("cart")
+    if item is None:
+        messages.error(request, f"«{product.name}» сейчас нет в наличии")
+        return redirect(product.get_absolute_url())
+    track(request, "add_to_cart", sku=product.sku, qty=item.qty)
+    if item._short:
+        messages.warning(request, f"В корзине {item.qty} {product.get_unit_display()} «{product.name}» — больше нет на складе")
+    else:
+        messages.success(request, f"«{product.name}» в корзине")
+    return redirect(target)
 
 
 @require_POST
@@ -77,8 +86,15 @@ def cart_update(request, item_id):
     elif qty < 0 or qty > 99:
         messages.error(request, "Количество должно быть от 1 до 99")
     else:
-        item.qty = qty
-        item.save(update_fields=["qty"])
+        capped = cart_service.fit_qty(item.product, qty)
+        if capped < 1:
+            item.delete()
+            messages.error(request, f"«{item.product.name}» сейчас нет в наличии")
+        else:
+            if capped < qty:
+                messages.warning(request, f"Доступно только {capped} {item.product.get_unit_display()}")
+            item.qty = capped
+            item.save(update_fields=["qty"])
     return redirect("cart")
 
 
@@ -170,6 +186,10 @@ def _order_for_viewer(request, number):
     raise Http404
 
 
+def _order_items(order):
+    return order.items.select_related("product").prefetch_related("product__images")
+
+
 def order_detail(request, number):
     order = _order_for_viewer(request, number)
     if request.GET.get("payment") == "return":
@@ -177,8 +197,9 @@ def order_detail(request, number):
         for payment in order.payments.filter(status="pending"):
             reconcile(payment)
         order.refresh_from_db()
-    return render(request, "orders/order_detail.html", {"order": order, "items": order.items.all(),
-                                                        "online_payment": online_enabled()})
+    return render(request, "orders/order_detail.html", {
+        "order": order, "items": _order_items(order), "online_payment": online_enabled(),
+    })
 
 
 @require_POST

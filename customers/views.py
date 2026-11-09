@@ -195,7 +195,8 @@ def account_orders(request):
 @customer_required
 def account_order(request, number):
     order = get_object_or_404(Order, number=number, customer=request.customer)
-    return render(request, "orders/order_detail.html", {"order": order, "items": order.items.all(), "in_account": True})
+    items = order.items.select_related("product").prefetch_related("product__images")
+    return render(request, "orders/order_detail.html", {"order": order, "items": items, "in_account": True})
 
 
 @customer_required
@@ -286,7 +287,12 @@ def project_to_cart(request, pk):
             if not garage_service.fits(car, product) or not product.has_price:
                 skipped.append(product.name)
                 continue
-            add_to_cart(request, product, item.qty, car.version)
+            added = add_to_cart(request, product, item.qty, car.version)
+            if added is None:
+                skipped.append(product.name)
+                continue
+            if added._short:
+                messages.info(request, f"«{product.name}»: в корзине {added.qty}, больше нет на складе")
             item.delete()
             moved += 1
     car_selection.store(request, garage_service.selection_for(car))
