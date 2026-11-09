@@ -254,6 +254,16 @@
       });
     }
     // CRM: точки зон на реальном фото кузова — выбрать зону и щёлкнуть по фото.
+    var header = document.querySelector(".header");
+    if (header) {
+      var scrolled = false;
+      var onScroll = function () {
+        var next = window.scrollY > 8;
+        if (next !== scrolled) { scrolled = next; header.classList.toggle("is-scrolled", next); }
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+    }
     document.querySelectorAll("[data-spot-editor]").forEach(initSpotEditor);
     document.querySelectorAll("[data-confirm]").forEach(function (el) {
       el.addEventListener("click", function (e) { if (!confirm(el.dataset.confirm)) e.preventDefault(); });

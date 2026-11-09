@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static apex %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/">{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=5">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=6">{% endblock %}
 {% block scripts %}<script src="{% static 'js/home.js' %}?v=5"></script>{% endblock %}
 {% block content %}
 {% if selection %}
@@ -16,7 +16,8 @@
       <a href="{% url 'bodykit' %}">Боди кит <span aria-hidden="true">→</span></a>
     </nav>
     <div class="ahero__cta">
-      <a class="btn btn-arrow" href="#picker">Подобрать детали <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+      <a class="btn btn-arrow" href="#shop">Смотреть детали <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+      <a class="ahero__help" href="#picker">Подобрать по машине</a>
       <a class="ahero__help" href="{% url 'lead_form' %}?kind=selection">Помощь с подбором</a>
     </div>
   </div>
@@ -47,7 +48,26 @@
     <li>Доставка по всей России</li>
   </ul>
 </section>
+{% endif %}
 
+<section class="home-shelf" id="shop" aria-labelledby="shop-title">
+  <div class="section-title">
+    <div><p class="eyebrow">Витрина</p><h2 id="shop-title">{% if selection %}Детали для вашей машины{% else %}Детали в продаже{% endif %}</h2></div>
+    <a class="link-more" href="{% url 'parts' %}">Весь каталог</a>
+  </div>
+  <div class="chips">
+    {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+    {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
+    {% if showcase.categories %}{% for c, n, url in showcase.categories %}<a class="chip" href="{{ url }}">{{ c.name }} <span class="chip-n">{{ n }}</span></a>{% endfor %}{% endif %}
+  </div>
+  {% if picks %}<div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>{% endif %}
+  {% if sale_products %}
+  <div class="section-title"><div><p class="eyebrow">Специальная цена</p><h2>Распродажа</h2></div><a class="link-more" href="{% url 'sale' %}">Все предложения</a></div>
+  <div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
+  {% endif %}
+</section>
+
+{% if not selection %}
 <section class="apicker" id="picker">
   <div class="apicker__text">
     <p class="eyebrow">Ваш следующий шаг</p>
@@ -100,29 +120,6 @@
   <a href="{% url 'partners' %}"><strong>Сотрудничество</strong><span>Для магазинов, сервисов и студий</span></a>
   <a href="{% url 'about' %}"><strong>О компании</strong><span>Контакты, реквизиты, как мы работаем</span></a>
 </nav>
-
-{% if showcase.categories %}
-<div class="section-title"><div><p class="eyebrow">Для вашего кузова</p><h2>Что есть для этой машины</h2></div></div>
-<div class="chips">
-  {% for c, n, url in showcase.categories %}<a class="chip" href="{{ url }}">{{ c.name }} <span class="chip-n">{{ n }}</span></a>{% endfor %}
-</div>
-{% endif %}
-
-{% if picks %}
-<div class="section-title"><div><p class="eyebrow">Выбор магазина</p><h2>Популярное</h2></div><a class="link-more" href="{% url 'parts' %}">Весь каталог</a></div>
-<div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>
-{% endif %}
-
-<div class="section-title"><div><p class="eyebrow">Каталог</p><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div></div>
-<div class="chips">
-  {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
-  {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
-</div>
-
-{% if sale_products %}
-<div class="section-title"><div><p class="eyebrow">Специальная цена</p><h2>Распродажа</h2></div><a class="link-more" href="{% url 'sale' %}">Все предложения</a></div>
-<div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
-{% endif %}
 
 <section class="howto" aria-labelledby="howto-title">
   <div class="section-title"><div><p class="eyebrow">Без сюрпризов</p><h2 id="howto-title">Как мы работаем</h2></div></div>
