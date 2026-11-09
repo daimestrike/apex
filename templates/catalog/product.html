@@ -86,7 +86,12 @@
       {% endif %}
       {% if required %}
       <div class="notice warn" style="margin:12px 0"><b>Обязательно понадобится:</b>
-        <ul>{% for d in required %}<li><a href="{{ d.depends_on.get_absolute_url }}">{{ d.depends_on.name }}</a>{% if d.qty > 1 %} × {{ d.qty }}{% endif %}{% if d.reason %} — {{ d.reason }}{% endif %}</li>{% endfor %}</ul></div>
+        <ul class="need-list">{% for d in required %}
+          <li><span><a href="{{ d.depends_on.get_absolute_url }}">{{ d.depends_on.name }}</a>{% if d.qty > 1 %} × {{ d.qty }}{% endif %}{% if d.reason %} <span class="muted">— {{ d.reason }}</span>{% endif %}</span>
+            {% if d.depends_on.has_price %}<form method="post" action="{% url 'cart_add' d.depends_on.pk %}">{% csrf_token %}
+              <input type="hidden" name="qty" value="{{ d.qty }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button class="btn small">Добавить</button></form>{% endif %}
+          </li>{% endfor %}</ul></div>
       {% endif %}
 
       {% if compat and compat.status != 'confirmed' and compat.status != 'universal' and not preview %}

@@ -518,6 +518,38 @@ class OrderFlowTests(Base):
         self.assertFalse(quote.is_final)
         self.assertEqual(quote.to_shop, 0)  # платится перевозчику, а не магазину
 
+    def test_stock_caps_cart_quantity(self):
+        from orders.models import CartItem
+
+        p = self.product("CAP", versions=[self.g30_pre], stock=2)
+        added = self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 5}, follow=True)
+        item = CartItem.objects.get()
+        self.assertEqual(item.qty, 2)
+        self.assertContains(added, "больше нет на складе")
+        self.client.post(reverse("cart_update", args=[item.pk]), {"qty": 9})
+        item.refresh_from_db()
+        self.assertEqual(item.qty, 2)
+        gone = self.product("ZERO", versions=[self.g30_pre], stock=0)
+        resp = self.client.post(reverse("cart_add", args=[gone.pk]), {"qty": 1})
+        self.assertRedirects(resp, gone.get_absolute_url())
+        self.assertFalse(CartItem.objects.filter(product=gone).exists())
+
+    def test_cart_offers_required_companion(self):
+        from catalog.models import ProductDependency
+
+        lights = self.product("OPT", versions=[self.g30_pre])
+        bumper = self.product("BMP", versions=[self.g30_pre])
+        bumper.name = "Передний бампер"
+        bumper.save(update_fields=["name"])
+        ProductDependency.objects.create(product=lights, depends_on=bumper, kind=ProductDependency.Kind.REQUIRED, reason="крепление")
+        self.client.post(reverse("cart_add", args=[lights.pk]), {"qty": 1})
+        cart = self.client.get(reverse("cart"))
+        self.assertContains(cart, "Передний бампер")
+        self.assertContains(cart, "Добавить")
+        self.client.post(reverse("cart_add", args=[bumper.pk]), {"qty": 1})
+        cart = self.client.get(reverse("cart"))
+        self.assertNotContains(cart, "Нужна «Передний бампер»")
+
     def test_incompatible_item_creates_lead(self):
         from crm.models import Lead
 
