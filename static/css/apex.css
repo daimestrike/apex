@@ -938,8 +938,46 @@ select { background-color: rgba(255, 255, 255, .78); border-color: rgba(20, 22, 
 .footer p, .footer .small, .footer li { color: rgba(255, 255, 255, .66); }
 .carpick__item.active { box-shadow: inset 0 0 0 2px var(--brand), var(--glass-shadow); }
 .carpick__item.add { background: transparent; }
+.page-head { margin: 4px 0 22px; }
+.page-head h1 { margin: 0; letter-spacing: -.035em; }
+.page-head .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #b9420f; }
+.page-head .eyebrow::before { content: ""; width: 4px; height: 12px; background: var(--brand); transform: skewX(-18deg); }
+.narrow { max-width: 480px; margin: 8px auto; padding: 32px 28px 28px; }
+.narrow h1 { font-size: clamp(32px, 4vw, 40px); letter-spacing: -.035em; }
+.cart-empty { text-align: center; padding: 48px 28px; }
+.cart-empty p { max-width: 460px; margin: 0 auto 18px; color: var(--ink-2); }
+.cart-lines { display: grid; gap: 12px; }
+.cart-line { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto auto auto; gap: 16px 18px; align-items: center;
+  padding: 12px; border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+.cart-line__photo { display: block; width: 120px; height: 90px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 110%, rgba(210, 214, 224, .75), transparent 68%), linear-gradient(180deg, rgba(255, 255, 255, .75), rgba(236, 237, 242, .9)); }
+.cart-line__photo img { width: 100%; height: 100%; object-fit: cover; }
+.cart-line__name { color: var(--ink); font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.cart-line__name:hover { text-decoration: none; }
+.cart-line__price, .cart-line__sum { font-weight: 600; letter-spacing: -.03em; white-space: nowrap; }
+.cart-line__price span, .cart-line__sum { display: block; }
+.cart-line__price { color: var(--ink-2); font-weight: 500; }
+.cart-line__price span { font-size: 12px; color: var(--ok); font-weight: 600; }
+.cart-line__qty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cart-line__remove { border: 0; background: none; padding: 0; color: var(--ink-3); font: 13px var(--font); cursor: pointer; }
+.cart-line__remove:hover { color: var(--bad); }
+.cart-sum { position: sticky; top: 88px; }
+.order-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.order-lines li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.order-lines img { width: 56px; height: 42px; object-fit: cover; border-radius: 10px; background: rgba(255, 255, 255, .6); }
+.order-lines b { display: block; font-weight: 600; letter-spacing: -.02em; }
+.order-lines small, .order-lines em { display: block; color: var(--ink-3); font-style: normal; font-size: 12px; }
+.gallery .main { padding: 12px; background: var(--glass); box-shadow: var(--glass-shadow); }
+.gallery .main img { border-radius: 18px; }
 .home-shelf > .section-title:first-child { margin-top: 28px; }
 .home-shelf .grid + .section-title { margin-top: 36px; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root { --glass: rgba(255, 255, 255, .94); --glass-hi: #fff; }
+}
+@media (max-width: 860px) {
+  .cart-line { grid-template-columns: 88px minmax(0, 1fr); }
+  .cart-line__photo { width: 88px; height: 66px; }
+  .cart-line__price { display: none; }
+  .cart-line__qty, .cart-line__sum { grid-column: 2; }
+  .cart-sum { position: static; }
 }

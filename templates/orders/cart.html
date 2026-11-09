@@ -2,44 +2,41 @@
 {% block title %}Корзина — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<h1>Корзина</h1>
+<header class="page-head">
+  <p class="eyebrow">Заказ</p>
+  <h1>Корзина</h1>
+</header>
 {% if summary.is_empty %}
-  <div class="card empty"><p>В корзине пока пусто.</p><a class="btn" href="{% url 'parts' %}">В каталог</a></div>
-{% else %}
-<div class="split right">
-  <div class="card table-wrap">
-    <table class="data">
-      <thead><tr><th>Товар</th><th class="num">Цена</th><th>Кол-во</th><th class="num">Сумма</th></tr></thead>
-      <tbody>
-      {% for line in summary.lines %}
-        <tr>
-          <td>
-            <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
-              {% with cover=line.product.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="" style="width:72px;height:54px;object-fit:cover;border-radius:6px">{% endif %}{% endwith %}
-              <div>
-                <a href="{{ line.product.get_absolute_url }}"><b>{{ line.product.name }}</b></a>
-                <div class="small muted">{{ line.product.sku }} · {{ line.product.get_unit_display }} · {{ line.product.get_sale_mode_display }}</div>
-                {% if line.item.version %}<div class="small">Для: {{ line.item.version.full_name }} {% if line.compat %}<span class="tag {{ line.compat.status|compat_class }}">{% if line.compat.status == 'confirmed' %}подходит{% elif line.compat.status == 'universal' %}универсальный{% else %}проверит менеджер{% endif %}</span>{% endif %}</div>{% endif %}
-                {% for w in line.warnings %}<div class="small" style="color:var(--warn)">{{ w }}</div>{% endfor %}
-                {% for b in line.blockers %}<div class="small" style="color:var(--bad);font-weight:600">{{ b }}</div>{% endfor %}
-                {% if line.price_changed %}<div class="small" style="color:var(--bad);font-weight:600">Цена изменилась: было {{ line.item.price_seen|rub }}</div>{% endif %}
-              </div>
-            </div>
-          </td>
-          <td class="num">{{ line.priced.unit_price|rub }}{% if line.priced.discount_percent %}<div class="small muted">−{{ line.priced.discount_percent|floatformat:"-2" }}%</div>{% endif %}</td>
-          <td>
-            <form method="post" action="{% url 'cart_update' line.item.pk %}" class="inline-form">{% csrf_token %}
-              <input class="qty" type="number" name="qty" min="0" max="99" value="{{ line.qty }}" data-autosubmit aria-label="Количество">
-              <button class="btn ghost small" name="remove" value="1" title="Удалить">✕</button>
-            </form>
-          </td>
-          <td class="num"><b>{{ line.total|rub }}</b></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
+  <div class="card empty cart-empty">
+    <p>В корзине пока пусто. В каталоге — оптика, аэродинамика и обвесы с ценой и проверкой по кузову.</p>
+    <a class="btn" href="{% url 'parts' %}">В каталог</a>
   </div>
-  <aside class="card stack">
+{% else %}
+<div class="split right cart-layout">
+  <div class="cart-lines">
+    {% for line in summary.lines %}
+    <article class="cart-line">
+      <a class="cart-line__photo" href="{{ line.product.get_absolute_url }}">
+        {% with cover=line.product.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="">{% endif %}{% endwith %}
+      </a>
+      <div class="cart-line__body">
+        <a class="cart-line__name" href="{{ line.product.get_absolute_url }}">{{ line.product.name }}</a>
+        <div class="small muted">{{ line.product.sku }} · {{ line.product.get_unit_display }} · {{ line.product.get_sale_mode_display }}</div>
+        {% if line.item.version %}<div class="small">Для: {{ line.item.version.full_name }} {% if line.compat %}<span class="tag {{ line.compat.status|compat_class }}">{% if line.compat.status == 'confirmed' %}подходит{% elif line.compat.status == 'universal' %}универсальный{% elif line.compat.status == 'not_fit' %}не подходит{% else %}проверит менеджер{% endif %}</span>{% endif %}</div>{% endif %}
+        {% for w in line.warnings %}<div class="small warn-text">{{ w }}</div>{% endfor %}
+        {% for b in line.blockers %}<div class="small" style="color:var(--bad);font-weight:600">{{ b }}</div>{% endfor %}
+        {% if line.price_changed %}<div class="small" style="color:var(--bad);font-weight:600">Цена изменилась: было {{ line.item.price_seen|rub }}</div>{% endif %}
+      </div>
+      <div class="cart-line__price">{{ line.priced.unit_price|rub }}{% if line.priced.discount_percent %}<span>−{{ line.priced.discount_percent|floatformat:"-2" }}%</span>{% endif %}</div>
+      <form method="post" action="{% url 'cart_update' line.item.pk %}" class="cart-line__qty">{% csrf_token %}
+        <input class="qty" type="number" name="qty" min="0" max="99" value="{{ line.qty }}" data-autosubmit aria-label="Количество {{ line.product.name }}">
+        <button class="cart-line__remove" name="remove" value="1">Удалить</button>
+      </form>
+      <div class="cart-line__sum">{{ line.total|rub }}</div>
+    </article>
+    {% endfor %}
+  </div>
+  <aside class="card stack cart-sum">
     <h2>Итого</h2>
     <form method="get" class="stack">
       <div><label>Город</label>
