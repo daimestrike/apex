@@ -1,44 +1,50 @@
-{% extends "base.html" %}{% load apex %}
+{% extends "base.html" %}{% load static apex %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=5">{% endblock %}
+{% block scripts %}<script src="{% static 'js/home.js' %}?v=5"></script>{% endblock %}
 {% block content %}
 {% if selection %}
 {% include "includes/car_hero.html" %}
 {% else %}
 <section class="ahero{% if not hero_versions %} ahero--no-photo{% endif %}" aria-labelledby="landing-title" data-hero>
   <div class="ahero__copy">
-    <p class="ahero__eyebrow"><span aria-hidden="true"></span>{{ shop.company_name }} / тюнинг под ваш кузов</p>
-    <h1 id="landing-title">Ваша машина.<br><span>Ваш характер.</span></h1>
-    <p class="ahero__lead">Оптика, аэродинамика и обвесы под ваш кузов. Создайте новый образ автомобиля — проверим совместимость до оплаты.</p>
+    <p class="ahero__eyebrow"><span aria-hidden="true"></span>{{ shop.company_name }} · тюнинг под ваш кузов</p>
+    <h1 id="landing-title"><span class="ln"><span>Ваша машина.</span></span><span class="ln"><span class="ahero__accent">Ваш характер.</span></span></h1>
+    <p class="ahero__lead">Оптика, аэродинамика и обвесы, подобранные под ваш кузов. Совместимость проверим до оплаты.</p>
+    <nav class="ahero__menu" aria-label="Популярные разделы">
+      {% for c in categories|slice:":5" %}<a href="{{ c.get_absolute_url }}">{{ c.name }} <span aria-hidden="true">→</span></a>{% endfor %}
+      <a href="{% url 'bodykit' %}">Боди кит <span aria-hidden="true">→</span></a>
+    </nav>
     <div class="ahero__cta">
-      <a class="btn" href="#picker">Подобрать детали <span aria-hidden="true">↗</span></a>
-      <a class="ahero__help" href="{% url 'lead_form' %}?kind=selection">Помощь с подбором <span aria-hidden="true">→</span></a>
+      <a class="btn btn-arrow" href="#picker">Подобрать детали <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
+      <a class="ahero__help" href="{% url 'lead_form' %}?kind=selection">Помощь с подбором</a>
     </div>
-    <p class="ahero__note">Начните с марки, кузова и рестайлинга.<br>Дальше — только детали под ваш автомобиль.</p>
   </div>
   {% if hero_versions %}
   <div class="ahero__media">
-    <p class="ahero__media-label">В каталоге APEX <span>Подбор под конкретный кузов</span></p>
-    {% for version in hero_versions %}
-    <figure class="ahero__panel" id="hero-car-{{ version.pk }}" data-hero-panel{% if not forloop.first %} hidden{% endif %}>
-      <img class="ahero__photo" src="{{ version.photo.url }}" alt="{{ version.full_name }}" width="1600" height="1000" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
-      <figcaption class="ahero__caption">
-        <div><strong>{{ version.body.model }}</strong><span>{{ version.body.code }} · {{ version.get_restyling_display }}{% if version.years %} · {{ version.years }}{% endif %}</span></div>
-        <a href="{% url 'select_car' %}?ver={{ version.pk }}" aria-label="Подобрать детали для {{ version.full_name }}">Детали <span aria-hidden="true">↗</span></a>
-      </figcaption>
-      {% if version.photo_credit %}<p class="ahero__credit">{% if version.photo_url %}<a href="{{ version.photo_url }}" target="_blank" rel="noopener">{{ version.photo_credit }}</a>{% else %}{{ version.photo_credit }}{% endif %}</p>{% endif %}
-    </figure>
-    {% endfor %}
+    <div class="ahero__frame">
+      {% for version in hero_versions %}
+      <figure class="ahero__panel" id="hero-car-{{ version.pk }}" data-hero-panel{% if not forloop.first %} hidden{% endif %}>
+        <img class="ahero__photo" src="{{ version.photo.url }}" alt="{{ version.full_name }}" width="1600" height="1000" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
+        <figcaption class="ahero__caption">
+          <div><strong>{{ version.body.model }}</strong><span>{{ version.body.code }} · {{ version.get_restyling_display }}{% if version.years %} · {{ version.years }}{% endif %}</span></div>
+          <a href="{% url 'select_car' %}?ver={{ version.pk }}" aria-label="Подобрать детали для {{ version.full_name }}">Детали <span aria-hidden="true">↗</span></a>
+        </figcaption>
+        {% if version.photo_credit %}<p class="ahero__credit">{% if version.photo_url %}<a href="{{ version.photo_url }}" target="_blank" rel="noopener">{{ version.photo_credit }}</a>{% else %}{{ version.photo_credit }}{% endif %}</p>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
     {% if hero_versions|length > 1 %}
     <div class="ahero__switcher" aria-label="Показать автомобиль" data-hero-controls hidden>
-      {% for version in hero_versions %}<button type="button" aria-controls="hero-car-{{ version.pk }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ version.body.model.brand.name }} <span>{{ version.body.code }}</span></button>{% endfor %}
+      {% for version in hero_versions %}<button type="button" aria-controls="hero-car-{{ version.pk }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">{{ version.body.model.brand.name }} <span>{{ version.body.code }}</span><i class="ahero__bar" aria-hidden="true"></i></button>{% endfor %}
     </div>
     {% endif %}
   </div>
   {% endif %}
   <ul class="ahero__benefits">
-    <li><span aria-hidden="true">01</span> Подбор по кузову и рестайлингу</li>
-    <li><span aria-hidden="true">02</span> Проверка до оплаты</li>
-    <li><span aria-hidden="true">03</span> Доставка по России</li>
+    <li>Подбор по кузову и рестайлингу</li>
+    <li>Проверка совместимости до оплаты</li>
+    <li>Доставка по всей России</li>
   </ul>
 </section>
 
@@ -47,6 +53,8 @@
     <p class="eyebrow">Ваш следующий шаг</p>
     <h2>Какая у вас машина?</h2>
     <p class="muted">Укажите автомобиль — соберём каталог под него. Не уверены в версии? Поможем проверить.</p>
+    <div class="apicker__progress" aria-hidden="true"><span></span></div>
+    <p class="apicker__state" data-pick-state aria-live="polite">Начните с марки</p>
     {% if garage_cars %}
     <p class="small muted" style="margin-bottom:8px">Или выберите из гаража:</p>
     <div class="seg">{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=home">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
@@ -60,7 +68,7 @@
 {% if landing.bodies %}
 <section class="bodies" aria-labelledby="bodies-title">
   <div class="section-title">
-    <div><h2 id="bodies-title">Кузова, под которые уже есть детали</h2>
+    <div><p class="eyebrow">Справочник кузовов</p><h2 id="bodies-title">Кузова, под которые уже есть детали</h2>
       <p class="muted">{{ landing.total_bodies }} {{ landing.total_bodies|plural:"кузов,кузова,кузовов" }} в справочнике — выберите свой или найдите его выше</p></div>
     <a class="link-more" href="#picker">Другая машина</a>
   </div>
@@ -77,8 +85,9 @@
 </section>
 {% endif %}
 {% if landing.brands %}
+<div class="ticker" aria-hidden="true"><div class="ticker__track">{% for i in "1234" %}{% for b in landing.brands %}<span>{{ b.name }}</span>{% endfor %}{% endfor %}</div></div>
 <section class="brands" aria-labelledby="brands-title">
-  <div class="section-title"><h2 id="brands-title">Марки</h2></div>
+  <div class="section-title"><div><p class="eyebrow">Подбор по марке</p><h2 id="brands-title">Марки</h2></div></div>
   <div class="chips">{% for b in landing.brands %}<a class="chip{% if not b.parts %} empty{% endif %}" href="{% url 'select_car' %}?brand={{ b.slug }}">{{ b.name }}{% if b.parts %} <span class="chip-n">{{ b.parts }}</span>{% endif %}</a>{% endfor %}</div>
 </section>
 {% endif %}
@@ -93,30 +102,30 @@
 </nav>
 
 {% if showcase.categories %}
-<div class="section-title"><h2>Что есть для этой машины</h2></div>
+<div class="section-title"><div><p class="eyebrow">Для вашего кузова</p><h2>Что есть для этой машины</h2></div></div>
 <div class="chips">
   {% for c, n, url in showcase.categories %}<a class="chip" href="{{ url }}">{{ c.name }} <span class="chip-n">{{ n }}</span></a>{% endfor %}
 </div>
 {% endif %}
 
 {% if picks %}
-<div class="section-title"><h2>Популярное</h2><a href="{% url 'parts' %}">Весь каталог →</a></div>
+<div class="section-title"><div><p class="eyebrow">Выбор магазина</p><h2>Популярное</h2></div><a class="link-more" href="{% url 'parts' %}">Весь каталог</a></div>
 <div class="grid products">{% for p in picks %}{% include "includes/product_card.html" %}{% endfor %}</div>
 {% endif %}
 
-<div class="section-title"><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div>
+<div class="section-title"><div><p class="eyebrow">Каталог</p><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div></div>
 <div class="chips">
   {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
   {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
 </div>
 
 {% if sale_products %}
-<div class="section-title"><h2>Распродажа</h2><a href="{% url 'sale' %}">Все предложения →</a></div>
+<div class="section-title"><div><p class="eyebrow">Специальная цена</p><h2>Распродажа</h2></div><a class="link-more" href="{% url 'sale' %}">Все предложения</a></div>
 <div class="grid products">{% for p in sale_products %}{% include "includes/product_card.html" %}{% endfor %}</div>
 {% endif %}
 
 <section class="howto" aria-labelledby="howto-title">
-  <div class="section-title"><h2 id="howto-title">Как мы работаем</h2></div>
+  <div class="section-title"><div><p class="eyebrow">Без сюрпризов</p><h2 id="howto-title">Как мы работаем</h2></div></div>
   <ol class="howto__steps">
     <li><span aria-hidden="true">1</span><h3>Укажите машину</h3><p>Марка, кузов и рестайлинг — или машина из гаража. В каталоге останутся только детали, которые на неё встают.</p></li>
     <li><span aria-hidden="true">2</span><h3>Проверим до оплаты</h3><p>У каждой детали — привязка к кузову. Если данных не хватает, менеджер проверит по VIN или фото и подтвердит заказ.</p></li>
@@ -130,7 +139,7 @@
     <p>Подберём под заказ: напишите машину и что хотите изменить — ответим с ценой и сроком. Сохраните машину в гараж, и мы сообщим о новинках именно для неё.</p>
   </div>
   <div class="cta-band__actions">
-    <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор</a>
+    <a class="btn btn-arrow" href="{% url 'lead_form' %}?kind=selection">Запросить подбор <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></a>
     <a class="ahero__help" href="{% url 'garage' %}">Мой гараж <span aria-hidden="true">→</span></a>
   </div>
 </section>
