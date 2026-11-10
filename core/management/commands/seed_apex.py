@@ -15,7 +15,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from cars.models import Body, BodyVersion, Brand, CarModel, Restyling
+from cars.models import Body, BodyVersion, Brand, CarModel, Restyling, find_body
 from catalog.models import (
     Category, Compatibility, Manufacturer, Product, ProductDependency, ProductImage, Publication, SaleEntry,
     SearchSynonym, Section, Slot,
@@ -289,8 +289,9 @@ class Command(BaseCommand):
             brand = Brand.objects.get(name=brand_name)
             model, _ = CarModel.objects.get_or_create(brand=brand, name=model_name,
                                                       defaults={"aliases": MODEL_ALIASES.get(model_name, "")})
-            body, _ = Body.objects.get_or_create(model=model, code=code, defaults={
-                "title": title, "year_from": years[0], "year_to": years[1]})
+            # Кузов мог завести data-миграция справочника под другим составным кодом («F10 / F11» вместо «F10»).
+            body = find_body(model, code) or Body.objects.create(
+                model=model, code=code, title=title, year_from=years[0], year_to=years[1])
             for restyling, (y_from, y_to), color in rests:
                 parts = [brand_name.split()[0], model_name] + ([code] if code != model_name else []) + [restyling]
                 vcode = make_slug("-".join(parts))

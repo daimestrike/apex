@@ -38,6 +38,20 @@ def png(name="p.png"):
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
+def clear_reference_data():
+    BodyVersion.objects.all().delete()
+    Body.objects.all().delete()
+    CarModel.objects.all().delete()
+    Brand.objects.all().delete()
+    Category.objects.all().delete()
+
+
+def data_migration(name):
+    import importlib
+
+    return importlib.import_module(name)
+
+
 @override_settings(MEDIA_ROOT=MEDIA)
 class Base(TestCase):
     @classmethod
@@ -46,6 +60,9 @@ class Base(TestCase):
         shutil.rmtree(MEDIA, ignore_errors=True)
 
     def setUp(self):
+        # Data-миграции заполняют справочник и категории (cars 0003, catalog 0003). Здесь тесты строят свои данные
+        # с нуля, поэтому справочное наполнение убираем — откатится вместе с транзакцией теста.
+        clear_reference_data()
         self.brand = Brand.objects.create(name="BMW", slug="bmw")
         self.model = CarModel.objects.create(brand=self.brand, name="5 Series")
         self.f10 = Body.objects.create(model=self.model, code="F10", year_from=2010, year_to=2017)
@@ -701,3 +718,82 @@ class CrmWorkspaceTests(Base):
         resp = self.client.get(reverse("crm:dashboard"))
         self.assertNotIn("tasks", resp.context)
         self.assertEqual(self.client.get(reverse("crm:search"), {"q": order.number}).status_code, 200)  # без доступа к заказам — без перехода
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class ClientDirectoryMigrationTests(TestCase):
+    """Модели и категории клиента (ноябрь 2026) приходят data-миграциями и не дублируются при повторе."""
+
+    CARS = "cars.migrations.0003_client_models_2026_11"
+    CATS = "catalog.migrations.0003_client_categories_2026_11"
+
+    def run_again(self):
+        from django.apps import apps
+
+        data_migration(self.CARS).forwards(apps, None)
+        data_migration(self.CATS).forwards(apps, None)
+
+    def counts(self):
+        return (Brand.objects.count(), CarModel.objects.count(), Body.objects.count(), BodyVersion.objects.count(),
+                Category.objects.count())
+
+    def test_directory_and_categories_are_loaded_and_rerun_adds_nothing(self):
+        nd = BodyVersion.objects.get(body__model__brand__slug="mazda", body__model__name="MX-5", body__code="ND")
+        self.assertEqual((nd.restyling, nd.year_from, nd.year_to), (Restyling.SINGLE, 2015, None))
+        self.assertTrue(Body.objects.filter(model__name="C-Class Coupe", code="C204", versions__restyling=Restyling.REST)
+                        .exists())
+        self.assertEqual(Category.objects.get(slug="spojlery").section, Section.PARTS)
+        before = self.counts()
+        self.run_again()
+        self.assertEqual(self.counts(), before)
+
+    def test_existing_body_is_matched_by_any_code_and_only_missing_versions_added(self):
+        c_class = CarModel.objects.get(brand__slug="mercedes-benz", name="C-Class")
+        BodyVersion.objects.filter(body__model=c_class, body__code="W204 / S204").delete()
+        Body.objects.filter(model=c_class, code="W204 / S204").delete()
+        legacy = Body.objects.create(model=c_class, code="W204 / C204", title="III поколение", year_from=2007, year_to=2015)
+        pre = BodyVersion.objects.create(body=legacy, restyling=Restyling.PRE, code="legacy-w204-pre",
+                                         year_from=2007, year_to=2011)
+        self.run_again()
+        w204 = [b for b in Body.objects.filter(model=c_class) if "W204" in b.code]
+        self.assertEqual(w204, [legacy])
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.code, "W204 / C204")  # существующую запись не трогаем
+        self.assertEqual(BodyVersion.objects.get(pk=pre.pk).code, "legacy-w204-pre")
+        self.assertEqual(set(legacy.versions.values_list("restyling", flat=True)), {Restyling.PRE, Restyling.REST})
+
+    def test_seed_lookup_reuses_body_with_compound_code(self):
+        from cars.models import find_body
+
+        g5 = CarModel.objects.get(brand__slug="bmw", name="5 Series")
+        self.assertEqual(find_body(g5, "F10").code, "F10 / F11")
+        self.assertEqual(find_body(g5, "G30").code, "G30 / G31")
+        self.assertIsNone(find_body(g5, "E60"))
+
+    def test_version_without_image_works_in_picker_selection_and_garage(self):
+        nd = BodyVersion.objects.get(code="mazda-mx-5-nd-single")
+        self.assertFalse(nd.image or nd.photo)
+        models = self.client.get(reverse("api_cars"), {"level": "model", "parent": "mazda"}).json()["items"]
+        self.assertEqual([m["name"] for m in models], ["MX-5"])
+        bodies = self.client.get(reverse("api_cars"), {"level": "body", "parent": nd.body.model_id}).json()["items"]
+        self.assertEqual([b["id"] for b in bodies], [nd.body_id])
+        vers = self.client.get(reverse("api_cars"), {"level": "ver", "parent": nd.body_id}).json()["items"]
+        self.assertEqual([(v["id"], v["image"]) for v in vers], [(nd.pk, None)])
+
+        self.assertEqual(self.client.get(reverse("select_car"), {"ver": nd.pk, "to": "home"}).status_code, 302)
+        home = self.client.get(reverse("home"))
+        self.assertEqual(home.status_code, 200)
+        selection = home.context["selection"]
+        self.assertEqual(selection.version, nd)
+        self.assertIsNone(selection.image)
+        self.assertIsNone(selection.photo)
+        self.assertNotContains(home, "/media/bodies/")
+        self.assertContains(self.client.get(reverse("select_car"), {"ver": nd.pk}, follow=True), "MX-5")
+
+        user = get_user_model().objects.create_user(username="nd@test.local", email="nd@test.local", password="pass-12345")
+        customer = Customer.objects.create(user=user, name="Покупатель", email=user.email, phone="+79180000001")
+        GarageCar.objects.create(customer=customer, version=nd, is_primary=True)
+        self.client.login(username=user.username, password="pass-12345")
+        garage = self.client.get(reverse("garage"))
+        self.assertEqual(garage.status_code, 200)
+        self.assertNotContains(garage, "garage-photo__render")
