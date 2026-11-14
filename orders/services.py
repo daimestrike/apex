@@ -241,6 +241,61 @@ def reopen_for_changes(order, actor, reason):
     return order
 
 
+EXPIRED_NOTE = "Срок предложения истёк — обновить условия и подтвердить заново"
+
+
+def expire_offers(now=None):
+    """Истёкшие неоплаченные предложения: резерв снимается, заказ возвращается менеджеру на переподтверждение.
+
+    Без этого остаток оставался в резерве, пока менеджер не вспомнит о заказе. Перед снятием сверяем
+    незавершённые платежи с провайдером — вдруг деньги пришли, а уведомление потерялось.
+    Частично оплаченные заказы не трогаем: там решение за менеджером. Возвращает число заказов."""
+    from orders.payments import reconcile
+
+    now = now or timezone.now()
+    due = Order.objects.filter(
+        status=OrderStatus.CONFIRMED, payment_terms=PaymentTerms.PREPAY, payment_status=PaymentStatus.AWAITING,
+        confirmed_until__lt=now,
+    ).values_list("pk", flat=True)
+    expired = 0
+    for pk in list(due):
+        for payment in Payment.objects.filter(order_id=pk, status=Payment.Status.PENDING):
+            reconcile(payment)
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=pk)
+            if not (order.status == OrderStatus.CONFIRMED and order.payment_status == PaymentStatus.AWAITING
+                    and order.confirmed_until and order.confirmed_until < now):
+                continue
+            order = reopen_for_changes(order, None, "Срок предложения истёк, оплата не поступила — резерв снят")
+            order.next_action_at, order.next_action_note = now, EXPIRED_NOTE
+            order.save(update_fields=["next_action_at", "next_action_note", "updated"])
+        notify_order(order, f"Срок предложения по заказу {order.number} истёк",
+                     "Оплата не поступила, резерв снят. Менеджер обновит условия и пришлёт новое предложение.")
+        queue_email(order.email, f"Срок предложения по заказу {order.number} истёк",
+                    f"Здравствуйте, {order.name}!\n\nОплата по заказу {order.number} не поступила вовремя, "
+                    "поэтому резерв товаров снят. Менеджер проверит наличие и пришлёт обновлённое предложение.\n",
+                    related=f"order:{order.pk}")
+        expired += 1
+    return expired
+
+
+def settle_after_change(order, actor=None):
+    """После правки суммы заказа (позиции, доставка): статус оплаты — по фактическим деньгам.
+
+    Подняли сумму оплаченного заказа — он снова «частично оплачен», клиент доплачивает разницу, отгрузки без неё нет.
+    Снизили — переплату нужно вернуть: ставим менеджеру задачу."""
+    from orders.payments import refresh_payment_status
+
+    order = refresh_payment_status(order)
+    over = order.paid_amount - order.payable_amount
+    if over > 0:
+        order.next_action_at = timezone.now()
+        order.next_action_note = f"Переплата {format_rub(over)} — вернуть клиенту или согласовать доплату позиций"
+        order.save(update_fields=["next_action_at", "next_action_note", "updated"])
+        audit(order, "overpaid", order.next_action_note, actor=actor)
+    return order
+
+
 def set_status(order, status, actor, reason=""):
     order = Order.objects.get(pk=order.pk)
     if status == OrderStatus.CANCELLED:
@@ -255,8 +310,9 @@ def set_status(order, status, actor, reason=""):
     }
     if order.status not in allowed.get(status, ()):
         raise OrderError(f"Переход «{order.get_status_display()}» → «{OrderStatus(status).label}» недоступен")
+    # По деньгам, а не по статусу: после возврата части позиций статус «частичный возврат», но остальное оплачено.
     if status in (OrderStatus.READY, OrderStatus.FULFILLED) and order.payment_terms == PaymentTerms.PREPAY \
-            and order.payment_status not in (PaymentStatus.PAID,):
+            and (order.payment_status == PaymentStatus.REFUNDED or not order.fully_paid):
         raise OrderError("Отгрузка возможна после оплаты по согласованным условиям")
     with transaction.atomic():
         old = order.status
@@ -343,6 +399,8 @@ def refund(order, quantities, reason, actor):
     if not rows:
         raise OrderError("Не выбраны позиции для возврата")
     amount = sum((item.unit_price or 0) * qty for item, qty in rows)
+    if amount > order.paid_amount:
+        raise OrderError(f"Возврат {format_rub(amount)} больше, чем получено по заказу: {format_rub(order.paid_amount)}")
     ref = Refund.objects.create(order=order, amount=amount, reason=reason, author=actor)
     for item, qty in rows:
         RefundItem.objects.create(refund=ref, order_item=item, qty=qty, amount=(item.unit_price or 0) * qty)

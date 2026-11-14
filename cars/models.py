@@ -3,6 +3,8 @@
 Изображение кузова принадлежит конкретной версии (кузов + рестайлинг). Записи со связями
 не удаляются (on_delete=PROTECT), а архивируются.
 """
+import re
+
 from django.db import models
 from django.utils.text import slugify
 
@@ -172,3 +174,19 @@ def selectable_versions():
         body__model__status=Visibility.PUBLISHED,
         body__model__brand__status=Visibility.PUBLISHED,
     )
+
+
+def code_tokens(code):
+    """Отдельные коды кузова: «W204/S204», «W204 / S204» → {"W204", "S204"}."""
+    return {t for t in re.split(r"[\s/,;]+", (code or "").upper()) if t}
+
+
+def find_body(model, code):
+    """Кузов модели, у которого есть общий код с code («F10» найдёт «F10 / F11»); при нескольких — самый близкий."""
+    tokens = code_tokens(code)
+    best, best_overlap = None, 0
+    for body in Body.objects.filter(model=model):
+        overlap = len(tokens & code_tokens(body.code))
+        if overlap > best_overlap:
+            best, best_overlap = body, overlap
+    return best

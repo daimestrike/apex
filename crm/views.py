@@ -96,7 +96,9 @@ def orders(request):
     if status:
         qs = qs.filter(status=status)
     pay = request.GET.get("pay")
-    if pay:
+    if pay == "held":  # деньги у магазина: оплачен, частично оплачен или возвращён не полностью
+        qs = qs.filter(payment_status__in=board.MONEY_HELD)
+    elif pay:
         qs = qs.filter(payment_status=pay)
     q = request.GET.get("q", "").strip()
     if q:
@@ -174,6 +176,7 @@ def _order_action(request, order):
         order.save()
         audit(order, "delivery", f"Доставка {format_rub(old) or '—'} → {format_rub(order.delivery_cost)}, "
                                  f"{order.get_delivery_payer_display()}", actor=user)
+        order_services.settle_after_change(order, user)
     elif action == "compat":
         item = get_object_or_404(OrderItem, pk=post.get("item"), order=order)
         status, reason = post.get("compat_status"), post.get("compat_reason", "").strip()
@@ -197,6 +200,7 @@ def _order_action(request, order):
         item.unit_price, item.qty, item.line_total = price, qty, price * qty
         item.save()
         order_services.recalc(order)
+        order_services.settle_after_change(order, user)
     elif action == "confirm":
         hours = int(post.get("valid_hours") or 0) or None
         order_services.confirm_order(order, user, hours)

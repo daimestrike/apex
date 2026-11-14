@@ -83,8 +83,7 @@
       box.style.setProperty("--p", filled / selects.length);
       if (!state) return;
       if (filled === selects.length) state.textContent = "Машина выбрана — можно смотреть детали";
-      else if (filled === 0) state.textContent = "Начните с марки";
-      else state.textContent = "Шаг " + (filled + 1) + " из " + selects.length + " — выберите " + names[filled];
+            else state.textContent = "Шаг " + (filled + 1) + " из " + selects.length + " — выберите " + names[filled];
     }
     box.addEventListener("change", function () { setTimeout(update, 0); });
     update();
@@ -142,3 +141,11 @@
     initGlow();
   });
 })();
+
+// The incomplete-selection CTA opens the same vehicle form used for changing cars.
+document.querySelectorAll('a[href="#home-car-picker"]').forEach(function (link) {
+  link.addEventListener('click', function () {
+    var picker = document.getElementById('home-car-picker');
+    if (picker) picker.open = true;
+  });
+});

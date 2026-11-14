@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}О компании — {{ shop.company_name }}{% endblock %}
+{% block page_class %}info-page{% endblock %}
 {% block content %}
+<p class="page-kicker">APEX / О нас</p>
 <h1>О компании</h1>
+<p class="page-lead">Детали для вашего характера.</p>
 <div class="split right">
   <div class="stack">
     <div class="card">{{ shop.about_text|linebreaks }}</div>

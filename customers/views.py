@@ -51,8 +51,11 @@ def customer_required(view):
 def _resolve_city_on_login(sender, request, user, **kwargs):
     """Разницу между городом сессии и профиля клиент разрешает явно (FR08)."""
     customer = Customer.objects.filter(user=user).first()
+    if not customer:
+        return
+    _attach_cart_on_login(request, customer)
     session_city = request.session.get("city_id")
-    if not customer or not session_city:
+    if not session_city:
         return
     if customer.city_id is None:
         customer.city_id = session_city
@@ -64,11 +67,22 @@ def _resolve_city_on_login(sender, request, user, **kwargs):
             "profile": customer.city.name,
             "profile_id": customer.city_id,
         }
-    cart_id = request.session.get("cart_id")
-    if cart_id:
-        from orders.models import Cart
 
+
+def _attach_cart_on_login(request, customer):
+    """Корзина из этого браузера переходит к аккаунту; если в браузере корзины нет — возвращаем сохранённую.
+
+    Раньше корзина привязывалась, только если в сессии был выбран город, и не восстанавливалась после выхода
+    или на другом устройстве."""
+    from orders.models import Cart
+
+    cart_id = request.session.get("cart_id")
+    if cart_id and Cart.objects.filter(pk=cart_id, items__isnull=False).exists():
         Cart.objects.filter(pk=cart_id).update(customer=customer)
+        return
+    saved = Cart.objects.filter(customer=customer, items__isnull=False).order_by("-updated").first()
+    if saved:
+        request.session["cart_id"] = saved.pk
 
 
 class ApexLoginView(LoginView):
@@ -279,14 +293,19 @@ def project_to_cart(request, pk):
     """Весь проект машины — в корзину с привязкой к этой машине. Проект после этого очищается."""
     car = get_object_or_404(GarageCar.objects.select_related("version__body__model__brand"), pk=pk,
                             customer=request.customer)
-    moved, skipped = 0, []
+    moved, skipped, short = 0, [], []
     with transaction.atomic():
         for item in car.project.select_related("product"):
             product = item.product
             if not garage_service.fits(car, product) or not product.has_price:
                 skipped.append(product.name)
                 continue
-            add_to_cart(request, product, item.qty, car.version)
+            _, added = add_to_cart(request, product, item.qty, car.version)
+            if not added:  # закончился на складе — пусть остаётся в проекте, а не исчезает
+                short.append(product.name)
+                continue
+            if added < item.qty:
+                short.append(f"{product.name} (в корзине {added} из {item.qty})")
             item.delete()
             moved += 1
     car_selection.store(request, garage_service.selection_for(car))
@@ -294,6 +313,8 @@ def project_to_cart(request, pk):
         messages.success(request, f"В корзине {moved} {plural(moved, 'деталь,детали,деталей')} для {car.title}")
     if skipped:
         messages.warning(request, "Остались в проекте (нет цены или больше не подходят): " + ", ".join(skipped))
+    if short:
+        messages.warning(request, "Не хватает на складе: " + ", ".join(short))
     return redirect("cart" if moved else "garage")
 
 

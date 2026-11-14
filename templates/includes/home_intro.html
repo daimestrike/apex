@@ -1,0 +1,38 @@
+{% load apex %}
+<section class="home-intro" aria-label="{% if selection %}Подбор для выбранного автомобиля{% else %}Тюнинг APEX{% endif %}">
+  <div class="home-intro__copy">
+    <p class="page-kicker">APEX · {% if selection %}Ваш автомобиль{% else %}Тюнинг и детали{% endif %}</p>
+    <h1>{% if selection %}{% if selection.model %}{{ selection.model.name }}{% else %}{{ selection.brand.name }}{% endif %}{% if selection.body %}<em>{{ selection.body.code }}</em>{% endif %}{% else %}Ваша машина.<br><em>Ваш характер.</em>{% endif %}</h1>
+    <p class="home-intro__lead">{% if selection %}{{ selection.brand.name }}{% if selection.version %} · {{ selection.version.get_restyling_display }}{% if selection.version.years %} · {{ selection.version.years }}{% endif %}{% elif selection.model %} · все кузова модели{% else %} · все модели марки{% endif %}<br>{% if selection.is_exact %}Каталог настроен под этот автомобиль.{% else %}Уточните версию для проверки совместимости.{% endif %}{% else %}Оптика, аэродинамика, выхлоп и обвесы.<br>Выберите автомобиль — найдём детали под ваш кузов.{% endif %}</p>
+    <div class="home-intro__actions">
+      {% if selection.is_exact %}<a class="btn" href="{{ showcase.links.parts }}">Смотреть детали <span aria-hidden="true">↗</span></a>
+      {% elif selection %}<a class="btn" href="#home-car-picker">Уточнить автомобиль <span aria-hidden="true">↓</span></a>
+      {% else %}<a class="btn" href="#picker">Выбрать автомобиль <span aria-hidden="true">↓</span></a>{% endif %}
+      {% if selection %}<a class="home-intro__secondary" href="{{ showcase.links.bodykit }}">Боди киты ↗</a>{% else %}<a class="home-intro__secondary" href="{% url 'parts' %}">Весь каталог ↗</a>{% endif %}
+    </div>
+    {% if selection %}
+    <details class="home-intro__change" id="home-car-picker">
+      <summary>Изменить автомобиль <span aria-hidden="true">+</span></summary>
+      <div class="home-intro__picker">
+        {% if garage_cars %}<div class="home-intro__garage">{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=home" {% if car.pk == garage_car.pk %}aria-current="true"{% endif %}>{{ car.version.body.model.name }} {{ car.version.body.code }}</a>{% endfor %}</div>{% endif %}
+        <form action="{% url 'select_car' %}" method="get"><input type="hidden" name="to" value="home">{% include "includes/car_picker.html" with pid="home-selected" submit_label="Выбрать автомобиль" %}</form>
+        <a class="small muted" href="{% url 'home' %}?car=reset">Сбросить выбор</a>
+      </div>
+    </details>
+    {% else %}<p class="home-intro__note">Совместимость проверим до оплаты.</p>{% endif %}
+  </div>
+  <div class="home-intro__visual">
+    {% if selection %}
+      {% if garage_car.photo %}<img class="home-intro__photo" src="{{ garage_car.photo.url }}" alt="{{ selection.label }}" fetchpriority="high">
+      {% elif selection.photo %}<img class="home-intro__photo" src="{{ selection.photo.url }}" alt="{{ selection.label }}" fetchpriority="high">
+      {% elif selection.image %}<img class="home-intro__photo home-intro__render" src="{{ selection.image.url }}" alt="{{ selection.label }}">
+      {% else %}<div class="home-intro__placeholder"><svg class="home-intro__silhouette" viewBox="0 0 120 40" fill="currentColor" aria-hidden="true"><path d="M10 28l6-10c2-3 5-5 9-5h40c5 0 9 2 13 5l12 8 14 2c3 1 6 3 6 6v2H4v-4c0-2 2-4 6-4z"/><circle cx="30" cy="34" r="6"/><circle cx="92" cy="34" r="6"/></svg><span>{{ selection.brand.name }}</span>{% if selection.version %}<p>{{ selection.model.name }} {{ selection.body.code }}<br>Фото этого кузова скоро добавим.</p>{% else %}<p>Уточните модель и кузов<br>для персонального подбора.</p>{% endif %}</div>{% endif %}
+      <div class="home-intro__caption"><span>Выбранный автомобиль</span><strong>{{ selection.brand.name }}{% if selection.model %} {{ selection.model.name }}{% endif %} {{ selection.body.code }}</strong></div>
+      {% if not garage_car.photo and selection.photo and selection.version.photo_credit %}<p class="home-intro__credit">{% if selection.version.photo_url %}<a href="{{ selection.version.photo_url }}" target="_blank" rel="noopener">{{ selection.version.photo_credit }}</a>{% else %}{{ selection.version.photo_credit }}{% endif %}</p>{% endif %}
+    {% elif hero_versions %}
+      {% with example=hero_versions.0 %}<img class="home-intro__photo" src="{{ example.photo.url }}" alt="{{ example.full_name }} — пример автомобиля" fetchpriority="high">
+      <div class="home-intro__caption"><span>Вдохновение / {{ example.brand.name }}</span><strong>Каждая деталь меняет ощущение.</strong></div>
+      {% if example.photo_credit %}<p class="home-intro__credit">{% if example.photo_url %}<a href="{{ example.photo_url }}" target="_blank" rel="noopener">{{ example.photo_credit }}</a>{% else %}{{ example.photo_credit }}{% endif %}</p>{% endif %}{% endwith %}
+    {% else %}<div class="home-intro__placeholder"><span>APEX</span><p>Индивидуальность<br>в каждой детали.</p></div>{% endif %}
+  </div>
+</section>

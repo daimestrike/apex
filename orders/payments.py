@@ -13,10 +13,11 @@ import uuid
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from core.services import audit, format_rub, track
 from customers.services import accrue_for_order, notify_order
-from orders.models import MockProviderPayment, Order, Payment, PaymentEvent, PaymentStatus
+from orders.models import MockProviderPayment, Order, OrderStatus, Payment, PaymentEvent, PaymentStatus
 
 
 class PaymentError(Exception):
@@ -101,12 +102,20 @@ def apply_event(event_id, event_type, external_id, amount, payload):
         audit(payment.order, "payment_mismatch", f"Сумма уведомления {amount} ≠ {payment.amount}")
         return event.result
     if event_type == "payment.succeeded" and payment.status != Payment.Status.SUCCEEDED:
+        was_canceled = payment.status == Payment.Status.CANCELED
         payment.status = Payment.Status.SUCCEEDED
         payment.save()
         order = refresh_payment_status(payment.order)
         audit(order, "paid", f"Оплата {format_rub(amount)} подтверждена провайдером")
         track(None, "payment_confirmed", order_id=order.number, value=amount)
         notify_order(order, f"Оплата заказа {order.number} получена", format_rub(amount))
+        late = late_payment_reason(order, payment, was_canceled)
+        if late:
+            # Деньги пришли на самом деле — фиксируем их, но решение (подтвердить заново или вернуть) за менеджером.
+            order.next_action_at = timezone.now()
+            order.next_action_note = f"{late} — подтвердить заказ заново или вернуть {format_rub(amount)}"
+            order.save(update_fields=["next_action_at", "next_action_note", "updated"])
+            audit(order, "payment_late", order.next_action_note, payment=payment.external_id)
         event.result = "succeeded"
     elif event_type == "payment.failed" and payment.status == Payment.Status.PENDING:
         payment.status = Payment.Status.FAILED
@@ -118,14 +127,26 @@ def apply_event(event_id, event_type, external_id, amount, payload):
     return event.result
 
 
+def late_payment_reason(order, payment, was_canceled):
+    """Почему поступившая оплата требует решения менеджера, или пустая строка, если всё штатно."""
+    if order.status == OrderStatus.CANCELLED:
+        return "Оплата пришла по отменённому заказу"
+    if was_canceled or payment.offer_version != order.offer_version:
+        return "Оплата пришла по устаревшему предложению"
+    if order.status not in (OrderStatus.CONFIRMED, OrderStatus.PICKING, OrderStatus.READY):
+        return "Оплата пришла по неподтверждённому заказу"
+    return ""
+
+
 def refresh_payment_status(order):
+    """Статус оплаты по фактически полученным деньгам — и вверх, и вниз: если менеджер поднял сумму оплаченного
+    заказа, он снова «частично оплачен». Статусами после возврата управляет orders.services.refund."""
     order = Order.objects.get(pk=order.pk)
-    paid = sum(p.amount for p in order.payments.filter(status=Payment.Status.SUCCEEDED))
-    if paid >= order.payable_amount and paid > 0:
-        order.payment_status = PaymentStatus.PAID
-    elif paid > 0:
-        order.payment_status = PaymentStatus.PARTIAL
-    order.save(update_fields=["payment_status", "updated"])
+    if order.payment_status not in (PaymentStatus.REFUNDED, PaymentStatus.PARTIAL_REFUND):
+        paid = order.received_amount
+        if paid > 0:
+            order.payment_status = PaymentStatus.PAID if paid >= order.payable_amount else PaymentStatus.PARTIAL
+            order.save(update_fields=["payment_status", "updated"])
     accrue_for_order(order)
     return order
 

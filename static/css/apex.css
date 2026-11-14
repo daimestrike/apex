@@ -72,7 +72,11 @@ p { margin: 0 0 1em; }
 .header .wrap { display: flex; align-items: center; gap: 22px; min-height: 52px; }
 .logo { font: 700 20px/1 var(--display); letter-spacing: .06em; color: var(--ink); display: flex; align-items: center; gap: 7px; }
 .logo:hover { text-decoration: none; color: var(--ink); }
-.logo span { width: 7px; height: 17px; background: var(--brand); transform: skewX(-18deg); border-radius: 1px; display: inline-block; }
+.logo { flex-shrink: 0; }
+.logo__crest { display: block; width: 60px; height: 60px; object-fit: contain; }
+.footer .logo__crest { width: 96px; height: 96px; }
+.crm-side .logo__crest { width: 52px; height: 52px; }
+@media (max-width: 760px) { .header .logo__crest { width: 48px; height: 48px; } }
 .nav { display: flex; gap: 2px; flex-wrap: nowrap; }
 .nav a { color: var(--ink); opacity: .82; padding: 6px 10px; border-radius: 8px; font-size: 13px; white-space: nowrap; transition: opacity .2s; }
 .nav a:hover { opacity: 1; text-decoration: none; }

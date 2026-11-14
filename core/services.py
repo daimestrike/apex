@@ -214,7 +214,8 @@ def quote_delivery(city: Optional[City], method: str, products_with_qty) -> Deli
     tariff = DeliveryTariff.objects.filter(city=city, method=method, is_active=True).first()
     if tariff is None:
         return DeliveryQuote(method, None, False, DeliveryPayer.SHOP, note="Рассчитает менеджер")
-    for product, _qty in products_with_qty:
+    total_g = 0
+    for product, qty in products_with_qty:
         if method == DeliveryMethod.PICKUP:
             break
         if product.pack_weight_g is None or product.pack_length_cm is None:
@@ -223,6 +224,12 @@ def quote_delivery(city: Optional[City], method: str, products_with_qty) -> Deli
             return DeliveryQuote(method, None, False, tariff.payer, tariff.carrier, "Крупногабаритный груз — рассчитает менеджер")
         if tariff.max_length_cm is not None and product.pack_length_cm > tariff.max_length_cm:
             return DeliveryQuote(method, None, False, tariff.payer, tariff.carrier, "Крупногабаритный груз — рассчитает менеджер")
+        total_g += product.pack_weight_g * max(qty or 1, 1)
+    # Цена тарифа — за одно место. Если вся посылка тяжелее лимита места (десять деталей по 3 кг при лимите 20 кг),
+    # в одно место она не уложится и фиксированная цена неверна.
+    if method != DeliveryMethod.PICKUP and tariff.max_weight_kg is not None and Decimal(total_g) / 1000 > tariff.max_weight_kg:
+        return DeliveryQuote(method, None, False, tariff.payer, tariff.carrier,
+                             f"Тяжелее {tariff.max_weight_kg.normalize():f} кг на место — рассчитает менеджер")
     return DeliveryQuote(method, tariff.base_cost, tariff.is_final and tariff.base_cost is not None, tariff.payer,
                          tariff.carrier, tariff.note)
 

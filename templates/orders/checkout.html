@@ -1,7 +1,9 @@
 {% extends "base.html" %}{% load apex %}
 {% block title %}Оформление заказа — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}purchase-page{% endblock %}
 {% block content %}
+{% include "includes/purchase_steps.html" with step=2 %}
 <h1>Оформление заказа</h1>
 <form method="post" class="split right form" data-once novalidate>{% csrf_token %}
   {{ form.idempotency_key }}

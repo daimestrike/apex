@@ -13,6 +13,7 @@ from customers.models import GarageCar
 from orders.models import Order, OrderStatus, PaymentStatus
 
 CLOSED_ORDERS = [OrderStatus.FULFILLED, OrderStatus.CANCELLED]
+MONEY_HELD = [PaymentStatus.PAID, PaymentStatus.PARTIAL, PaymentStatus.PARTIAL_REFUND]
 CLOSED_LEADS = [Lead.Status.WON, Lead.Status.CLOSED]
 PAID = [PaymentStatus.PAID, PaymentStatus.PARTIAL, PaymentStatus.PARTIAL_REFUND]
 PIPELINE = [OrderStatus.NEW, OrderStatus.CHECKING, OrderStatus.CONFIRMED, OrderStatus.PICKING, OrderStatus.READY]
@@ -113,6 +114,10 @@ def attention(now=None):
     items = [
         ("bad", Order.objects.filter(next_action_at__lt=now).exclude(status__in=CLOSED_ORDERS).count(),
          "заказов с просроченным действием", f"{orders_url}?overdue=1"),
+        # Деньги по отменённому заказу: вернуть клиенту (или восстановить заказ). Задачи по закрытым заказам
+        # в «сегодня» не попадают, поэтому отдельный пункт.
+        ("bad", Order.objects.filter(status=OrderStatus.CANCELLED, payment_status__in=MONEY_HELD).count(),
+         "отменённых заказов с оплатой — нужен возврат", f"{orders_url}?status=cancelled&pay=held"),
         ("bad", Outbox.objects.filter(status=Outbox.Status.FAILED).count(), "писем не отправлено",
          reverse("crm:outbox") + "?failed=1"),
         ("accent", Lead.objects.filter(status=Lead.Status.NEW).count(), "новых обращений", f"{leads_url}?status=new"),

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if car %}Машина{% else %}Новая машина{% endif %} — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}account-page{% endblock %}
 {% block content %}
 <h1>{% if car %}{{ car.title }}{% else %}Добавить машину в гараж{% endif %}</h1>
 <div class="split">

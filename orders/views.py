@@ -5,6 +5,7 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.crypto import constant_time_compare
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -58,10 +59,22 @@ def cart_add(request, product_id):
         return redirect(product.get_absolute_url())
     selection = car_selection.from_request(request)
     version = selection.version if selection and selection.is_exact else None
-    cart_service.add_item(request, product, form.cleaned_data["qty"], version)
-    track(request, "add_to_cart", sku=product.sku, qty=form.cleaned_data["qty"])
-    messages.success(request, f"«{product.name}» в корзине")
-    return redirect(request.POST.get("next") or reverse("cart"))
+    qty = form.cleaned_data["qty"]
+    item, added = cart_service.add_item(request, product, qty, version)
+    if added:
+        track(request, "add_to_cart", sku=product.sku, qty=added)
+    if added == qty:
+        messages.success(request, f"«{product.name}» в корзине")
+    elif item is not None:
+        messages.warning(request, f"«{product.name}»: в наличии только {cart_service.qty_limit(product)}, "
+                                  f"в корзине {item.qty}")
+    else:
+        messages.error(request, f"«{product.name}» закончился на складе")
+        return redirect(product.get_absolute_url())
+    nxt = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        nxt = reverse("cart")
+    return redirect(nxt)
 
 
 @require_POST
@@ -69,14 +82,20 @@ def cart_update(request, item_id):
     cart = cart_service.get_cart(request)
     item = get_object_or_404(CartItem, pk=item_id, cart=cart)
     try:
-        qty = int(request.POST.get("qty", "1"))
+        qty = int(request.POST.get("qty", ""))
     except ValueError:
-        qty = 0
+        qty = None  # пустое поле — не повод удалять товар
     if request.POST.get("remove") or qty == 0:
         item.delete()
-    elif qty < 0 or qty > 99:
-        messages.error(request, "Количество должно быть от 1 до 99")
+    elif qty is None:
+        messages.error(request, "Укажите количество числом")
+    elif qty < 0 or qty > cart_service.MAX_QTY:
+        messages.error(request, f"Количество должно быть от 1 до {cart_service.MAX_QTY}")
     else:
+        limit = cart_service.qty_limit(item.product)
+        if 0 < limit < qty:
+            messages.warning(request, f"«{item.product.name}»: в наличии только {limit}")
+            qty = limit
         item.qty = qty
         item.save(update_fields=["qty"])
     return redirect("cart")

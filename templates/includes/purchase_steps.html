@@ -1,0 +1,7 @@
+<nav class="purchase-steps" aria-label="Этапы покупки">
+  <a href="{% url 'cart' %}" {% if step == 1 %}aria-current="step"{% endif %}><span>01</span> Корзина</a>
+  <span class="purchase-steps__line" aria-hidden="true"></span>
+  <span {% if step == 2 %}aria-current="step"{% endif %}><span>02</span> Оформление</span>
+  <span class="purchase-steps__line" aria-hidden="true"></span>
+  <span><span>03</span> Подтверждение</span>
+</nav>
