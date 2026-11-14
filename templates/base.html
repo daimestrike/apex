@@ -7,15 +7,16 @@
   <meta name="description" content="{% block description %}{{ shop.tagline }}. Подбор по марке, модели и кузову, доставка по России.{% endblock %}">
   {% block robots %}{% endblock %}
   {% block canonical %}{% endblock %}
-  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="{% static 'img/apple-touch-icon.png' %}">
+  <link rel="icon" href="{% static 'img/apex-crest.png' %}" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'img/apex-crest.png' %}">
   <meta name="theme-color" content="#f5f5f7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=28">
+  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29">
+  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=4">
   {% block head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="storefront {% block page_class %}{% endblock %} {% block body_class %}{% endblock %}">
 <div class="topbar">
   <div class="wrap">
     <a href="{% url 'city' %}?next={{ request.get_full_path|urlencode }}" title="Город доставки">
@@ -30,7 +31,7 @@
 </div>
 <header class="header">
   <div class="wrap">
-    <a class="logo" href="{% url 'home' %}"><span></span>{{ shop.company_name }}</a>
+    <a class="logo" href="{% url 'home' %}"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="60" height="60" alt="{{ shop.company_name }}"></a>
     {% with path=request.path %}
     <nav class="nav" aria-label="Основные разделы">
       <a href="{% url 'parts' %}" class="{% if path|slice:':7' == '/parts/' %}active{% endif %}">Запчасти</a>
@@ -95,7 +96,7 @@
 <footer class="footer">
   <div class="wrap cols">
     <div>
-      <a class="logo" href="{% url 'home' %}"><span></span>{{ shop.company_name }}</a>
+      <a class="logo" href="{% url 'home' %}"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="60" height="60" alt="{{ shop.company_name }}"></a>
       <p style="margin-top:12px">{{ shop.tagline }}.<br>{{ shop.address }} · {{ shop.working_hours }}</p>
       <p class="small">{{ shop.requisites }}</p>
     </div>
@@ -111,6 +112,7 @@
   </div>
 </footer>
 <script src="{% static 'js/apex.js' %}?v=16"></script>
+<script src="{% static 'js/storefront.js' %}?v=1" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

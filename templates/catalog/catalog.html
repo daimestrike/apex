@@ -3,19 +3,40 @@
 {% block description %}{% if category.seo_description %}{{ category.seo_description }}{% else %}{{ title }} с проверкой совместимости по кузову и рестайлингу. Режимы «В наличии» и «Под заказ».{% endif %}{% endblock %}
 {% block robots %}{% if not indexable %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block canonical %}<link rel="canonical" href="{{ canonical }}">{% endblock %}
+{% block page_class %}catalog-page{% endblock %}
 {% block content %}
 <nav class="breadcrumbs"><a href="{% url 'home' %}">Главная</a> / {% if category %}<a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}">{% if section == 'bodykit' %}Боди кит{% else %}Запчасти{% endif %}</a> / {% endif %}<span>{{ title }}</span></nav>
-<div class="row between" style="align-items:flex-end;margin-bottom:16px">
-  <div>
-    <h1>{{ title }}</h1>
-    {% if is_sale %}<p class="muted" style="margin:0">Подборку формирует магазин. Режим продажи товара сохраняется: в наличии или под заказ.</p>{% endif %}
-    {% if section == 'bodykit' %}<p class="muted" style="margin:0">Все комплекты — под заказ. Состав, совместимость и ориентир срока — в карточке; итог подтверждает менеджер.</p>{% endif %}
-    {% if is_search and q %}<p class="muted" style="margin:0">По запросу «{{ q }}»</p>{% endif %}
+<header class="collection-head">
+  <div class="collection-head__copy">
+    <p class="page-kicker">APEX / {% if is_sale %}Особые предложения{% elif section == 'bodykit' %}Body & Design{% elif is_search %}Поиск по коллекции{% else %}Parts & Performance{% endif %}</p>
+    <h1>{{ title }}<span class="collection-head__dot">.</span></h1>
+    {% if is_search and q %}<p>По запросу «{{ q }}»</p>
+    {% elif section == 'bodykit' %}<p>Новая форма вашего автомобиля.<br>Комплекты под заказ с проверкой совместимости.</p>
+    {% elif is_sale %}<p>Детали из специальной подборки.<br>Актуальная цена — в каждой карточке.</p>
+    {% else %}<p>Изменить ощущение от каждой поездки.<br>Начните с правильных деталей.</p>{% endif %}
   </div>
-</div>
+  {% if selection %}
+  <div class="collection-car">
+    <div class="collection-car__top"><span>Ваш автомобиль</span><a href="#catalog-filters">Изменить ↗</a></div>
+    <strong>{{ selection.brand.name }}{% if selection.model %} {{ selection.model.name }}{% endif %} <em>{{ selection.body.code }}</em></strong>
+    {% if selection.photo %}<img src="{{ selection.photo.url }}" alt="{{ selection.label }}">
+    {% elif selection.image %}<img class="collection-car__render" src="{{ selection.image.url }}" alt="{{ selection.label }}">{% endif %}
+    {% if selection.photo and selection.version.photo_credit %}<small class="collection-car__credit">{% if selection.version.photo_url %}<a href="{{ selection.version.photo_url }}" target="_blank" rel="noopener">{{ selection.version.photo_credit }}</a>{% else %}{{ selection.version.photo_credit }}{% endif %}</small>{% endif %}
+    <small>{% if selection.version %}{{ selection.version.get_restyling_display }} · {{ selection.version.years }}{% else %}Уточните версию для проверки совместимости{% endif %}</small>
+  </div>
+  {% else %}
+  <a class="collection-service" href="{% url 'lead_form' %}?kind=selection"><span>Индивидуальный подбор <span aria-hidden="true">↗</span></span><strong>Под вашу машину.<br><em>Под вашу идею.</em></strong><small>Поможем с совместимостью, комплектацией и установкой.</small></a>
+  {% endif %}
+</header>
+{% if categories %}
+<nav class="collection-categories" aria-label="Категории каталога">
+  <a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}{% qs cat='' page='' %}" {% if not category %}aria-current="true"{% endif %}>Все детали <span>↗</span></a>
+  {% for c in categories %}<a href="{{ c.get_absolute_url }}{% qs cat='' page='' %}" {% if category.pk == c.pk %}aria-current="true"{% endif %}>{{ c.name }} <span>↗</span></a>{% endfor %}
+</nav>
+{% endif %}
 
 <div class="split">
-  <aside class="filters">
+  <aside class="filters" id="catalog-filters">
     <details class="mobile-filters" open>
       <summary class="btn secondary block" style="margin-bottom:10px">Фильтры и автомобиль</summary>
       <div class="card">

@@ -15,7 +15,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from cars.models import Body, BodyVersion, Brand, CarModel, Restyling
+from cars import photo_import
+from cars.models import Body, BodyVersion, Brand, CarModel, Restyling, find_body
 from catalog.models import (
     Category, Compatibility, Manufacturer, Product, ProductDependency, ProductImage, Publication, SaleEntry,
     SearchSynonym, Section, Slot,
@@ -40,13 +41,13 @@ DEMO_CLIENT = ("client@apex.local", "Иван Клиентов", "+79181234567")
 BRANDS = [
     "Audi", "Bentley", "BMW", "Cadillac", "Changan", "Chery", "Chevrolet", "Dodge", "Exeed", "Ford", "Geely",
     "Genesis", "Haval", "Hyundai", "Jaecoo", "Jaguar", "Jeep", "Kia", "Lamborghini", "Land Rover", "Lexus",
-    "Lixiang", "Mercedes Benz", "Mini Cooper", "Nissan", "Opel", "Porsche", "Rolls Royce", "Skoda", "Suzuki",
+    "Lixiang", "Mercedes-Benz", "Mini Cooper", "Nissan", "Opel", "Porsche", "Rolls Royce", "Škoda", "Suzuki",
     "Tank", "Tesla", "Toyota", "Volkswagen", "Volvo", "Voyah", "Xiaomi", "Zeekr",
 ]
 ALIASES = {
-    "BMW": "БМВ, бмв, бэха", "Mercedes Benz": "Мерседес, мерседес, мерс, mercedes", "Toyota": "Тойота, тойота",
+    "BMW": "БМВ, бмв, бэха", "Mercedes-Benz": "Mercedes Benz, Мерседес, мерседес, мерс, mercedes", "Toyota": "Тойота, тойота",
     "Porsche": "Порше, порш", "Audi": "Ауди", "Kia": "Киа", "Lixiang": "Лисян, Li Auto, лиауто",
-    "Zeekr": "Зикр", "Haval": "Хавал, хавейл", "Land Rover": "Ленд Ровер, рендж ровер",
+    "Zeekr": "Зикр", "Haval": "Хавал, хавейл", "Land Rover": "Ленд Ровер, рендж ровер", "Škoda": "Skoda, Шкода, шкода",
 }
 
 # марка, модель, код кузова, название, годы, [(рестайлинг, годы, цвет)]
@@ -57,28 +58,28 @@ BODIES = [
      [(Restyling.PRE, (2017, 2020), "#1f3b63"), (Restyling.REST, (2020, 2023), "#264d80")]),
     ("BMW", "X5", "G05", "IV поколение", (2018, None),
      [(Restyling.PRE, (2018, 2023), "#3c3f46"), (Restyling.REST, (2023, None), "#4a4d55")]),
-    ("Mercedes Benz", "GLC", "X253", "I поколение", (2015, 2022),
+    ("Mercedes-Benz", "GLC", "X253", "I поколение", (2015, 2022),
      [(Restyling.PRE, (2015, 2019), "#5b6168"), (Restyling.REST, (2019, 2022), "#6a7178")]),
-    ("Mercedes Benz", "E-Class", "W213", "V поколение", (2016, 2023),
+    ("Mercedes-Benz", "E-Class", "W213", "V поколение", (2016, 2023),
      [(Restyling.PRE, (2016, 2020), "#24272c"), (Restyling.REST, (2020, 2023), "#2f3238")]),
-    ("Mercedes Benz", "A-Class", "W177 / V177", "IV поколение", (2018, None),
+    ("Mercedes-Benz", "A-Class", "W177 / V177", "IV поколение", (2018, None),
      [(Restyling.PRE, (2018, 2022), "#8a8f96"), (Restyling.REST, (2022, None), "#9aa0a8")]),
-    ("Mercedes Benz", "C-Class", "W204 / C204", "III поколение", (2007, 2015),
-     [(Restyling.PRE, (2007, 2011), "#2e3440"), (Restyling.REST, (2011, 2015), "#3a4150")]),
-    ("Mercedes Benz", "C-Class", "W205 / C205 / S205", "IV поколение", (2014, 2023),
-     [(Restyling.PRE, (2014, 2018), "#1f2f4a"), (Restyling.REST, (2018, 2023), "#28395a")]),
-    ("Mercedes Benz", "E-Class", "W212", "IV поколение", (2009, 2016),
+    ("Mercedes-Benz", "C-Class", "W204 / S204", "III поколение", (2007, 2014),
+     [(Restyling.PRE, (2007, 2011), "#2e3440"), (Restyling.REST, (2011, 2014), "#3a4150")]),
+    ("Mercedes-Benz", "C-Class", "W205 / S205", "IV поколение", (2014, 2021),
+     [(Restyling.PRE, (2014, 2018), "#1f2f4a"), (Restyling.REST, (2018, 2021), "#28395a")]),
+    ("Mercedes-Benz", "E-Class", "W212", "IV поколение", (2009, 2016),
      [(Restyling.PRE, (2009, 2013), "#3b3f45"), (Restyling.REST, (2013, 2016), "#474c53")]),
-    ("Mercedes Benz", "E-Class Coupe", "C238", "I поколение", (2017, 2023),
+    ("Mercedes-Benz", "E-Class Coupe", "C238", "I поколение", (2017, 2023),
      [(Restyling.PRE, (2017, 2020), "#6b1f24"), (Restyling.REST, (2020, 2023), "#7a262c")]),
-    ("Mercedes Benz", "CLA", "C117 / X117", "I поколение", (2013, 2019),
+    ("Mercedes-Benz", "CLA", "C117 / X117", "I поколение", (2013, 2019),
      [(Restyling.PRE, (2013, 2016), "#c9ccd1"), (Restyling.REST, (2016, 2019), "#b9bdc3")]),
-    ("Mercedes Benz", "CLA", "C118 / X118", "II поколение", (2019, None),
+    ("Mercedes-Benz", "CLA", "C118 / X118", "II поколение", (2019, None),
      [(Restyling.PRE, (2019, 2023), "#24344f"), (Restyling.REST, (2023, None), "#2d3f5e")]),
-    ("Mercedes Benz", "CLE", "C236", "I поколение", (2023, None), [(Restyling.SINGLE, (2023, None), "#5d6b7a")]),
-    ("Mercedes Benz", "CLS", "C218 / X218", "II поколение", (2011, 2018),
+    ("Mercedes-Benz", "CLE", "C236", "I поколение", (2023, None), [(Restyling.SINGLE, (2023, None), "#5d6b7a")]),
+    ("Mercedes-Benz", "CLS", "C218 / X218", "II поколение", (2011, 2018),
      [(Restyling.PRE, (2011, 2014), "#1c1d21"), (Restyling.REST, (2014, 2018), "#26282d")]),
-    ("Mercedes Benz", "CLS", "C257", "III поколение", (2018, 2023),
+    ("Mercedes-Benz", "CLS", "C257", "III поколение", (2018, 2023),
      [(Restyling.PRE, (2018, 2021), "#4a4f57"), (Restyling.REST, (2021, 2023), "#565c65")]),
     ("Toyota", "Camry", "XV70", "VIII поколение", (2017, 2024),
      [(Restyling.PRE, (2017, 2021), "#7a1f1f"), (Restyling.REST, (2021, 2024), "#8a2a26")]),
@@ -282,17 +283,19 @@ class Command(BaseCommand):
 
     def _cars(self, redraw=False):
         for i, name in enumerate(BRANDS):
-            Brand.objects.get_or_create(name=name, defaults={"slug": make_slug(name), "aliases": ALIASES.get(name, ""),
+            # По slug: название марки могли поправить (миграция 0004 или CRM), второй такой марки быть не должно.
+            Brand.objects.get_or_create(slug=make_slug(name), defaults={"name": name, "aliases": ALIASES.get(name, ""),
                                                              "sort": 100 + i})
         versions = {}
         for brand_name, model_name, code, title, years, rests in BODIES:
-            brand = Brand.objects.get(name=brand_name)
+            brand = Brand.objects.get(slug=make_slug(brand_name))
             model, _ = CarModel.objects.get_or_create(brand=brand, name=model_name,
                                                       defaults={"aliases": MODEL_ALIASES.get(model_name, "")})
-            body, _ = Body.objects.get_or_create(model=model, code=code, defaults={
-                "title": title, "year_from": years[0], "year_to": years[1]})
+            # Кузов мог завести data-миграция справочника под другим составным кодом («F10 / F11» вместо «F10»).
+            body = find_body(model, code) or Body.objects.create(
+                model=model, code=code, title=title, year_from=years[0], year_to=years[1])
             for restyling, (y_from, y_to), color in rests:
-                parts = [brand_name.split()[0], model_name] + ([code] if code != model_name else []) + [restyling]
+                parts = [brand_name.replace("-", " ").split()[0], model_name] + ([code] if code != model_name else []) + [restyling]
                 vcode = make_slug("-".join(parts))
                 version, created = BodyVersion.objects.get_or_create(body=body, restyling=restyling, defaults={
                     "code": vcode, "year_from": y_from, "year_to": y_to,
@@ -303,6 +306,11 @@ class Command(BaseCommand):
                     version.image.save(f"{vcode}-{secrets.token_hex(3)}.png", car_image(shape_for(model_name), color, seed=len(versions)), save=True)
                 versions[vcode] = version
         self._photos(versions)
+        # Фото и годы от клиента (cars/client_photos) — поверх демо-фото, как в миграции 0004.
+        photo_import.apply_years(Brand, Body, BodyVersion)
+        photo_import.apply_photos(Brand, BodyVersion)
+        for version in versions.values():
+            version.refresh_from_db()
         return versions
 
     def _photos(self, versions):

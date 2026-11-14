@@ -16,8 +16,18 @@ def get_cart(request, create=False) -> Optional[Cart]:
     cart_id = request.session.get("cart_id")
     if cart_id:
         cart = Cart.objects.filter(pk=cart_id).first()
+    if cart is not None and cart.customer_id is None and getattr(request, "user", None) and request.user.is_authenticated:
+        from customers.services import get_customer
+
+        customer = get_customer(request)  # корзины, заведённые до привязки к аккаунту
+        if customer:
+            Cart.objects.filter(pk=cart.pk).update(customer=customer)
+            cart.customer = customer
     if cart is None and create:
-        cart = Cart.objects.create()
+        from customers.services import get_customer
+
+        # Корзина вошедшего покупателя сразу принадлежит аккаунту — вернётся к нему после выхода и на другом устройстве.
+        cart = Cart.objects.create(customer=get_customer(request))
         request.session["cart_id"] = cart.pk
     return cart
 
@@ -29,19 +39,41 @@ def cart_count(request) -> int:
     return sum(CartItem.objects.filter(cart_id=cart_id).values_list("qty", flat=True))
 
 
+MAX_QTY = 99
+
+
+def qty_limit(product) -> int:
+    """Сколько штук товара может лежать в корзине: остаток для «в наличии», иначе общий потолок."""
+    if product.sale_mode == SaleMode.IN_STOCK:
+        return min(product.available_qty, MAX_QTY)
+    return MAX_QTY
+
+
 def add_item(request, product, qty, version=None):
+    """Кладёт товар в корзину, не больше остатка. Возвращает (позиция или None, сколько реально добавлено).
+
+    Раньше корзина принимала любое количество и блокировала его только на оформлении — покупатель видел
+    «в корзине», а потом «доступно только N»."""
     if qty < 1:
         raise ValueError("Количество должно быть положительным")
-    cart = get_cart(request, create=True)
-    item, created = CartItem.objects.get_or_create(
-        cart=cart, product=product, version=version, defaults={"qty": qty, "price_seen": product.current_price()}
-    )
-    if not created:
-        item.qty += qty
+    limit = qty_limit(product)
+    cart = get_cart(request, create=limit > 0)
+    if limit <= 0:
+        return None, 0
+    item = CartItem.objects.filter(cart=cart, product=product, version=version).first()
+    already = item.qty if item else 0
+    added = max(min(qty, limit - already), 0)
+    if item is None:
+        if not added:
+            return None, 0
+        item = CartItem.objects.create(cart=cart, product=product, version=version, qty=added,
+                                       price_seen=product.current_price())
+    elif added:
+        item.qty += added
         item.price_seen = product.current_price()
         item.save()
     cart.save()
-    return item
+    return item, added
 
 
 @dataclass
@@ -168,7 +200,9 @@ def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, met
             if priced.unit_price is None:
                 line.blockers.append("Цена по запросу — оформите запрос расчёта")
             if product.sale_mode == SaleMode.IN_STOCK and item.qty > product.available_qty:
-                line.blockers.append(f"Доступно только {product.available_qty} {product.get_unit_display()}")
+                line.blockers.append(
+                    f"В наличии только {product.available_qty} — уменьшите количество" if product.available_qty
+                    else "Закончился на складе — удалите из корзины или запросите поставку")
             if product.sale_mode == SaleMode.ON_ORDER:
                 line.warnings.append(f"Под заказ, ориентир срока: {product.lead_time}. Срок подтвердит менеджер.")
             for req in product.requirement_list:

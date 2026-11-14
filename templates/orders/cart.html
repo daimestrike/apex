@@ -1,7 +1,9 @@
 {% extends "base.html" %}{% load apex %}
 {% block title %}Корзина — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}purchase-page{% endblock %}
 {% block content %}
+{% include "includes/purchase_steps.html" with step=1 %}
 <h1>Корзина</h1>
 {% if summary.is_empty %}
   <div class="card empty"><p>В корзине пока пусто.</p><a class="btn" href="{% url 'parts' %}">В каталог</a></div>
@@ -30,6 +32,8 @@
           <td>
             <form method="post" action="{% url 'cart_update' line.item.pk %}" class="inline-form">{% csrf_token %}
               <input class="qty" type="number" name="qty" min="0" max="99" value="{{ line.qty }}" data-autosubmit aria-label="Количество">
+              {# Enter в поле отправляет форму первой кнопкой — она должна обновлять количество, а не удалять товар #}
+              <button class="sr-only" tabindex="-1" aria-hidden="true">Обновить</button>
               <button class="btn ghost small" name="remove" value="1" title="Удалить">✕</button>
             </form>
           </td>

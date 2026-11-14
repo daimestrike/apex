@@ -164,9 +164,19 @@ class Order(models.Model):
         return any(item.unit_price is None for item in self.items.all())
 
     @property
+    def received_amount(self):
+        """Сколько денег поступило всего, без учёта возвратов."""
+        return sum(p.amount for p in self.payments.filter(status=Payment.Status.SUCCEEDED))
+
+    @property
     def paid_amount(self):
-        total = sum(p.amount for p in self.payments.filter(status=Payment.Status.SUCCEEDED))
-        return total - sum(r.amount for r in self.refunds.all())
+        """Сколько денег у магазина сейчас: поступило минус возвращено."""
+        return self.received_amount - sum(r.amount for r in self.refunds.all())
+
+    @property
+    def fully_paid(self):
+        """Покрыта ли оплатой сумма заказа. Возврат части позиций этого не меняет: вернули ровно их стоимость."""
+        return self.payable_amount > 0 and self.received_amount >= self.payable_amount
 
     @property
     def offer_expired(self):

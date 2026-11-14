@@ -2,14 +2,14 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>{% block title %}CRM{% endblock %} · {{ shop.company_name }}</title>
-<link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+<link rel="icon" href="{% static 'img/apex-crest.png' %}" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=28"></head>
+<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29"><link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=1"></head>
 <body class="crm">
 <div class="crm-shell">
   <aside class="crm-side">
-    <a class="logo" href="{% url 'crm:dashboard' %}"><span></span>{{ shop.company_name }} CRM</a>
+    <a class="logo" href="{% url 'crm:dashboard' %}"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="60" height="60" alt="{{ shop.company_name }}"> CRM</a>
     <form class="crm-search" method="get" action="{% url 'crm:search' %}" role="search">
       <input type="search" name="q" value="{% if request.resolver_match.url_name == 'search' %}{{ request.GET.q }}{% endif %}" placeholder="Поиск · /" aria-label="Поиск по CRM" data-crm-search>
     </form>

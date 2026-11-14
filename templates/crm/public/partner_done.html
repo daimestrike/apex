@@ -1,2 +1,3 @@
 {% extends "base.html" %}
+{% block page_class %}info-page{% endblock %}
 {% block content %}<div class="card empty"><h1>Спасибо, {{ app.name }}!</h1><p>Заявка компании «{{ app.company }}» принята. Менеджер рассмотрит её и свяжется с вами.</p><a class="btn" href="{% url 'home' %}">На главную</a></div>{% endblock %}

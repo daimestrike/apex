@@ -74,13 +74,15 @@ def accrue_for_order(order, actor=None):
     if order.payment_status not in (PaymentStatus.PAID, PaymentStatus.PARTIAL_REFUND):
         return 0
     created = 0
-    for item in order.items.all():
-        if not item.line_total:
+    for item in order.items.prefetch_related("refund_items"):
+        # Позиции, возвращённые до исполнения, в оборот не идут (сторно для них не создаётся — нечего сторнировать).
+        amount = (item.line_total or 0) - sum(r.amount for r in item.refund_items.all())
+        if amount <= 0:
             continue
         try:
             with transaction.atomic():
                 LoyaltyEntry.objects.create(
-                    customer=order.customer, kind=LoyaltyEntry.Kind.ACCRUAL, amount=item.line_total,
+                    customer=order.customer, kind=LoyaltyEntry.Kind.ACCRUAL, amount=amount,
                     order=order, order_item=item, reason=f"Исполнен заказ {order.number}", author=actor,
                 )
                 created += 1

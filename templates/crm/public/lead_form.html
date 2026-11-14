@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Подбор детали — {{ shop.company_name }}{% endblock %}
+{% block page_class %}info-page{% endblock %}
 {% block content %}
 <h1>{% if form.kind.value == 'install' %}Установка{% elif form.kind.value == 'price' %}Запрос цены{% elif form.kind.value == 'compat' %}Проверка совместимости{% else %}Подбор с менеджером{% endif %}</h1>
 <div class="split right">

@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% load apex %}
 {% block title %}Заказ {{ order.number }} — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}purchase-page{% endblock %}
 {% block content %}
 {% if in_account %}<nav class="breadcrumbs"><a href="{% url 'account' %}">Кабинет</a> / <a href="{% url 'account_orders' %}">Заказы</a></nav>{% endif %}
 <div class="row between">

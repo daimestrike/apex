@@ -5,48 +5,11 @@ garage_cars — машины клиента для быстрого перекл
 {% endcomment %}
 {% with b=selection.body m=selection.model v=selection.version %}
 <section class="car-hero" aria-label="Выбранная машина">
-  <div class="car-hero__head">
-    <p class="eyebrow">{{ selection.brand.name }}{% if garage_car.name %} · {{ garage_car.name }}{% elif not garage_car %} · ваш подбор{% endif %}</p>
-    <h1 class="car-hero__title">{% if m %}{{ m.name }}{% else %}{{ selection.brand.name }}{% endif %}{% if b %} <span>{{ b.code }}</span>{% endif %}</h1>
-    <p class="car-hero__sub">
-      {% if v %}{% if b.title %}{{ b.title }} · {% endif %}{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}
-      {% elif b %}{% if b.title %}{{ b.title }} · {% endif %}все рестайлинги{% if b.years %} · {{ b.years }}{% endif %}
-      {% elif m %}все кузова модели{% else %}все модели марки{% endif %}
-    </p>
-    {% if not selection.is_exact %}<p class="car-hero__warn">Уточните кузов и рестайлинг — тогда отметим точную совместимость каждой детали.</p>{% endif %}
-    <div class="car-hero__cta">
-      <a class="btn" href="{{ showcase.links.parts }}">Детали для этой машины</a>
-      <details class="car-hero__change">
-        <summary class="link-more">Сменить машину</summary>
-        <form action="{% url 'select_car' %}" method="get" class="car-hero__picker">
-          {% include "includes/car_picker.html" with pid="hero" submit_label="Показать детали" %}
-          <a class="small muted" href="{% url 'parts' %}?car=reset">Сбросить выбор</a>
-        </form>
-      </details>
-    </div>
-    {% if garage_cars|length > 1 %}
-    <div class="seg" aria-label="Машины из гаража">
-      {% for car in garage_cars %}
-      <a href="{% url 'garage_select' car.pk %}?to=home" class="{% if garage_car and car.pk == garage_car.pk %}active{% endif %}">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
-
-  <div class="car-hero__media">
-    {% include "includes/car_stage.html" with version=v photo=garage_car.photo alt=garage_car.title real=True %}
-  </div>
-
-  <div class="car-stats">
-    <a href="{{ showcase.links.parts }}"><b>{{ showcase.parts }}</b><span>{{ showcase.parts|plural:"запчасть,запчасти,запчастей" }}</span></a>
-    <a href="{{ showcase.links.bodykit }}"><b>{{ showcase.bodykit }}</b><span>боди кит{{ showcase.bodykit|plural:",а,ов" }}</span></a>
-    <a href="{{ showcase.links.in_stock }}"><b>{{ showcase.in_stock }}</b><span>в наличии</span></a>
-    <a href="{{ showcase.links.sale }}"><b>{{ showcase.sale }}</b><span>на распродаже</span></a>
-  </div>
+  {% include "includes/home_intro.html" %}
 
   <div class="car-hero__shelf">
-    <div class="section-title"><h2>Подходит для {% if m %}{{ m.name }}{% else %}{{ selection.brand.name }}{% endif %}{% if b %} {{ b.code }}{% endif %}</h2>
-      {% if showcase.total %}<a class="link-more" href="{{ showcase.links.parts }}">Смотреть все {{ showcase.total }}</a>{% endif %}</div>
+    <div class="section-title"><h2>{% if selection.is_exact %}Подходит для {% else %}Подборка для {% endif %}{% if m %}{{ m.name }}{% else %}{{ selection.brand.name }}{% endif %}{% if b %} {{ b.code }}{% endif %}</h2>
+      {% if showcase.total %}<a class="link-more" href="{{ showcase.links.parts }}">Каталог запчастей</a>{% endif %}</div>
     {% if showcase.picks %}
     <div class="hscroll">{% for p in showcase.picks %}{% include "includes/product_mini.html" %}{% endfor %}</div>
     {% else %}

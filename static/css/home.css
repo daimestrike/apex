@@ -1,430 +1,201 @@
-/* Главная: живой первый экран и анимации. Подключается только на главной поверх apex.css,
-   палитру и структуру не меняет. Откат — убрать подключение в catalog/home.html. */
-:root { --ease-out: cubic-bezier(.2, .7, .2, 1); --hero-bg: #181c21; }
+/* Главная: только то, что есть на главной. Цвета, шрифты, кнопки, поля и карточки товара — общие,
+   из storefront.css (он подключается раньше этого файла). Анимации появления ставит home.js. */
 
-/* ---------- первый экран: светлая «редакционная» раскладка ----------
-   Слева крупный простой текст и список разделов, внизу кнопки магазина;
-   справа большое фото машины, под ним переключатель; снизу тонкая строка с условиями. */
-.ahero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: 1fr auto;
-  gap: 0 56px; min-height: clamp(600px, calc(100vh - 150px), 780px); padding: 44px 44px 0; color: var(--ink); overflow: hidden;
-  background: rgba(255, 255, 255, .62); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
-  border-radius: 36px; box-shadow: var(--glass-shadow); }
-.ahero--no-photo { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-.ahero__copy { display: flex; flex-direction: column; align-self: stretch; min-width: 0; padding: 4px 0 40px; }
-.ahero__eyebrow { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin: 0 0 26px; padding: 7px 14px 7px 11px;
-  border-radius: 999px; font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: -.005em; color: var(--ink-2);
-  background: rgba(255, 255, 255, .8); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 22, 40, .06), 0 6px 16px -10px rgba(20, 22, 40, .3);
-  animation: fade-up .8s var(--ease-out) both; }
-.ahero__eyebrow > span { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); transform: none; box-shadow: 0 0 10px rgba(255, 90, 31, .7); }
-.ahero h1 { margin: 0; color: var(--ink); font-size: clamp(40px, 4.3vw, 62px); line-height: 1.02; letter-spacing: -.038em; font-weight: 500; }
-.ahero h1 .ln { display: block; overflow: hidden; padding-bottom: .08em; margin-bottom: -.08em; }
-.ahero h1 .ln > span { display: block; color: var(--ink); animation: line-up 1.1s var(--ease-out) both; }
-.ahero h1 .ln + .ln > span { animation-delay: .12s; }
-.ahero h1 .ln > span.ahero__accent { color: var(--brand); }
-.ahero__lead { max-width: 430px; margin: 18px 0 0; font-size: 17px; line-height: 1.5; letter-spacing: -.015em; color: var(--ink-3);
-  animation: fade-up .9s .25s var(--ease-out) both; }
+.storefront.home-page main { padding-top: 24px; }
+.home-page .car-hero { padding: 0; text-align: left; }
 
-/* список разделов — крупным текстом, как меню; наведённый пункт остаётся тёмным, остальные притухают */
-.ahero__menu { display: flex; flex-direction: column; align-items: flex-start; margin: 30px 0 0; }
-.ahero__menu a { display: inline-flex; align-items: baseline; gap: .3em; padding: 1px 0; color: var(--ink); font-size: clamp(24px, 2.3vw, 34px);
-  line-height: 1.24; font-weight: 400; letter-spacing: -.028em; transition: color .3s, transform .4s var(--ease-out);
-  animation: fade-up .8s var(--ease-out) both; }
-.ahero__menu a:nth-child(1) { animation-delay: .3s; } .ahero__menu a:nth-child(2) { animation-delay: .36s; }
-.ahero__menu a:nth-child(3) { animation-delay: .42s; } .ahero__menu a:nth-child(4) { animation-delay: .48s; }
-.ahero__menu a:nth-child(5) { animation-delay: .54s; } .ahero__menu a:nth-child(6) { animation-delay: .6s; }
-.ahero__menu a span { font-size: .62em; color: var(--brand); opacity: 0; transform: translateX(-10px); transition: opacity .25s, transform .4s var(--ease-out); }
-.ahero__menu a:hover, .ahero__menu a:focus-visible { color: var(--ink); text-decoration: none; transform: translateX(8px); }
-.ahero__menu a:hover span, .ahero__menu a:focus-visible span { opacity: 1; transform: none; }
-.ahero__menu:hover a:not(:hover) { color: #b4b4ba; }
+/* ---------- первый экран: фото машины, заголовок, одно главное действие ---------- */
+.home-intro { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-lg); background: #26292e;
+  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .55); }
+.home-intro > * { min-width: 0; }
+.home-intro__visual { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.home-intro__visual::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 16, 22, .8), rgba(11, 16, 22, .38) 42%, rgba(11, 16, 22, .02) 78%); }
+.home-intro__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 54%; }
+.home-intro__render { object-fit: contain; }
+.home-intro__copy { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; max-width: 580px; min-height: 520px;
+  padding: 48px; color: #fff; }
+.home-intro .page-kicker { align-self: flex-start; display: inline-flex; align-items: center; margin: 0 0 24px; padding: 7px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 500; color: #fff; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.storefront:not(.garage-page) .home-intro h1 { margin: 0 0 20px; font-size: clamp(44px, 5.2vw, 76px); line-height: 1.02; letter-spacing: -.04em;
+  font-weight: 600; color: #fff; text-wrap: initial; }
+.home-intro h1 em { display: block; font-style: normal; color: rgba(255, 255, 255, .64); }
+.home-intro__lead { max-width: 42ch; margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255, 255, 255, .86); }
+.home-intro__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 30px; }
+.home-intro__actions .btn { gap: 10px; padding: 14px 24px; font-size: 16px; }
+.home-intro__actions .btn:hover { transform: translateY(-1px); }
+.home-intro__secondary { font-size: 15px; font-weight: 500; color: #fff; }
+.home-intro__secondary:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.home-intro__note { margin: 18px 0 0; font-size: 13px; color: rgba(255, 255, 255, .7); }
+.home-intro__caption { display: none; }
+.home-intro__credit { position: absolute; z-index: 1; right: 20px; bottom: 14px; max-width: 50%; margin: 0; font-size: 10px; line-height: 1.4;
+  text-align: right; color: rgba(255, 255, 255, .7); }
+.home-intro__credit a { color: inherit; }
+/* выбранная машина: смена прямо в первом экране */
+.home-intro__change { margin-top: 22px; scroll-margin-top: 110px; }
+.home-intro__change summary { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; font-size: 15px; font-weight: 500;
+  color: rgba(255, 255, 255, .92); }
+.home-intro__change summary::-webkit-details-marker { display: none; }
+.home-intro__change summary span { font-size: 20px; line-height: 1; transition: transform .3s var(--ease-out); }
+.home-intro__change[open] summary span { transform: rotate(45deg); }
+.home-intro__picker { margin-top: 14px; padding: 22px; border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-hover); }
+.home-intro__picker .picker { padding: 0; background: none; }
+.home-intro__picker .picker .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-intro__picker .picker-image { display: none; }
+.home-intro__picker [data-picker-submit] { margin-top: 14px; }
+.home-intro__garage { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.home-intro__garage a { padding: 7px 12px; border-radius: 999px; font-size: 13px; background: var(--surface-3); color: var(--ink); }
+.home-intro__garage a:hover { text-decoration: none; background: #dcdce1; }
+.home-intro__garage a[aria-current] { background: var(--ink); color: #fff; }
+/* кузов без фото: силуэт и подпись */
+.home-intro__placeholder { position: relative; overflow: hidden; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+  padding: 48px; color: #fff; background: radial-gradient(ellipse at 75% 30%, #5c6674, #262d39 65%); }
+.home-intro__silhouette { position: absolute; left: 38%; bottom: 14%; width: 46%; max-width: 520px; color: rgba(255, 255, 255, .08); }
+.home-intro__placeholder > span, .home-intro__placeholder > p { position: relative; text-align: right; }
+.home-intro__placeholder > span { font-size: 72px; font-weight: 600; letter-spacing: -.05em; }
+.home-intro__placeholder p { font-size: 18px; color: rgba(255, 255, 255, .8); }
 
-.ahero__cta { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 34px; animation: fade-up .9s .65s var(--ease-out) both; }
-.ahero__cta .btn { background: var(--brand); color: #181c21; border-radius: 999px; padding: 16px 24px 16px 26px; font-size: 17px; font-weight: 600;
-  letter-spacing: -.015em; box-shadow: 0 10px 30px -10px rgba(255, 90, 31, .7), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.ahero__cta .btn:hover { background: #ff7947; color: #181c21; }
-/* вторая кнопка — капсула: светлая в первом экране, тёмное стекло в финальном блоке */
-.ahero__help { display: inline-flex; align-items: center; gap: 6px; padding: 15px 22px; border-radius: 999px; font-size: 15px; font-weight: 500; color: #fff;
-  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
-  transition: background .25s, color .25s, box-shadow .25s; }
-.ahero__help span { display: inline-block; transition: transform .3s var(--ease-out); }
-.ahero__help:hover { color: #fff; background: rgba(255, 255, 255, .2); text-decoration: none; }
-.ahero__help:hover span { transform: translateX(4px); }
-.ahero .ahero__help { color: var(--ink); background: rgba(255, 255, 255, .8); border-color: rgba(20, 22, 40, .08);
-  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 22, 40, .05), 0 8px 20px -14px rgba(20, 22, 40, .35); }
-.ahero .ahero__help:hover { color: var(--ink); background: #fff; }
+/* ---------- подбор машины ---------- */
+.apicker { margin-top: 24px; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; padding: 44px;
+  border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 90px; }
+.apicker > * { min-width: 0; }
+.apicker h2 { margin: 0; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.05; letter-spacing: -.03em; font-weight: 600; text-wrap: wrap; }
+.apicker__text .muted { margin: 14px 0 0; font-size: 17px; line-height: 1.5; }
+.apicker__progress { height: 4px; margin: 26px 0 10px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.apicker__progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); border-radius: 4px; background: var(--accent);
+  transition: width .6s var(--ease-out); }
+.apicker__state { margin: 0 0 18px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.apicker .seg { max-width: 100%; overflow-x: auto; }
+.apicker .picker { padding: 0; background: none; }
+.apicker .picker .steps { counter-reset: pick; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; background: none; border-radius: 0; }
+.apicker .picker .steps label { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.apicker .picker .steps label::before { counter-increment: pick; content: counter(pick); display: inline-grid; place-items: center; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: 600; transition: background .3s, color .3s; }
+.apicker .picker .steps > div:has(option:checked:not([value=""])) label { color: var(--ink); }
+.apicker .picker .steps > div:has(option:checked:not([value=""])) label::before { content: "✓"; background: var(--accent); color: #fff; }
+.apicker select { padding-block: 13px; font-size: 16px; }
+.apicker .picker-image { display: none; }
+.apicker [data-picker-submit] { margin-top: 18px; padding: 15px 22px; font-size: 16px; }
+.apicker [data-picker-submit][disabled] { opacity: 1; background: var(--surface-3); color: var(--ink-4); cursor: not-allowed; }
 
-/* фото: своя рамка, подпись и «Детали» на нижней тёмной растяжке */
-.ahero__media { position: relative; display: flex; flex-direction: column; gap: 14px; align-self: stretch; min-width: 0; padding-bottom: 40px;
-  animation: fade-in 1.4s .05s ease both; }
-.ahero__frame { position: relative; flex: 1; min-height: 420px; border-radius: 26px; overflow: hidden; isolation: isolate; background: #e6e6eb;
-  box-shadow: 0 30px 70px -40px rgba(20, 22, 40, .6); }
-.ahero__panel, .ahero__panel[hidden] { position: absolute; inset: 0; margin: 0; display: block; opacity: 0; visibility: hidden;
-  transition: opacity 1s var(--ease-out), visibility 0s linear 1s; }
-.ahero__panel:not([hidden]) { opacity: 1; visibility: visible; transition: opacity 1s var(--ease-out); }
-.ahero__panel::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(0deg, rgba(14, 16, 20, .66) 0%, rgba(14, 16, 20, 0) 40%), linear-gradient(180deg, rgba(14, 16, 20, .28) 0%, rgba(14, 16, 20, 0) 16%); }
-.ahero__photo { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 55% 55%;
-  background: none; border-radius: 0; }
-.ahero__panel:not([hidden]) .ahero__photo { animation: hero-zoom 9s var(--ease-out) both; }
-.ahero__caption { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 22px; margin: 0; display: flex; justify-content: space-between;
-  align-items: flex-end; gap: 16px; color: #fff; }
-.ahero__panel:not([hidden]) .ahero__caption { animation: fade-up .8s .25s var(--ease-out) both; }
-.ahero__caption strong { display: block; font-size: 24px; font-weight: 600; line-height: 1.15; letter-spacing: -.025em; }
-.ahero__caption div > span { display: block; margin-top: 4px; font-size: 13px; color: rgba(255, 255, 255, .72); }
-.ahero__caption > a { color: #fff; white-space: nowrap; border-radius: 999px; padding: 11px 18px; font-size: 14px; font-weight: 500;
-  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .24); -webkit-backdrop-filter: blur(24px) saturate(160%);
-  backdrop-filter: blur(24px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); transition: background .25s, color .25s; }
-.ahero__caption > a:hover { background: #fff; color: #181c21; text-decoration: none; }
-.ahero__caption > a span { margin-left: 8px; }
-.ahero__credit { position: absolute; z-index: 2; top: 14px; left: 18px; right: 18px; min-height: 0; margin: 0; text-align: right; font-size: 10px;
-  line-height: 1.4; color: rgba(255, 255, 255, .62); }
-.ahero__credit a { color: inherit; }
+/* ---------- заголовки разделов ---------- */
+.home-page .section-title { margin: 80px 0 24px; }
+.home-page .section-title h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.08; letter-spacing: -.028em; font-weight: 600; }
+.home-page .section-title p.muted { margin-top: 8px; font-size: 17px; }
+.home-page main .eyebrow { margin: 0 0 8px; }
+.home-page .link-more { font-size: 15px; font-weight: 500; color: var(--link); white-space: nowrap; }
+.home-page .link-more::after { content: "→"; display: inline-block; margin-left: 6px; transition: transform .3s var(--ease-out); }
+.home-page .link-more:hover { text-decoration: none; }
+.home-page .link-more:hover::after { transform: translateX(4px); }
 
-/* переключатель машин — сегменты-капсулы под фото; полоска внизу активной показывает автосмену */
-.ahero__switcher { align-self: flex-start; display: flex; flex-wrap: nowrap; gap: 4px; max-width: 100%; padding: 5px; border-radius: 999px;
-  background: rgba(20, 22, 40, .06); box-shadow: inset 0 1px 2px rgba(20, 22, 40, .06); animation: fade-in 1.2s .6s var(--ease-out) both; }
-.ahero__switcher button { position: relative; isolation: isolate; overflow: hidden; border: 0; border-radius: 999px; padding: 9px 16px;
-  font: 500 14px/1.2 var(--font); letter-spacing: -.01em; color: var(--ink-2); background: transparent; cursor: pointer; white-space: nowrap;
-  transition: color .2s, background .25s, box-shadow .25s; }
-.ahero__switcher button span { margin-left: 5px; color: var(--ink-4); font-weight: 400; }
-.ahero__switcher button:hover { color: var(--ink); background: rgba(255, 255, 255, .5); }
-.ahero__switcher button[aria-pressed=true] { color: var(--ink); background: #fff; box-shadow: 0 1px 3px rgba(20, 22, 40, .12), 0 6px 14px -8px rgba(20, 22, 40, .35); }
-.ahero__bar { position: absolute; z-index: -1; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: var(--brand);
-  transform: scaleX(0); transform-origin: left; }
-.ahero.is-auto .ahero__switcher button[aria-pressed=true] .ahero__bar { animation: hero-progress 6.5s linear forwards; }
-.ahero.is-paused .ahero__switcher button[aria-pressed=true] .ahero__bar { animation-play-state: paused; }
-.ahero a:focus-visible, .ahero button:focus-visible { outline: 3px solid rgba(255, 90, 31, .55); outline-offset: 3px; }
+/* ---------- кузова с фото ---------- */
+.bodies__grid { gap: 16px; }
+.body-card { border-radius: var(--radius); box-shadow: var(--shadow); transition: transform .45s var(--ease-out), box-shadow .45s var(--ease-out); }
+.body-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
+.body-card img { transition: transform 1.1s var(--ease-out); }
+.body-card:hover img { transform: scale(1.06); }
+.body-card__text b { font-weight: 600; letter-spacing: -.02em; }
+.body-card__n { color: #fff; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .24);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
+.bodies__credits { font-size: 11px; color: var(--ink-4); }
 
-/* нижняя строка: условия магазина мелким текстом через тонкую линию */
-.ahero__benefits { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 -44px; padding: 20px 44px 22px;
-  list-style: none; border-top: 1px solid rgba(20, 22, 40, .08); color: var(--ink-3); font-size: 13px; font-weight: 500; letter-spacing: -.005em;
-  animation: fade-in 1.2s .7s var(--ease-out) both; }
-.ahero__benefits li { display: flex; align-items: center; gap: 9px; padding: 0; border: 0; }
-.ahero__benefits li::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); }
-
-@keyframes hero-zoom { from { transform: scale(1.1); } to { transform: scale(1); } }
-@keyframes hero-progress { to { transform: scaleX(1); } }
-@keyframes line-up { from { transform: translateY(105%); } to { transform: none; } }
-@keyframes fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-
-/* кнопка со стрелкой: стрелка уезжает вправо, по кнопке пробегает блик */
-.btn-arrow { position: relative; overflow: hidden; }
-.btn-arrow svg { width: 18px; height: 18px; margin-left: 6px; transition: transform .35s var(--ease-out); }
-.btn-arrow:hover svg { transform: translateX(4px); }
-.btn-arrow::after { content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transition: none; pointer-events: none; }
-.btn-arrow:hover::after { left: 130%; transition: left .7s var(--ease-out); }
-
-@media (max-width: 1080px) and (min-width: 861px) {
-  .ahero { gap: 0 32px; padding: 34px 30px 0; }
-  .ahero h1 { font-size: 44px; }
-  .ahero__benefits { margin: 0 -30px; padding-left: 30px; padding-right: 30px; }
-}
-@media (max-width: 860px) {
-  .ahero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 0; min-height: 0; padding: 26px 20px 0; border-radius: 28px; }
-  .ahero__copy { padding: 0 0 26px; }
-  .ahero__eyebrow { margin-bottom: 20px; font-size: 12px; }
-  .ahero h1 { font-size: clamp(36px, 9.5vw, 54px); margin: 0; }
-  .ahero__lead { font-size: 16px; margin: 14px 0 0; }
-  .ahero__menu { margin-top: 22px; }
-  .ahero__menu a { font-size: 26px; }
-  .ahero__cta { padding-top: 26px; }
-  .ahero__media { padding-bottom: 22px; }
-  .ahero__frame { flex: none; min-height: 0; aspect-ratio: 4 / 3; border-radius: 22px; }
-  .ahero__photo { aspect-ratio: auto; }
-  .ahero__caption { left: 16px; right: 16px; bottom: 14px; }
-  .ahero__caption strong { font-size: 19px; }
-  .ahero__caption div > span { font-size: 12px; }
-  .ahero__caption > a { padding: 9px 14px; font-size: 13px; }
-  .ahero__switcher { align-self: stretch; }
-  .ahero__switcher button { flex: 1; padding: 9px 6px; font-size: 13px; }
-  .ahero__switcher button span { margin-left: 3px; }
-  .ahero__benefits { grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0 -20px; padding: 16px 20px 18px; font-size: 13px; }
-}
-@media (max-width: 480px) {
-  .ahero__switcher button { flex: 1 1 auto; padding: 9px 10px; }
-  .ahero__switcher button span { display: none; }
-  .ahero__credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-}
-
-/* ---------- подбор: машина «въезжает» в превью ---------- */
-.apicker { transition: box-shadow .4s; }
-.apicker:focus-within { box-shadow: 0 0 0 1px rgba(255, 90, 31, .25), 0 24px 60px -30px rgba(0, 0, 0, .25); }
-.picker-image img { animation: car-in .8s var(--ease-out) both; }
-@keyframes car-in { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
-
-/* ---------- кузова: фото медленно приближается, снизу растёт оранжевая линия ---------- */
-.body-card::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 3px; background: var(--brand);
-  transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease-out); }
-.body-card:hover::before, .body-card:focus-visible::before { transform: scaleX(1); }
-.body-card:hover { transform: translateY(-4px); }
-.body-card img { transition: transform 1.2s var(--ease-out); }
-.body-card:hover img { transform: scale(1.07); }
-
-/* ---------- бегущая строка с марками ---------- */
-.ticker { margin: 64px 0 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+/* ---------- бегущая строка марок: тонкая лента-разделитель ---------- */
+.ticker { margin: 56px 0 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
 .ticker__track { display: flex; width: max-content; animation: ticker 60s linear infinite; }
 .ticker:hover .ticker__track { animation-play-state: paused; }
-.ticker span { display: flex; align-items: center; gap: 36px; padding-right: 36px; white-space: nowrap; color: #c9c9ce;
-  font: 600 clamp(40px, 6vw, 84px)/1.1 var(--display); letter-spacing: -.035em; }
-.ticker span::after { content: ""; width: .14em; height: .5em; background: var(--brand); transform: skewX(-18deg); opacity: .85; }
+.ticker span { display: flex; align-items: center; gap: 24px; padding-right: 24px; white-space: nowrap; color: rgba(29, 29, 31, .16);
+  font: 600 clamp(24px, 2.6vw, 36px)/1.2 var(--display); letter-spacing: -.03em; }
+.ticker span::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: .55; }
 @keyframes ticker { to { transform: translateX(-25%); } }
 .brands .section-title { margin-top: 24px; }
 
-/* ---------- разделы: линия сверху и стрелка при наведении ---------- */
-.sections a { position: relative; overflow: hidden; }
-.sections a::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--brand); transform: scaleX(0);
-  transform-origin: left; transition: transform .45s var(--ease-out); }
-.sections a:hover::before { transform: scaleX(1); }
-.sections a strong::after { content: "›"; display: inline-block; margin-left: .3em; transition: transform .3s var(--ease-out); }
-.sections a:hover strong::after { transform: translateX(5px); }
+/* ---------- метки марок и категорий ---------- */
+.home-page .chip { padding: 10px 18px; font-size: 14px; font-weight: 500; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  transition: background .2s, transform .25s var(--ease-out); }
+.home-page .chip:hover { background: var(--surface-3); transform: translateY(-2px); }
+.home-page .chip-n { opacity: .55; }
 
-/* ---------- товары: приближение фото вместо увеличения всей карточки ---------- */
-.pcard:hover { transform: translateY(-4px); }
-.pcard .thumb img { transition: transform .9s var(--ease-out); }
-.pcard:hover .thumb img { transform: scale(1.06); }
-.chip { transition: background .2s, color .2s, transform .2s var(--ease-out); }
-.chip:hover { transform: translateY(-2px); }
+/* ---------- товары: полными рядами по четыре ---------- */
+@media (min-width: 1001px) { .home-page .grid.products { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* ---------- как мы работаем: шкала заполняется по шагам ---------- */
-.howto__steps li { position: relative; overflow: hidden; }
-.howto__steps li::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--brand);
-  transform: scaleX(0); transform-origin: left; transition: transform .9s var(--ease-out); }
-.howto__steps li.is-in::before, .howto__steps li.is-done::before { transform: scaleX(1); }
-.howto__steps li:nth-child(2)::before { transition-delay: .25s; }
-.howto__steps li:nth-child(3)::before { transition-delay: .5s; }
-.howto__steps li > span { transition: background .3s, transform .3s var(--ease-out); }
-.howto__steps li:hover > span { background: var(--brand); transform: rotate(-8deg) scale(1.08); }
+/* ---------- как мы работаем ---------- */
+.howto__steps { gap: 16px; }
+.howto__steps li { padding: 28px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.howto__steps li > span { margin-bottom: 18px; background: var(--surface-3); color: var(--ink-2); font-weight: 600; transition: background .3s, color .3s; }
+.howto__steps li:hover > span { background: var(--accent); color: #fff; }
+.howto__steps h3 { font-size: 20px; }
+.howto__steps p { color: var(--ink-3); }
 
 /* ---------- финальный призыв ---------- */
-.cta-band { position: relative; overflow: hidden; isolation: isolate; }
-.cta-band::before { content: ""; position: absolute; z-index: -1; right: -40px; top: -20%; bottom: -20%; width: 220px;
-  background: repeating-linear-gradient(90deg, rgba(255, 90, 31, .16) 0 14px, transparent 14px 40px); transform: skewX(-18deg);
-  animation: stripes 14s linear infinite; }
-@keyframes stripes { to { background-position: 80px 0; } }
+.cta-band { margin-top: 80px; padding: 44px; border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.cta-band h2 { color: var(--ink); font-weight: 600; letter-spacing: -.028em; }
+.cta-band p { color: var(--ink-3); }
+.cta-band__actions { gap: 12px; }
+.cta-band .btn { padding: 14px 24px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 500; }
+.cta-band .btn:hover { background: var(--accent-hover); color: #fff; }
+.cta-band .ahero__help { display: inline-flex; align-items: center; gap: 6px; padding: 14px 22px; border-radius: 999px; font-size: 16px; font-weight: 500;
+  background: var(--surface-3); color: var(--ink); transition: background .2s; }
+.cta-band .ahero__help:hover { background: #dcdce1; text-decoration: none; }
+.btn-arrow svg { width: 18px; height: 18px; margin-left: 4px; transition: transform .35s var(--ease-out); }
+.btn-arrow:hover svg { transform: translateX(4px); }
 
-/* ---------- единый акцент главной: оранжевые кнопки, тёмные ссылки с оранжевой стрелкой ---------- */
-main { --accent: #ff5a1f; --accent-hover: #ff7947; --accent-ink: #181c21; --link: #1d1d1f; --accent-soft: #fff0e9; }
-main .btn { font-weight: 600; }
-main .btn.secondary { color: var(--ink); }
-.link-more { font-size: 15px; font-weight: 500; }
-.link-more::after { content: "→"; display: inline-block; margin-left: 8px; color: var(--brand); transition: transform .3s var(--ease-out); }
-.link-more:hover { text-decoration: none; }
-.link-more:hover::after { transform: translateX(4px); }
+/* ---------- выбранная машина: подходящие позиции лентой ---------- */
+.home-page .car-hero__shelf { margin-top: 0; }
+.home-page .car-hero__shelf .section-title { margin-top: 48px; }
+.home-page .hscroll { grid-auto-columns: calc((100% - 60px) / 4); gap: 20px; padding-bottom: 16px; }
+.home-page .pmini { border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); transition: transform .45s var(--ease-out), box-shadow .45s var(--ease-out); }
+.home-page .pmini:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
+.home-page .pmini__img { background: var(--surface); }
+.home-page .pmini__name { font-size: 15px; font-weight: 600; }
+.home-page .pmini__meta { padding-bottom: 18px; }
 
-/* ---------- заголовки разделов: подпись с фирменным штрихом, крупнее и плотнее ---------- */
-main .eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .12em;
-  text-transform: uppercase; color: var(--ink-3); }
-main .eyebrow::before { content: ""; width: 4px; height: 12px; background: var(--brand); transform: skewX(-18deg); }
-.section-title { margin: 88px 0 28px; }
-.section-title h2 { font-size: clamp(30px, 3.6vw, 46px); line-height: 1.04; letter-spacing: -.035em; font-weight: 700; }
-.section-title p.muted { margin-top: 10px; }
-
-/* ---------- подбор: шаги с номерами, шкала прогресса, «студия» для машины ---------- */
-.apicker { padding: 44px; gap: 48px; align-items: stretch; }
-.apicker__text { display: flex; flex-direction: column; justify-content: center; }
-.apicker h2 { font-size: clamp(32px, 3.8vw, 50px); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; }
-.apicker__progress { height: 3px; margin: 22px 0 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-.apicker__progress span { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--brand); border-radius: 3px;
-  transition: width .6s var(--ease-out); }
-.apicker__state { font-size: 13px; color: var(--ink-3); margin: 0; }
-.apicker .picker .steps { counter-reset: pick; margin: 0; padding: 0; background: none; border-radius: 0; gap: 14px; }
-.apicker .picker .steps > div { position: relative; }
-.apicker .picker .steps label { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .02em; color: var(--ink-3); }
-.apicker .picker .steps label::before { counter-increment: pick; content: counter(pick); display: inline-grid; place-items: center; width: 20px; height: 20px;
-  border-radius: 50%; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-weight: 700; transition: background .3s, color .3s; }
-.apicker .picker .steps > div:has(option:checked:not([value=""])) label { color: var(--ink); }
-.apicker .picker .steps > div:has(option:checked:not([value=""])) label::before { content: "✓"; background: var(--brand); color: #fff; }
-.apicker select { border-radius: 14px; padding-top: 13px; padding-bottom: 13px; transition: border-color .2s, box-shadow .2s, background-color .2s; }
-.apicker select:not(:disabled):hover { border-color: #b8b8bd; }
-.apicker select:focus { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(255, 90, 31, .16); }
-.apicker .picker-image { position: relative; aspect-ratio: 16 / 7; margin: 16px 0; border-radius: 20px; overflow: hidden;
-  background: radial-gradient(ellipse 70% 55% at 50% 100%, #dedee3 0%, rgba(222, 222, 227, 0) 70%), linear-gradient(180deg, #fbfbfd 0%, #eeeef2 100%); }
-.apicker .picker-image::after { content: ""; position: absolute; left: 16%; right: 16%; bottom: 9%; height: 10%; border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .22), rgba(0, 0, 0, 0) 70%); pointer-events: none; }
-.apicker .picker-image img { position: relative; z-index: 1; object-fit: cover; border-radius: 20px; }
-.apicker .placeholder-car { width: 46%; opacity: .5; color: #c4c4ca; animation: idle-float 4s ease-in-out infinite; }
-@keyframes idle-float { 50% { transform: translateY(-5px); } }
-.apicker [data-picker-submit] { padding: 16px 22px; border-radius: 14px; }
-.apicker [data-picker-submit][disabled] { opacity: 1; background: var(--surface-3); color: var(--ink-4); }
-.apicker [data-picker-submit]:not([disabled]) { animation: ready-pulse 2.4s ease-out 1; }
-@keyframes ready-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 31, .45); } 100% { box-shadow: 0 0 0 16px rgba(255, 90, 31, 0); } }
-@media (max-width: 860px) { .apicker { padding: 26px 22px; gap: 22px; } }
-
-/* ---------- шапка: на прокрутке собирается и получает тень ---------- */
-.header { transition: box-shadow .3s, background-color .3s; }
-.header.is-scrolled { box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .35); background: rgba(251, 251, 253, .92); }
-
-/* ---------- витрина выбранной машины: заголовок, машина и цифры появляются по очереди ---------- */
-.car-hero .eyebrow { justify-content: center; }
-.car-hero__title { font-weight: 800; letter-spacing: -.045em; animation: fade-up 1s var(--ease-out) both; }
-.car-hero__title span { color: var(--brand); }
-.car-hero__sub { animation: fade-up 1s .1s var(--ease-out) both; }
-.car-hero__cta, .car-hero .seg, .car-hero__warn { animation: fade-up 1s .2s var(--ease-out) both; }
-.car-hero .eyebrow { animation: fade-up .8s var(--ease-out) both; }
-.car-hero__media { animation: car-rise 1.3s .15s var(--ease-out) both; }
-@keyframes car-rise { from { opacity: 0; transform: translateY(40px) scale(.97); } to { opacity: 1; transform: none; } }
-.car-hero__media .stage__real .stage__img { border-radius: 28px; }
-.car-hero__change > summary.link-more::after { content: "↓"; }
-.car-hero__change[open] > summary.link-more::after { transform: rotate(180deg); }
-.car-hero__picker { animation: fade-up .35s var(--ease-out) both; }
-.car-stats { margin-top: 28px; gap: 12px; max-width: 900px; }
-.car-stats a { position: relative; padding: 22px 20px 18px; border: 0; border-radius: 22px; background: var(--surface); text-align: left; overflow: hidden;
-  transition: transform .35s var(--ease-out), box-shadow .35s var(--ease-out); animation: fade-up .9s var(--ease-out) both; }
-.car-stats a:nth-child(2) { animation-delay: .08s; } .car-stats a:nth-child(3) { animation-delay: .16s; } .car-stats a:nth-child(4) { animation-delay: .24s; }
-.car-stats a::before { content: ""; position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--brand); transform: scaleX(0);
-  transform-origin: left; transition: transform .45s var(--ease-out); }
-.car-stats a:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
-.car-stats a:hover::before { transform: scaleX(1); }
-.car-stats a:hover b { color: var(--ink); }
-.car-stats b { font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) { .car-stats { gap: 8px; } .car-stats a { padding: 16px 14px; } }
-
-/* ---------- проявление блоков при прокрутке (классы ставит home.js) ---------- */
-.rv { opacity: 0; transform: translateY(32px); transition: opacity .9s var(--ease-out), transform .9s var(--ease-out); }
-.rv.is-in { opacity: 1; transform: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .ahero *, .ahero, .ticker__track, .cta-band::before, .picker-image img, .car-hero *, .apicker * { animation: none !important; }
-  .ahero__panel, .ahero__panel[hidden] { transition: none; }
-  .rv { opacity: 1; transform: none; transition: none; }
+/* ---------- появление при прокрутке (классы ставит home.js) ---------- */
+.storefront .rv { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease-out), transform .9s var(--ease-out); }
+.storefront .rv.is-in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-intro__copy { animation: site-rise .7s var(--ease-out) both; }
+  .home-intro__photo { animation: home-photo-in 1.2s var(--ease-out) both; }
+  @keyframes home-photo-in { from { transform: scale(1.04); } to { transform: none; } }
 }
 
-/* Телефон: длинные названия разделов («Сотрудничество») помещаются в карточку. */
-@media (max-width: 480px) {
-  .sections a { padding: 18px 14px; }
-  .sections a strong { font-size: 16px; overflow-wrap: anywhere; }
-}
-
-/* =====================================================================
-   Стекло и типографика в духе visionOS (только главная).
-   Матовые полупрозрачные панели поверх мягкого фона, капсулы вместо
-   прямоугольных кнопок, полужирные заголовки без капслока, подсветка под курсором.
-   ===================================================================== */
-main {
-  --glass: rgba(255, 255, 255, .56);
-  --glass-hi: rgba(255, 255, 255, .74);
-  --glass-blur: blur(28px) saturate(180%);
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .45),
-    0 1px 2px rgba(20, 22, 40, .04), 0 22px 50px -26px rgba(20, 22, 40, .28);
-  --glass-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 1), inset 0 0 0 1px rgba(255, 255, 255, .6),
-    0 2px 6px rgba(20, 22, 40, .05), 0 34px 70px -30px rgba(20, 22, 40, .38);
-  --pill-dark: rgba(255, 255, 255, .12);
-  --pill-dark-line: rgba(255, 255, 255, .2);
-  --eyebrow-ink: #b9420f;
-}
-
-/* мягкий «воздух» за стеклом: тёплое и холодное пятна света, без движения — стеклу не нужно перерисовываться */
-body { background: #f1f1f5; }
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(48vmax 34vmax at 92% -4%, rgba(255, 138, 92, .26), rgba(255, 138, 92, 0) 70%),
-    radial-gradient(52vmax 40vmax at -8% 38%, rgba(132, 160, 255, .2), rgba(132, 160, 255, 0) 70%),
-    radial-gradient(46vmax 34vmax at 78% 96%, rgba(198, 150, 255, .16), rgba(198, 150, 255, 0) 70%); }
-.header { background: rgba(250, 250, 252, .6); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
-  border-bottom-color: rgba(255, 255, 255, .6); }
-.header.is-scrolled { background: rgba(250, 250, 252, .7); }
-
-/* ---------- текст ---------- */
-main h1, main h2, main h3 { text-wrap: balance; }
-main p { text-wrap: pretty; }
-main .eyebrow { display: block; margin: 0 0 10px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: var(--eyebrow-ink); }
-main .eyebrow::before { content: none; }
-.section-title { margin: 96px 0 30px; }
-.section-title h2 { font-size: clamp(32px, 3.6vw, 48px); line-height: 1.06; letter-spacing: -.028em; font-weight: 600; }
-.section-title p.muted { margin-top: 12px; font-size: 17px; color: var(--ink-3); }
-.apicker h2 { text-wrap: wrap; font-size: clamp(34px, 3.8vw, 50px); line-height: 1.04; letter-spacing: -.03em; font-weight: 600; }
-.apicker__text .muted { font-size: 17px; line-height: 1.5; }
-.apicker__state { font-size: 14px; font-weight: 500; color: var(--ink-2); }
-
-/* ---------- стеклянные панели ---------- */
-.apicker, .sections > a, .howto__steps > li, .car-stats a, .pcard, .chip, .car-hero__picker {
-  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
-.apicker { border-radius: 36px; padding: 48px; }
-.apicker:focus-within { box-shadow: var(--glass-shadow-hover); }
-.sections > a, .howto__steps > li, .pcard { border-radius: 26px; }
-.car-stats a { border-radius: 24px; }
-.sections > a, .howto__steps > li, .car-stats a, .pcard, .chip { transition: transform .45s var(--ease-out), box-shadow .45s var(--ease-out), background-color .3s; }
-.sections > a:hover, .howto__steps > li:hover, .car-stats a:hover, .pcard:hover { transform: translateY(-3px) scale(1.012); box-shadow: var(--glass-shadow-hover); background: var(--glass-hi); }
-.chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(20, 22, 40, .05), 0 8px 20px -14px rgba(20, 22, 40, .3); padding: 10px 18px; font-weight: 500; }
-.chip:hover { background: var(--glass-hi); transform: translateY(-2px); }
-.chip-n { opacity: .55; }
-.sections a strong { font-weight: 600; letter-spacing: -.02em; }
-.sections a span { font-size: 14px; }
-.howto__steps h3 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
-.howto__steps li > span { background: rgba(20, 22, 28, .86); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
-.pcard .thumb { background: rgba(255, 255, 255, .45); }
-.pcard .name { letter-spacing: -.015em; }
-.pcard .flags .tag { border-radius: 999px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-
-/* подсветка под курсором вместо оранжевых полос сверху (координаты ставит home.js) */
-.sections > a::before, .howto__steps > li::before, .car-stats a::before, .pcard::before, .body-card::before {
-  content: ""; position: absolute; inset: 0; z-index: 3; width: auto; height: auto; transform: none; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .75), rgba(255, 255, 255, 0) 65%);
-  opacity: 0; transition: opacity .35s; transition-delay: 0s; }
-.pcard { position: relative; }
-.pcard::before { background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 65%); }
-.body-card::before { background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 65%); }
-.sections > a:hover::before, .howto__steps > li:hover::before, .car-stats a:hover::before, .pcard:hover::before, .body-card:hover::before { opacity: 1; transform: none; }
-.howto__steps li.is-in::before, .howto__steps li.is-done::before { transform: none; }
-
-/* ---------- подбор: поля как стеклянные капсулы ---------- */
-.apicker .picker { background: transparent; }
-.apicker .picker .steps label { font-size: 13px; font-weight: 500; letter-spacing: -.005em; }
-.apicker select { border-radius: 16px; background-color: rgba(255, 255, 255, .78); border-color: rgba(20, 22, 40, .08);
-  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(20, 22, 40, .05); font-size: 16px; }
-.apicker select:disabled { background-color: rgba(20, 22, 40, .035); border-color: rgba(20, 22, 40, .07); box-shadow: none; }
-.apicker .picker-image { border-radius: 24px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
-  background: radial-gradient(ellipse 70% 55% at 50% 100%, rgba(210, 210, 220, .6) 0%, rgba(210, 210, 220, 0) 70%), linear-gradient(180deg, rgba(255, 255, 255, .7) 0%, rgba(240, 240, 246, .5) 100%); }
-.apicker [data-picker-submit] { border-radius: 999px; font-size: 17px; }
-.apicker [data-picker-submit][disabled] { background: rgba(20, 22, 40, .06); color: var(--ink-4); }
-.apicker [data-picker-submit]:not([disabled]) { box-shadow: 0 12px 30px -12px rgba(255, 90, 31, .7), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.apicker__progress { background: rgba(20, 22, 40, .07); }
-
-/* ---------- кузова ---------- */
-.body-card { border-radius: 26px; box-shadow: 0 22px 50px -28px rgba(20, 22, 40, .5); }
-.body-card:hover { transform: translateY(-4px) scale(1.01); }
-.body-card__n { background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .22);
-  -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); }
-.body-card__text b { font-weight: 600; letter-spacing: -.02em; }
-
-/* ---------- бегущая строка: тише, точки вместо штрихов ---------- */
-.ticker span { color: rgba(29, 29, 31, .1); font-weight: 600; letter-spacing: -.04em; }
-.ticker span::after { width: .16em; height: .16em; border-radius: 50%; transform: none; background: var(--brand); opacity: .6; }
-
-/* ---------- финальный призыв: тёмное стекло и мягкое свечение ---------- */
-.cta-band { border-radius: 36px; background: rgba(22, 24, 30, .9); box-shadow: 0 40px 90px -40px rgba(20, 22, 40, .6), inset 0 0 0 1px rgba(255, 255, 255, .06); }
-.cta-band::before { right: -10%; top: -60%; bottom: auto; width: 60%; aspect-ratio: 1; border-radius: 50%; transform: none;
-  background: radial-gradient(circle, rgba(255, 106, 44, .42), rgba(255, 106, 44, 0) 65%); animation: glow-drift 12s ease-in-out infinite alternate; }
-@keyframes glow-drift { to { transform: translate(-12%, 18%) scale(1.1); } }
-.cta-band h2 { font-weight: 600; letter-spacing: -.028em; }
-.cta-band p { color: rgba(255, 255, 255, .66); }
-.cta-band .btn { border-radius: 999px; padding: 16px 24px 16px 26px; box-shadow: 0 10px 30px -10px rgba(255, 90, 31, .7), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.cta-band .ahero__help { padding: 15px 22px; }
-
-/* ---------- витрина выбранной машины ---------- */
-.car-hero .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 11px; border-radius: 999px; font-size: 14px; color: var(--ink-2);
-  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
-.car-hero .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 10px rgba(255, 90, 31, .7); }
-.car-hero__title { font-weight: 600; letter-spacing: -.035em; }
-.car-hero__title span { color: transparent; background: linear-gradient(92deg, #ff5a1f, #ff9a6b); -webkit-background-clip: text; background-clip: text; }
-.car-hero__sub { color: var(--ink-3); }
-.car-hero__cta .btn { border-radius: 999px; padding: 15px 26px; box-shadow: 0 10px 30px -12px rgba(255, 90, 31, .7), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.car-hero__media .stage__real .stage__img { border-radius: 36px; box-shadow: 0 40px 90px -45px rgba(20, 22, 40, .6); }
-.car-hero__picker { border-radius: 28px; }
-.car-stats b { font-weight: 600; letter-spacing: -.03em; }
-
-/* без поддержки размытия стекло становится почти непрозрачным, чтобы текст читался */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  main { --glass: rgba(255, 255, 255, .92); --glass-hi: #fff; }
+/* ---------- адаптив ---------- */
+@media (max-width: 1000px) {
+  .home-intro__copy { padding: 36px; }
+  .home-intro__silhouette { left: 8%; width: 84%; bottom: 8%; }
+  .home-intro__placeholder > span, .home-intro__placeholder > p { display: none; }
+  .home-page .hscroll { grid-auto-columns: calc((100% - 40px) / 3); }
 }
 @media (max-width: 860px) {
-  .ahero, .apicker, .cta-band { border-radius: 28px; }
-  .apicker { padding: 28px 22px; }
-  .ahero__cta .btn, .ahero__help { padding-top: 14px; padding-bottom: 14px; }
+  .apicker { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px; }
 }
-@media (max-width: 480px) {
-  .sections > a { border-radius: 22px; padding: 18px 14px; }
+@media (max-width: 600px) {
+  .storefront.home-page main { padding-top: 12px; }
+  .home-intro { border-radius: 22px; }
+  .home-intro__copy { justify-content: flex-start; min-height: 520px; padding: 26px 22px 64px; max-width: none; }
+  .home-intro__visual::after { background: linear-gradient(180deg, rgba(11, 16, 22, .78), rgba(11, 16, 22, .42) 58%, rgba(11, 16, 22, .1) 80%, rgba(11, 16, 22, .3)); }
+  .home-intro__photo { object-position: 61% center; }
+  .storefront:not(.garage-page) .home-intro h1 { font-size: 42px; margin-bottom: 16px; }
+  .home-intro .page-kicker { margin-bottom: 20px; font-size: 12px; }
+  .home-intro__lead { font-size: 15px; }
+  .home-intro__actions { gap: 12px 18px; margin-top: 22px; }
+  .home-intro__actions .btn { padding: 13px 20px; font-size: 15px; }
+  .home-intro__credit { left: 12px; right: 12px; bottom: 12px; max-width: none; text-align: left; font-size: 9px; }
+  .apicker { padding: 22px; border-radius: 22px; }
+  .apicker .picker .steps { gap: 12px; }
+  .home-page .section-title { margin: 56px 0 18px; }
+  .home-page .section-title h2 { font-size: 26px; }
+  .home-page .section-title p.muted { font-size: 15px; }
+  .home-page .hscroll { grid-auto-columns: 72%; gap: 14px; }
+  .ticker { margin-top: 36px; }
+  .ticker span { font-size: 22px; gap: 18px; padding-right: 18px; }
+  .howto__steps { gap: 12px; }
+  .howto__steps li { padding: 22px; }
+  .cta-band { margin-top: 56px; padding: 24px; border-radius: 22px; }
 }
-@media (prefers-reduced-motion: reduce) { .cta-band::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ticker__track, .home-intro__copy, .home-intro__photo { animation: none !important; }
+  .storefront .rv { opacity: 1; transform: none; transition: none; }
+  .body-card, .body-card img, .home-page .pmini, .home-page .chip { transition: none; }
+}

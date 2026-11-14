@@ -31,12 +31,18 @@ FILTER_PARAMS = ("q", "cat", "mode", "pmin", "pmax", "material", "sort", "page")
 
 
 def home(request):
+    if request.GET.get("car") == "reset":
+        car_selection.store(request, None)
+        return redirect("home")
     selection = car_selection.from_request(request)
     customer = get_customer(request)
     garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
     garage_car = next((c for c in garage_cars if selection and c.pk == selection.garage_car_id), None)
     picks = [] if selection else list(storefront_products().filter(is_featured=True)[:8])
-    sale = storefront_products().filter(active_sale_q())[:4]
+    sale = storefront_products().filter(active_sale_q())
+    if selection:
+        sale = filter_by_car(sale, selection)
+    sale = sale[:4]
     categories = Category.objects.filter(is_active=True, section=Section.PARTS)
     hero_versions = []
     if not selection:
@@ -57,7 +63,7 @@ def home(request):
         "garage_cars": garage_cars,
         "garage_car": garage_car,
         "picks": picks,
-        "sale_products": list(sale),
+        "sale_products": _with_compat(list(sale), selection),
         "categories": categories,
         "bodykit_categories": Category.objects.filter(is_active=True, section=Section.BODYKIT),
         "brands": car_selection.picker_brands(),
@@ -302,10 +308,10 @@ def select_car(request):
     """Выбор машины из подборщика: сохраняет выбор и ведёт в нужный раздел."""
     selection = car_selection.from_params(request.GET)
     target = request.GET.get("to", "parts")
-    urls = {"parts": reverse("parts"), "bodykit": reverse("bodykit"), "sale": reverse("sale")}
+    urls = {"home": reverse("home"), "parts": reverse("parts"), "bodykit": reverse("bodykit"), "sale": reverse("sale")}
     url = urls.get(target, reverse("parts"))
     if selection:
         car_selection.store(request, selection)
         track(request, "car_selected", car=selection.label)
-        return redirect(f"{url}?{urlencode(selection.params())}")
+        return redirect(url if target == "home" else f"{url}?{urlencode(selection.params())}")
     return redirect(url)

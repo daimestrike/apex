@@ -8,7 +8,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Sum
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -26,7 +26,7 @@ from crm.services import apply_import, parse_csv
 from customers.models import Customer, DiscountRule, GarageCar, LoyaltyEntry, Notification, ProjectItem
 from customers.services import loyalty_state
 from orders import services
-from orders.models import Order, OrderItem, OrderStatus, Payment, PaymentStatus
+from orders.models import Cart, CartItem, MockProviderPayment, Order, OrderItem, OrderStatus, Payment, PaymentStatus
 from orders.payments import PaymentError, apply_event, process_webhook, sign, start_payment
 
 MEDIA = tempfile.mkdtemp()
@@ -38,6 +38,20 @@ def png(name="p.png"):
     return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
+def clear_reference_data():
+    BodyVersion.objects.all().delete()
+    Body.objects.all().delete()
+    CarModel.objects.all().delete()
+    Brand.objects.all().delete()
+    Category.objects.all().delete()
+
+
+def data_migration(name):
+    import importlib
+
+    return importlib.import_module(name)
+
+
 @override_settings(MEDIA_ROOT=MEDIA)
 class Base(TestCase):
     @classmethod
@@ -46,6 +60,9 @@ class Base(TestCase):
         shutil.rmtree(MEDIA, ignore_errors=True)
 
     def setUp(self):
+        # Data-миграции заполняют справочник и категории (cars 0003, catalog 0003). Здесь тесты строят свои данные
+        # с нуля, поэтому справочное наполнение убираем — откатится вместе с транзакцией теста.
+        clear_reference_data()
         self.brand = Brand.objects.create(name="BMW", slug="bmw")
         self.model = CarModel.objects.create(brand=self.brand, name="5 Series")
         self.f10 = Body.objects.create(model=self.model, code="F10", year_from=2010, year_to=2017)
@@ -214,7 +231,8 @@ class HomeHeroTests(Base):
         self.assertContains(response, self.g30_rest.photo.url)
         self.assertContains(response, self.g30_rest.photo_credit)
         self.assertContains(response, self.g30_rest.photo_url)
-        self.assertContains(response, reverse("select_car") + f"?ver={self.g30_rest.pk}")
+        self.assertContains(response, 'href="#picker"')
+        self.assertContains(response, "Вдохновение /")
         self.assertContains(response, 'fetchpriority="high"', count=1)
 
     def test_hidden_or_archived_branch_never_appears_in_landing(self):
@@ -235,7 +253,7 @@ class HomeHeroTests(Base):
         self.g30_pre.image = png("demo-render.png")
         self.g30_pre.save()
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "ahero--no-photo")
+        self.assertContains(response, "home-intro__placeholder")
         self.assertContains(response, 'href="#picker"')
         self.assertContains(response, 'id="picker"')
         self.assertNotContains(response, self.g30_pre.image.url)
@@ -303,7 +321,7 @@ class GarageProjectTests(Base):
         self.assertFalse(project.all_in_stock)
         self.assertEqual(project.eta_days, 45)
 
-    def test_real_photo_uses_its_own_zone_marks_and_credit(self):
+    def test_vehicle_presentation_preserves_photo_credit_and_category_selection(self):
         self.g30_rest.photo = png("g30.png")
         self.g30_rest.photo_spots = {"lights": [88, 47]}
         self.g30_rest.photo_credit = "Фото: Автор, CC BY-SA 4.0"
@@ -313,7 +331,8 @@ class GarageProjectTests(Base):
         self.assertEqual({s.slot: (s.x, s.y) for s in resp.context["slots"]}, {"lights": (88, 47), "kit": (None, None)})
         self.assertContains(resp, self.g30_rest.photo.url)
         self.assertContains(resp, "Фото: Автор, CC BY-SA 4.0")
-        self.assertContains(resp, 'class="hotspot ', count=1)  # зона без разметки на фото остаётся только в меню
+        self.assertNotContains(resp, 'class="hotspot ')  # чистый кадр; подбор перенесён в разделы ниже
+        self.assertContains(resp, 'aria-label="Разделы тюнинга"')
 
     def test_required_part_is_suggested(self):
         ProductDependency.objects.create(product=self.lights, depends_on=self.kit, kind=ProductDependency.Kind.REQUIRED)
@@ -575,6 +594,185 @@ class PaymentTests(Base):
         self.assertEqual(Order.objects.count(), 1)
 
 
+class StoreLogicTests(Base):
+    """Корзина по остатку, истечение предложения, поздняя оплата, безопасный редирект."""
+
+    def test_cart_never_holds_more_than_stock(self):
+        p = self.product("STK", versions=[self.g30_pre], stock=7)
+        self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 5})
+        r = self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 5}, follow=True)
+        self.assertEqual(CartItem.objects.get(product=p).qty, 7)
+        self.assertContains(r, "в наличии только 7, в корзине 7")
+        item = CartItem.objects.get(product=p)
+        self.client.post(reverse("cart_update", args=[item.pk]), {"qty": 20})
+        self.assertEqual(CartItem.objects.get(pk=item.pk).qty, 7)
+
+    def test_empty_quantity_does_not_remove_item_and_enter_updates(self):
+        p = self.product("EMP", versions=[self.g30_pre])
+        self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 2})
+        item = CartItem.objects.get(product=p)
+        self.client.post(reverse("cart_update", args=[item.pk]), {"qty": ""})
+        self.assertEqual(CartItem.objects.get(pk=item.pk).qty, 2)
+        # первая кнопка формы (по ней срабатывает Enter) — не «Удалить»
+        html = self.client.get(reverse("cart")).content.decode()
+        form = html[html.index(reverse("cart_update", args=[item.pk])):]
+        self.assertLess(form.index("Обновить"), form.index('name="remove"'))
+
+    def test_sold_out_item_is_not_added(self):
+        p = self.product("OUT", versions=[self.g30_pre], stock=0)
+        r = self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 1}, follow=True)
+        self.assertContains(r, "закончился на складе")
+        self.assertFalse(CartItem.objects.exists())
+
+    def test_on_order_item_is_not_limited_by_stock(self):
+        p = self.product("ORD", versions=[self.g30_pre], stock=0, sale_mode=SaleMode.ON_ORDER)
+        self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 3})
+        self.assertEqual(CartItem.objects.get(product=p).qty, 3)
+
+    def test_add_to_cart_never_redirects_off_site(self):
+        p = self.product("NXT", versions=[self.g30_pre])
+        r = self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 1, "next": "https://evil.example/"})
+        self.assertEqual(r["Location"], reverse("cart"))
+        r = self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 1, "next": "/parts/"})
+        self.assertEqual(r["Location"], "/parts/")
+
+    def test_expired_offer_releases_reserve_and_returns_to_manager(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        p = self.product("EXP", versions=[self.g30_pre], stock=1)
+        order = services.confirm_order(self.make_order(p), None)
+        start_payment(order, "/")  # клиент открыл оплату, но не заплатил
+        Order.objects.filter(pk=order.pk).update(confirmed_until=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(services.expire_offers(), 1)
+        order.refresh_from_db()
+        p.refresh_from_db()
+        self.assertEqual((order.status, order.payment_status, order.reserved), ("checking", "not_issued", False))
+        self.assertEqual(p.reserved, 0)
+        self.assertEqual(order.offer_version, 2)
+        self.assertTrue(order.next_action_note.startswith("Срок предложения истёк"))
+        self.assertFalse(order.payments.filter(status="pending").exists())
+        self.assertTrue(order.customer.notifications.filter(title__contains="истёк").exists())
+        self.assertEqual(services.expire_offers(), 0)  # повтор ничего не делает
+
+    def test_paid_but_unnotified_order_is_not_expired(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        order = services.confirm_order(self.make_order(self.product("RCN", versions=[self.g30_pre])), None)
+        start_payment(order, "/")
+        payment = order.payments.get()
+        MockProviderPayment.objects.filter(external_id=payment.external_id).update(status="succeeded")  # уведомление потерялось
+        Order.objects.filter(pk=order.pk).update(confirmed_until=timezone.now() - timedelta(minutes=1))
+        self.assertEqual(services.expire_offers(), 0)
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.payment_status), ("confirmed", "paid"))
+
+    def test_payment_for_cancelled_order_is_flagged_for_refund(self):
+        from crm import dashboard
+
+        order = services.confirm_order(self.make_order(self.product("LATE", versions=[self.g30_pre])), None)
+        url = start_payment(order, "/")
+        services.cancel_order(order, None, "клиент передумал")
+        self.client.post(url, {"result": "success"})  # провайдер всё равно провёл оплату
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PAID)
+        self.assertIn("отменённому заказу", order.next_action_note)
+        labels = [a["label"] for a in dashboard.attention()]
+        self.assertIn("отменённых заказов с оплатой — нужен возврат", labels)
+
+    def test_regular_payment_creates_no_manager_task(self):
+        order = services.confirm_order(self.make_order(self.product("OKPAY", versions=[self.g30_pre])), None)
+        self.client.post(start_payment(order, "/"), {"result": "success"})
+        order.refresh_from_db()
+        self.assertEqual((order.payment_status, order.next_action_note), (PaymentStatus.PAID, ""))
+
+
+class MoneyIntegrityTests(Base):
+    """Деньги после правок заказа, возвраты, вес посылки, оборот скидки, корзина при входе."""
+
+    def setUp(self):
+        super().setUp()
+        from crm.permissions import SENIOR
+
+        self.senior = self.user("senior@test.local", groups=[SENIOR], staff=True)
+
+    def _paid_order(self, price=1000_00, qty=1, stock=5):
+        order = services.confirm_order(self.make_order(self.product("PD", versions=[self.g30_pre], price=price,
+                                                                    stock=stock), qty=qty), None)
+        self.client.post(start_payment(order, "/"), {"result": "success"})
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PAID)
+        return order
+
+    def _crm(self, order, **data):
+        self.client.force_login(self.senior)
+        return self.client.post(reverse("crm:order", args=[order.pk]), data)
+
+    def test_raising_price_of_paid_order_requires_extra_payment(self):
+        order = self._paid_order()
+        item = order.items.get()
+        self._crm(order, action="item", item=item.pk, unit_price="1500", qty=1)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PARTIAL)
+        services.confirm_order(order, None)
+        order.refresh_from_db()
+        self.assertTrue(order.can_pay)  # клиент доплачивает разницу
+        with self.assertRaises(services.OrderError):
+            services.set_status(order, OrderStatus.READY, None)  # без доплаты не отгружаем
+
+    def test_lowering_price_of_paid_order_flags_overpayment(self):
+        order = self._paid_order()
+        self._crm(order, action="item", item=order.items.get().pk, unit_price="800", qty=1)
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PAID)
+        self.assertIn("Переплата 200", order.next_action_note)
+
+    def test_refund_cannot_exceed_money_received(self):
+        order = services.confirm_order(self.make_order(self.product("PART", versions=[self.g30_pre]), qty=2), None)
+        services.mark_paid_manual(order, None, 1000_00, "cash")  # из 20 000 ₽ получено 1 000 ₽
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, PaymentStatus.PARTIAL)
+        with self.assertRaises(services.OrderError):
+            services.refund(order, {order.items.get().pk: 1}, "брак", None)
+
+    def test_tariff_weight_limit_applies_to_whole_parcel(self):
+        part = self.product("HEAVY", versions=[self.g30_pre])
+        part.pack_weight_g = 3000  # 3 кг, лимит тарифа 20 кг
+        self.assertEqual(quote_delivery(self.city, DeliveryMethod.TERMINAL, [(part, 2)]).cost, 150000)
+        quote = quote_delivery(self.city, DeliveryMethod.TERMINAL, [(part, 10)])
+        self.assertIsNone(quote.cost)
+        self.assertIn("рассчитает менеджер", quote.note)
+
+    def test_items_refunded_before_fulfilment_do_not_count_for_loyalty(self):
+        order = self._paid_order(qty=2)
+        services.refund(order, {order.items.get().pk: 1}, "клиент отказался от одной", self.senior)
+        order = services.set_status(order, OrderStatus.PICKING, None)
+        order = services.set_status(order, OrderStatus.READY, None)
+        services.set_status(order, OrderStatus.FULFILLED, None)
+        self.assertEqual(LoyaltyEntry.objects.filter(order=order).aggregate(s=Sum("amount"))["s"], 1000_00)
+
+    def test_saved_cart_follows_customer_across_logins(self):
+        u = self.user("cart@test.local")
+        p = self.product("KEEP", versions=[self.g30_pre])
+        self.client.login(username=u.username, password="pass-12345")  # города в сессии нет
+        self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 2})
+        self.client.logout()
+        self.assertFalse(self.client.get(reverse("cart")).context["summary"].lines)
+        self.client.login(username=u.username, password="pass-12345")
+        lines = self.client.get(reverse("cart")).context["summary"].lines
+        self.assertEqual([(line.product.sku, line.qty) for line in lines], [("KEEP", 2)])
+
+    def test_guest_cart_is_kept_on_login(self):
+        u = self.user("guest2@test.local")
+        p = self.product("GUEST", versions=[self.g30_pre])
+        self.client.post(reverse("cart_add", args=[p.pk]), {"qty": 1})
+        self.client.login(username=u.username, password="pass-12345")
+        self.assertEqual(Cart.objects.get(items__product=p).customer.user, u)
+
+
 class ImportAndRolesTests(Base):
     def test_import_preview_errors_and_no_duplicates(self):
         csv_text = (
@@ -701,3 +899,140 @@ class CrmWorkspaceTests(Base):
         resp = self.client.get(reverse("crm:dashboard"))
         self.assertNotIn("tasks", resp.context)
         self.assertEqual(self.client.get(reverse("crm:search"), {"q": order.number}).status_code, 200)  # без доступа к заказам — без перехода
+
+class HomeHeroFlowTests(Base):
+    def test_home_picker_returns_to_home_with_selected_car(self):
+        response = self.client.get(reverse("select_car"), {"ver": self.g30_rest.pk, "to": "home"})
+        self.assertRedirects(response, reverse("home"))
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, "Каталог настроен под этот автомобиль.")
+        self.assertContains(page, "Смотреть детали")
+        self.assertNotContains(page, "Вдохновение /")
+
+    def test_reset_returns_home_to_vehicle_selection(self):
+        self.client.get(reverse("select_car"), {"ver": self.g30_rest.pk, "to": "home"})
+        self.assertRedirects(self.client.get(reverse("home"), {"car": "reset"}), reverse("home"))
+        page = self.client.get(reverse("home"))
+        self.assertIsNone(page.context["selection"])
+        self.assertContains(page, 'href="#picker"')
+        self.assertNotContains(page, "Каталог настроен под этот автомобиль.")
+
+    def test_brand_only_selection_requests_vehicle_details(self):
+        self.client.get(reverse("select_car"), {"brand": self.g30_rest.brand.slug, "to": "home"})
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, "Уточнить автомобиль")
+        self.assertNotContains(page, "Каталог настроен под этот автомобиль.")
+
+class HomeSaleSelectionTests(Base):
+    def test_home_sale_respects_selected_vehicle_and_stays_general_without_one(self):
+        from catalog.models import SaleEntry
+        matching = self.product("SALE-MATCH", versions=[self.g30_rest], price=1000_00)
+        other = self.product("SALE-OTHER", versions=[self.f10_pre], price=1000_00)
+        for product in (matching, other):
+            SaleEntry.objects.create(product=product, sale_price=800_00)
+        general = self.client.get(reverse("home"))
+        self.assertEqual({p.pk for p in general.context["sale_products"]}, {matching.pk, other.pk})
+        self.client.get(reverse("select_car"), {"ver": self.g30_rest.pk, "to": "home"})
+        selected = self.client.get(reverse("home"))
+        self.assertEqual([p.pk for p in selected.context["sale_products"]], [matching.pk])
+        self.assertEqual(selected.context["sale_products"][0].compat["status"], "confirmed")
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class ClientDirectoryMigrationTests(TestCase):
+    """Модели и категории клиента (ноябрь 2026) приходят data-миграциями и не дублируются при повторе."""
+
+    CARS = "cars.migrations.0003_client_models_2026_11"
+    CATS = "catalog.migrations.0003_client_categories_2026_11"
+
+    def run_again(self):
+        from django.apps import apps
+
+        data_migration(self.CARS).forwards(apps, None)
+        data_migration(self.CATS).forwards(apps, None)
+
+    def counts(self):
+        return (Brand.objects.count(), CarModel.objects.count(), Body.objects.count(), BodyVersion.objects.count(),
+                Category.objects.count())
+
+    def test_directory_and_categories_are_loaded_and_rerun_adds_nothing(self):
+        nd = BodyVersion.objects.get(body__model__brand__slug="mazda", body__model__name="MX-5", body__code="ND")
+        self.assertEqual((nd.restyling, nd.year_from, nd.year_to), (Restyling.SINGLE, 2015, None))
+        self.assertTrue(Body.objects.filter(model__name="C-Class Coupe", code="C204", versions__restyling=Restyling.REST)
+                        .exists())
+        self.assertEqual(Category.objects.get(slug="spojlery").section, Section.PARTS)
+        before = self.counts()
+        self.run_again()
+        self.assertEqual(self.counts(), before)
+
+    def test_existing_body_is_matched_by_any_code_and_only_missing_versions_added(self):
+        c_class = CarModel.objects.get(brand__slug="mercedes-benz", name="C-Class")
+        BodyVersion.objects.filter(body__model=c_class, body__code="W204 / S204").delete()
+        Body.objects.filter(model=c_class, code="W204 / S204").delete()
+        legacy = Body.objects.create(model=c_class, code="W204 / C204", title="III поколение", year_from=2007, year_to=2015)
+        pre = BodyVersion.objects.create(body=legacy, restyling=Restyling.PRE, code="legacy-w204-pre",
+                                         year_from=2007, year_to=2011)
+        self.run_again()
+        w204 = [b for b in Body.objects.filter(model=c_class) if "W204" in b.code]
+        self.assertEqual(w204, [legacy])
+        legacy.refresh_from_db()
+        self.assertEqual(legacy.code, "W204 / C204")  # существующую запись не трогаем
+        self.assertEqual(BodyVersion.objects.get(pk=pre.pk).code, "legacy-w204-pre")
+        self.assertEqual(set(legacy.versions.values_list("restyling", flat=True)), {Restyling.PRE, Restyling.REST})
+
+    def test_seed_lookup_reuses_body_with_compound_code(self):
+        from cars.models import find_body
+
+        g5 = CarModel.objects.get(brand__slug="bmw", name="5 Series")
+        self.assertEqual(find_body(g5, "F10").code, "F10 / F11")
+        self.assertEqual(find_body(g5, "G30").code, "G30 / G31")
+        self.assertIsNone(find_body(g5, "E60"))
+
+    def test_client_photos_years_and_brand_names_are_applied_once(self):
+        from django.apps import apps
+
+        photos = "cars.migrations.0004_client_photos_2026_11"
+        self.assertEqual(Brand.objects.get(slug="mercedes-benz").name, "Mercedes-Benz")
+        self.assertEqual(Brand.objects.get(slug="skoda").name, "Škoda")
+        a_rest = BodyVersion.objects.get(body__model__name="A-Class", body__code="W177 / V177", restyling=Restyling.REST)
+        self.assertEqual((a_rest.year_from, a_rest.year_to), (2023, None))
+        self.assertTrue(a_rest.photo.name.startswith("bodies/photos/mercedes-a-class-w177-v177-rest"))
+        self.assertIn("wheels", a_rest.photo_spots)
+        self.assertEqual(BodyVersion.objects.exclude(photo="").count(), 62)
+
+        # фото, загруженное в CRM, повторный запуск не перезаписывает
+        a_rest.photo = png("crm-own.png")
+        a_rest.save()
+        own = a_rest.photo.name
+        data_migration(photos).forwards(apps, None)
+        self.assertEqual(BodyVersion.objects.get(pk=a_rest.pk).photo.name, own)
+        self.assertEqual(Brand.objects.filter(slug="mercedes-benz").count(), 1)
+
+    def test_version_without_image_works_in_picker_selection_and_garage(self):
+        BodyVersion.objects.filter(code="mazda-mx-5-nd-single").update(photo="", photo_spots={})
+        nd = BodyVersion.objects.get(code="mazda-mx-5-nd-single")
+        self.assertFalse(nd.image or nd.photo)
+        models = self.client.get(reverse("api_cars"), {"level": "model", "parent": "mazda"}).json()["items"]
+        self.assertEqual([m["name"] for m in models], ["MX-5"])
+        bodies = self.client.get(reverse("api_cars"), {"level": "body", "parent": nd.body.model_id}).json()["items"]
+        self.assertEqual([b["id"] for b in bodies], [nd.body_id])
+        vers = self.client.get(reverse("api_cars"), {"level": "ver", "parent": nd.body_id}).json()["items"]
+        self.assertEqual([(v["id"], v["image"]) for v in vers], [(nd.pk, None)])
+
+        self.assertEqual(self.client.get(reverse("select_car"), {"ver": nd.pk, "to": "home"}).status_code, 302)
+        home = self.client.get(reverse("home"))
+        self.assertEqual(home.status_code, 200)
+        selection = home.context["selection"]
+        self.assertEqual(selection.version, nd)
+        self.assertIsNone(selection.image)
+        self.assertIsNone(selection.photo)
+        self.assertNotContains(home, "/media/bodies/")
+        self.assertContains(self.client.get(reverse("select_car"), {"ver": nd.pk}, follow=True), "MX-5")
+
+        user = get_user_model().objects.create_user(username="nd@test.local", email="nd@test.local", password="pass-12345")
+        customer = Customer.objects.create(user=user, name="Покупатель", email=user.email, phone="+79180000001")
+        GarageCar.objects.create(customer=customer, version=nd, is_primary=True)
+        self.client.login(username=user.username, password="pass-12345")
+        garage = self.client.get(reverse("garage"))
+        self.assertEqual(garage.status_code, 200)
+        self.assertNotContains(garage, "garage-photo__render")

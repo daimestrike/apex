@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}account-page{% endblock %}
 {% block content %}<h1>{% if address %}Адрес{% else %}Новый адрес{% endif %}</h1>
 <div class="split">{% include "customers/_nav.html" %}
 <div class="card" style="max-width:560px"><form method="post" class="form">{% csrf_token %}{{ form.as_div }}

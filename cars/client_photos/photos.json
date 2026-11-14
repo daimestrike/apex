@@ -1,0 +1,2854 @@
+[
+ {
+  "brand": "mercedes-benz",
+  "model": "CLA",
+  "body": "C117 / X117",
+  "restyling": "pre",
+  "file": "mercedes-cla-c117-x117-pre.jpg",
+  "source": "C117X117/Mercedes-Benz CLA C117-X117 — дорестайлинг (2013–2016).png",
+  "years": [
+   2013,
+   2016
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLA",
+  "body": "C117 / X117",
+  "restyling": "rest",
+  "file": "mercedes-cla-c117-x117-rest.jpg",
+  "source": "C117X117/Mercedes-Benz CLA C117-X117 — рестайлинг (2016–2019).png",
+  "years": [
+   2016,
+   2019
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLE",
+  "body": "C236",
+  "restyling": "single",
+  "file": "mercedes-cle-c236-single.jpg",
+  "source": "C236/Mercedes-Benz CLE C236 — (2023–н.в.).png",
+  "years": [
+   2023,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class Coupe",
+  "body": "C238",
+  "restyling": "pre",
+  "file": "mercedes-e-class-coupe-c238-pre.jpg",
+  "source": "C238/Mercedes-Benz E-Class Coupe C238 — дорестайлинг (2017–2020).png",
+  "years": [
+   2017,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class Coupe",
+  "body": "C238",
+  "restyling": "rest",
+  "file": "mercedes-e-class-coupe-c238-rest.jpg",
+  "source": "C238/Mercedes-Benz E-Class Coupe C238 — рестайлинг (2020–2023).png",
+  "years": [
+   2020,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    74
+   ],
+   "wheels": [
+    60,
+    70
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    30
+   ],
+   "interior": [
+    56,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "4 Series",
+  "body": "F32 / F33 / F36",
+  "restyling": "pre",
+  "file": "bmw-4-series-f32-f33-f36-pre.jpg",
+  "source": "F32F33F36/BMW 4-Series F32-F33-F36 — дорестайлинг (2013–2017).png",
+  "years": [
+   2013,
+   2017
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "4 Series",
+  "body": "F32 / F33 / F36",
+  "restyling": "rest",
+  "file": "bmw-4-series-f32-f33-f36-rest.jpg",
+  "source": "F32F33F36/BMW 4-Series F32-F33-F36 — рестайлинг (2017–2020) — исправлено.png",
+  "years": [
+   2017,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mazda",
+  "model": "MX-5",
+  "body": "ND",
+  "restyling": "single",
+  "file": "mazda-mx-5-nd-single.jpg",
+  "source": "Mazda MX-5/Тюнингованный Mazda MX-5 на студийном фоне.png",
+  "years": [
+   null,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    73
+   ],
+   "wheels": [
+    60,
+    70
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    30
+   ],
+   "interior": [
+    56,
+    31
+   ]
+  }
+ },
+ {
+  "brand": "volkswagen",
+  "model": "Golf",
+  "body": "Mk4",
+  "restyling": "single",
+  "file": "volkswagen-golf-mk4-single.jpg",
+  "source": "Volkswagen/Volkswagen Golf IV-MK4 — (1997–2003).png",
+  "years": [
+   1997,
+   2003
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "volkswagen",
+  "model": "Golf",
+  "body": "Mk5",
+  "restyling": "single",
+  "file": "volkswagen-golf-mk5-single.jpg",
+  "source": "Volkswagen/Volkswagen Golf V-MK5 — (2003–2008).png",
+  "years": [
+   2003,
+   2008
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "volkswagen",
+  "model": "Golf",
+  "body": "Mk6",
+  "restyling": "single",
+  "file": "volkswagen-golf-mk6-single.jpg",
+  "source": "Volkswagen/Volkswagen Golf VI-MK6 — (2008–2012).png",
+  "years": [
+   2008,
+   2012
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "volkswagen",
+  "model": "Jetta",
+  "body": "Mk5",
+  "restyling": "single",
+  "file": "volkswagen-jetta-mk5-single.jpg",
+  "source": "Volkswagen/Volkswagen Jetta V-MK5 — (2004–2010).png",
+  "years": [
+   2004,
+   2010
+  ],
+  "spots": {
+   "grille": [
+    32,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    35,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    71,
+    65
+   ],
+   "aero": [
+    83,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLA",
+  "body": "C118 / X118",
+  "restyling": "pre",
+  "file": "mercedes-cla-c118-x118-pre.jpg",
+  "source": "c118x118/Mercedes-Benz CLA C118-X118 — дорестайлинг (2019–2023).png",
+  "years": [
+   2019,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLA",
+  "body": "C118 / X118",
+  "restyling": "rest",
+  "file": "mercedes-cla-c118-x118-rest.jpg",
+  "source": "c118x118/Mercedes-Benz CLA C118-X118 — рестайлинг (2023–2025).png",
+  "years": [
+   2023,
+   2025
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS",
+  "body": "C218 / X218",
+  "restyling": "pre",
+  "file": "mercedes-cls-c218-x218-pre.jpg",
+  "source": "c218/Mercedes-Benz CLS C218 — дорестайлинг (2011–2014).png",
+  "years": [
+   2011,
+   2014
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    45
+   ],
+   "bumpers": [
+    34,
+    70
+   ],
+   "wheels": [
+    60,
+    67
+   ],
+   "kit": [
+    72,
+    61
+   ],
+   "aero": [
+    84,
+    33
+   ],
+   "interior": [
+    56,
+    34
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS",
+  "body": "C218 / X218",
+  "restyling": "rest",
+  "file": "mercedes-cls-c218-x218-rest.jpg",
+  "source": "c218/Mercedes-Benz CLS C218 — рестайлинг (2014–2018).png",
+  "years": [
+   2014,
+   2018
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    45
+   ],
+   "bumpers": [
+    34,
+    70
+   ],
+   "wheels": [
+    60,
+    67
+   ],
+   "kit": [
+    72,
+    61
+   ],
+   "aero": [
+    84,
+    33
+   ],
+   "interior": [
+    56,
+    34
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS Shooting Brake",
+  "body": "X218",
+  "restyling": "pre",
+  "file": "mercedes-cls-shooting-brake-x218-pre.jpg",
+  "source": "c218/Mercedes-Benz CLS Shooting Brake X218 — дорестайлинг (2012–2014).png",
+  "years": [
+   2012,
+   2014
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS Shooting Brake",
+  "body": "X218",
+  "restyling": "rest",
+  "file": "mercedes-cls-shooting-brake-x218-rest.jpg",
+  "source": "c218/Mercedes-Benz CLS Shooting Brake X218 — рестайлинг (2014–2018).png",
+  "years": [
+   2014,
+   2018
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS",
+  "body": "C257",
+  "restyling": "pre",
+  "file": "mercedes-cls-c257-pre.jpg",
+  "source": "c257/Mercedes-Benz CLS C257 — дорестайлинг (2018–2021).png",
+  "years": [
+   2018,
+   2021
+  ],
+  "spots": {
+   "grille": [
+    69,
+    56
+   ],
+   "lights": [
+    55,
+    53
+   ],
+   "hood": [
+    64,
+    43
+   ],
+   "bumpers": [
+    66,
+    75
+   ],
+   "wheels": [
+    40,
+    71
+   ],
+   "kit": [
+    28,
+    63
+   ],
+   "aero": [
+    16,
+    29
+   ],
+   "interior": [
+    44,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "CLS",
+  "body": "C257",
+  "restyling": "rest",
+  "file": "mercedes-cls-c257-rest.jpg",
+  "source": "c257/Mercedes-Benz CLS C257 — рестайлинг (2021–2023).png",
+  "years": [
+   2021,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    69,
+    55
+   ],
+   "lights": [
+    55,
+    53
+   ],
+   "hood": [
+    64,
+    43
+   ],
+   "bumpers": [
+    66,
+    74
+   ],
+   "wheels": [
+    40,
+    71
+   ],
+   "kit": [
+    28,
+    63
+   ],
+   "aero": [
+    16,
+    29
+   ],
+   "interior": [
+    44,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "5 Series",
+  "body": "F10",
+  "restyling": "pre",
+  "file": "bmw-5-series-f10-pre.jpg",
+  "source": "f10/BMW 5-Series F10-F11 — дорестайлинг (2010–2013).png",
+  "years": [
+   2010,
+   2013
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "5 Series",
+  "body": "F10",
+  "restyling": "rest",
+  "file": "bmw-5-series-f10-rest.jpg",
+  "source": "f10/BMW 5-Series F10-F11 — рестайлинг (2013–2017).png",
+  "years": [
+   2013,
+   2017
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X5",
+  "body": "F15",
+  "restyling": "single",
+  "file": "bmw-x5-f15-single.jpg",
+  "source": "f15f16/BMW X5 F15 — (2013–2018).png",
+  "years": [
+   2013,
+   2018
+  ],
+  "spots": {
+   "grille": [
+    69,
+    56
+   ],
+   "lights": [
+    55,
+    53
+   ],
+   "hood": [
+    64,
+    42
+   ],
+   "bumpers": [
+    66,
+    77
+   ],
+   "wheels": [
+    40,
+    73
+   ],
+   "kit": [
+    28,
+    65
+   ],
+   "aero": [
+    16,
+    26
+   ],
+   "interior": [
+    44,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X6",
+  "body": "F16",
+  "restyling": "single",
+  "file": "bmw-x6-f16-single.jpg",
+  "source": "f15f16/BMW X6 F16 — (2014–2019).png",
+  "years": [
+   2014,
+   2019
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    78
+   ],
+   "wheels": [
+    60,
+    74
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "3 Series",
+  "body": "F30 / F31",
+  "restyling": "pre",
+  "file": "bmw-3-series-f30-f31-pre.jpg",
+  "source": "f30f31/BMW 3-Series F30-F31 — дорестайлинг (2011–2015).png",
+  "years": [
+   2011,
+   2015
+  ],
+  "spots": {
+   "grille": [
+    32,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    35,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    71,
+    65
+   ],
+   "aero": [
+    82,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "3 Series",
+  "body": "F30 / F31",
+  "restyling": "rest",
+  "file": "bmw-3-series-f30-f31-rest.jpg",
+  "source": "f30f31/BMW 3-Series F30-F31 — рестайлинг (2015–2019).png",
+  "years": [
+   2015,
+   2019
+  ],
+  "spots": {
+   "grille": [
+    69,
+    56
+   ],
+   "lights": [
+    55,
+    53
+   ],
+   "hood": [
+    64,
+    42
+   ],
+   "bumpers": [
+    66,
+    76
+   ],
+   "wheels": [
+    40,
+    72
+   ],
+   "kit": [
+    28,
+    64
+   ],
+   "aero": [
+    16,
+    27
+   ],
+   "interior": [
+    44,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X6 M",
+  "body": "F96",
+  "restyling": "pre",
+  "file": "bmw-x6-m-f96-pre.jpg",
+  "source": "f96/BMW X6 M F96 — дорестайлинг (2019–2023).png",
+  "years": [
+   2019,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X6 M",
+  "body": "F96",
+  "restyling": "rest",
+  "file": "bmw-x6-m-f96-rest.jpg",
+  "source": "f96/BMW X6 M F96 — рестайлинг (2023–н.в.).png",
+  "years": [
+   2023,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X3",
+  "body": "G01",
+  "restyling": "pre",
+  "file": "bmw-x3-g01-pre.jpg",
+  "source": "g01/BMW X3 G01 — дорестайлинг (2017–2021).png",
+  "years": [
+   2017,
+   2021
+  ],
+  "spots": {
+   "grille": [
+    33,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    38,
+    42
+   ],
+   "bumpers": [
+    36,
+    78
+   ],
+   "wheels": [
+    58,
+    74
+   ],
+   "kit": [
+    69,
+    65
+   ],
+   "aero": [
+    80,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X3",
+  "body": "G01",
+  "restyling": "rest",
+  "file": "bmw-x3-g01-rest.jpg",
+  "source": "g01/BMW X3 G01 — рестайлинг (2021–2024).png",
+  "years": [
+   2021,
+   2024
+  ],
+  "spots": {
+   "grille": [
+    33,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    36,
+    78
+   ],
+   "wheels": [
+    58,
+    74
+   ],
+   "kit": [
+    69,
+    65
+   ],
+   "aero": [
+    80,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X4",
+  "body": "G02",
+  "restyling": "pre",
+  "file": "bmw-x4-g02-pre.jpg",
+  "source": "g02/BMW X4 G02 — дорестайлинг (2018–2021).png",
+  "years": [
+   2018,
+   2021
+  ],
+  "spots": {
+   "grille": [
+    33,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    36,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    70,
+    65
+   ],
+   "aero": [
+    81,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X4",
+  "body": "G02",
+  "restyling": "rest",
+  "file": "bmw-x4-g02-rest.jpg",
+  "source": "g02/BMW X4 G02 — рестайлинг (2021–2025).png",
+  "years": [
+   2021,
+   2025
+  ],
+  "spots": {
+   "grille": [
+    33,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    36,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    70,
+    65
+   ],
+   "aero": [
+    81,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X5",
+  "body": "G05",
+  "restyling": "pre",
+  "file": "bmw-x5-g05-pre.jpg",
+  "source": "g05/BMW X5 G05 — дорестайлинг (2018–март 2023).png",
+  "years": [
+   2018,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    32,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    35,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    71,
+    65
+   ],
+   "aero": [
+    83,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X5",
+  "body": "G05",
+  "restyling": "rest",
+  "file": "bmw-x5-g05-rest.jpg",
+  "source": "g05/BMW X5 G05 — рестайлинг (апрель 2023–2026).png",
+  "years": [
+   2023,
+   2026
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X6",
+  "body": "G06",
+  "restyling": "pre",
+  "file": "bmw-x6-g06-pre.jpg",
+  "source": "g06/BMW X6 G06 — дорестайлинг (2019–март 2023).png",
+  "years": [
+   2019,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    32,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    35,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    71,
+    65
+   ],
+   "aero": [
+    82,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "X6",
+  "body": "G06",
+  "restyling": "rest",
+  "file": "bmw-x6-g06-rest.jpg",
+  "source": "g06/BMW X6 G06 — рестайлинг (апрель 2023–н.в.).png",
+  "years": [
+   2023,
+   null
+  ],
+  "spots": {
+   "grille": [
+    33,
+    56
+   ],
+   "lights": [
+    46,
+    53
+   ],
+   "hood": [
+    37,
+    42
+   ],
+   "bumpers": [
+    36,
+    78
+   ],
+   "wheels": [
+    58,
+    74
+   ],
+   "kit": [
+    70,
+    65
+   ],
+   "aero": [
+    80,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "3 Series",
+  "body": "G20 / G21",
+  "restyling": "pre",
+  "file": "bmw-3-series-g20-g21-pre.jpg",
+  "source": "g20g21/BMW 3-Series G20-G21 — дорестайлинг (2018–2022).png",
+  "years": [
+   2018,
+   2022
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "3 Series",
+  "body": "G20 / G21",
+  "restyling": "rest",
+  "file": "bmw-3-series-g20-g21-rest.jpg",
+  "source": "g20g21/BMW 3-Series G20-G21 — рестайлинг (2022–н.в.).png",
+  "years": [
+   2022,
+   null
+  ],
+  "spots": {
+   "grille": [
+    32,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    35,
+    78
+   ],
+   "wheels": [
+    59,
+    74
+   ],
+   "kit": [
+    71,
+    65
+   ],
+   "aero": [
+    83,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "4 Series",
+  "body": "G22 / G23 / G26",
+  "restyling": "pre",
+  "file": "bmw-4-series-g22-g23-g26-pre.jpg",
+  "source": "g22g23g26/BMW 4-Series G22-G23-G26 — дорестайлинг (2020–2024).png",
+  "years": [
+   2020,
+   2024
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    74
+   ],
+   "wheels": [
+    60,
+    70
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    30
+   ],
+   "interior": [
+    56,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "4 Series",
+  "body": "G22 / G23 / G26",
+  "restyling": "rest",
+  "file": "bmw-4-series-g22-g23-g26-rest.jpg",
+  "source": "g22g23g26/BMW 4-Series G22-G23-G26 — рестайлинг (2024–н.в.).png",
+  "years": [
+   2024,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    74
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "5 Series",
+  "body": "G30",
+  "restyling": "pre",
+  "file": "bmw-5-series-g30-pre.jpg",
+  "source": "g30/BMW 5-Series G30-G31 — дорестайлинг (2016–2020).png",
+  "years": [
+   2016,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    44
+   ],
+   "bumpers": [
+    34,
+    71
+   ],
+   "wheels": [
+    60,
+    68
+   ],
+   "kit": [
+    72,
+    62
+   ],
+   "aero": [
+    84,
+    32
+   ],
+   "interior": [
+    56,
+    33
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "5 Series",
+  "body": "G30",
+  "restyling": "rest",
+  "file": "bmw-5-series-g30-rest.jpg",
+  "source": "g30/BMW 5-Series G30-G31 — рестайлинг (2020–2023).png",
+  "years": [
+   2020,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    44
+   ],
+   "bumpers": [
+    34,
+    72
+   ],
+   "wheels": [
+    60,
+    69
+   ],
+   "kit": [
+    72,
+    62
+   ],
+   "aero": [
+    84,
+    31
+   ],
+   "interior": [
+    56,
+    32
+   ]
+  }
+ },
+ {
+  "brand": "bmw",
+  "model": "5 Series",
+  "body": "G60 / G61",
+  "restyling": "single",
+  "file": "bmw-5-series-g60-g61-single.jpg",
+  "source": "g80/BMW 5-Series-i5 G60-G61 — (2023–н.в.).png",
+  "years": [
+   2023,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "kia",
+  "model": "Stinger",
+  "body": "CK",
+  "restyling": "pre",
+  "file": "kia-stinger-ck-pre.jpg",
+  "source": "kia/Kia Stinger — дорестайлинг (2017–2020).png",
+  "years": [
+   2017,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "kia",
+  "model": "Stinger",
+  "body": "CK",
+  "restyling": "rest",
+  "file": "kia-stinger-ck-rest.jpg",
+  "source": "kia/Kia Stinger — рестайлинг (2020–2023).png",
+  "years": [
+   2020,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    78
+   ],
+   "wheels": [
+    60,
+    74
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "A-Class",
+  "body": "W177 / V177",
+  "restyling": "pre",
+  "file": "mercedes-a-class-w177-v177-pre.jpg",
+  "source": "w177/Mercedes-Benz A-Class W177V177 — дорестайлинг (2018–2022).png",
+  "years": [
+   2018,
+   2022
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "A-Class",
+  "body": "W177 / V177",
+  "restyling": "rest",
+  "file": "mercedes-a-class-w177-v177-rest.jpg",
+  "source": "w177/Mercedes-Benz A-Class W177V177 — рестайлинг (2023–н.в.)не.png",
+  "years": [
+   2023,
+   null
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class Coupe",
+  "body": "C204",
+  "restyling": "rest",
+  "file": "mercedes-c-class-coupe-c204-rest.jpg",
+  "source": "w204/Mercedes-Benz C-Class Coupe C204 — рестайлинг (2011–2015) — концепт.png",
+  "years": [
+   2011,
+   2015
+  ],
+  "spots": {
+   "grille": [
+    31,
+    55
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    74
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class",
+  "body": "W204 / S204",
+  "restyling": "pre",
+  "file": "mercedes-c-class-w204-c204-pre.jpg",
+  "source": "w204/Mercedes-Benz C-Class W204 — дорестайлинг (2007–2011) — концепт.png",
+  "years": [
+   2007,
+   2011
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    78
+   ],
+   "wheels": [
+    60,
+    74
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    26
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class",
+  "body": "W204 / S204",
+  "restyling": "rest",
+  "file": "mercedes-c-class-w204-c204-rest.jpg",
+  "source": "w204/Mercedes-Benz C-Class W204 — рестайлинг (2011–2014) — концепт.png",
+  "years": [
+   2011,
+   2014
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class Coupe",
+  "body": "C205",
+  "restyling": "pre",
+  "file": "mercedes-c-class-coupe-c205-pre.jpg",
+  "source": "w205/Mercedes-Benz C-Class Coupe C205 — дорестайлинг (2015–2018).png",
+  "years": [
+   2015,
+   2018
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class Coupe",
+  "body": "C205",
+  "restyling": "rest",
+  "file": "mercedes-c-class-coupe-c205-rest.jpg",
+  "source": "w205/Mercedes-Benz C-Class Coupe C205 — рестайлинг (2018–2023).png",
+  "years": [
+   2018,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class",
+  "body": "W205 / S205",
+  "restyling": "pre",
+  "file": "mercedes-c-class-w205-c205-s205-pre.jpg",
+  "source": "w205/Mercedes-Benz C-Class W205_S205 — дорестайлинг (2014–2018).png",
+  "years": [
+   2014,
+   2018
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "C-Class",
+  "body": "W205 / S205",
+  "restyling": "rest",
+  "file": "mercedes-c-class-w205-c205-s205-rest.jpg",
+  "source": "w205/Mercedes-Benz C-Class W205_S205 — рестайлинг (2018–2021).png",
+  "years": [
+   2018,
+   2021
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class Coupe",
+  "body": "C207",
+  "restyling": "pre",
+  "file": "mercedes-e-class-coupe-c207-pre.jpg",
+  "source": "w212/Mercedes-Benz E-Class Coupe C207 — дорестайлинг (2009–2013).png",
+  "years": [
+   2009,
+   2013
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    74
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    30
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class Coupe",
+  "body": "C207",
+  "restyling": "rest",
+  "file": "mercedes-e-class-coupe-c207-rest.jpg",
+  "source": "w212/Mercedes-Benz E-Class Coupe C207 — рестайлинг (2013–2017).png",
+  "years": [
+   2013,
+   2017
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class",
+  "body": "W212",
+  "restyling": "pre",
+  "file": "mercedes-e-class-w212-pre.jpg",
+  "source": "w212/Mercedes-Benz E-Class W212 — дорестайлинг (2009–2013).png",
+  "years": [
+   2009,
+   2013
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class",
+  "body": "W212",
+  "restyling": "rest",
+  "file": "mercedes-e-class-w212-rest.jpg",
+  "source": "w212/Mercedes-Benz E-Class W212 — рестайлинг (2013–2016).png",
+  "years": [
+   2013,
+   2016
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    76
+   ],
+   "wheels": [
+    60,
+    72
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    27
+   ],
+   "interior": [
+    56,
+    28
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class",
+  "body": "W213",
+  "restyling": "pre",
+  "file": "mercedes-e-class-w213-pre.jpg",
+  "source": "w213/Mercedes-Benz E-Class W213 — дорестайлинг (2016–2020).png",
+  "years": [
+   2016,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    63
+   ],
+   "aero": [
+    84,
+    29
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "mercedes-benz",
+  "model": "E-Class",
+  "body": "W213",
+  "restyling": "rest",
+  "file": "mercedes-e-class-w213-rest.jpg",
+  "source": "w213/Mercedes-Benz E-Class W213 — рестайлинг (2020–2023).png",
+  "years": [
+   2020,
+   2023
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    43
+   ],
+   "bumpers": [
+    34,
+    75
+   ],
+   "wheels": [
+    60,
+    71
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    28
+   ],
+   "interior": [
+    56,
+    29
+   ]
+  }
+ },
+ {
+  "brand": "skoda",
+  "model": "Octavia",
+  "body": "A7",
+  "restyling": "pre",
+  "file": "skoda-octavia-a7-pre.jpg",
+  "source": "Škoda/Škoda Octavia A7-MK3 — дорестайлинг (2012–2017).png",
+  "years": [
+   2012,
+   2017
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    64
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ },
+ {
+  "brand": "skoda",
+  "model": "Octavia",
+  "body": "A7",
+  "restyling": "rest",
+  "file": "skoda-octavia-a7-rest.jpg",
+  "source": "Škoda/Škoda Octavia A7-MK3 — рестайлинг (2017–2020).png",
+  "years": [
+   2017,
+   2020
+  ],
+  "spots": {
+   "grille": [
+    31,
+    56
+   ],
+   "lights": [
+    45,
+    53
+   ],
+   "hood": [
+    36,
+    42
+   ],
+   "bumpers": [
+    34,
+    77
+   ],
+   "wheels": [
+    60,
+    73
+   ],
+   "kit": [
+    72,
+    65
+   ],
+   "aero": [
+    84,
+    26
+   ],
+   "interior": [
+    56,
+    27
+   ]
+  }
+ }
+]

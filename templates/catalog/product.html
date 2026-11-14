@@ -4,6 +4,7 @@
 {% block robots %}{% if preview %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ product.get_absolute_url }}">{% endblock %}
 {% block head %}<script type="application/ld+json">{{ jsonld|safe }}</script>{% endblock %}
+{% block page_class %}product-page{% endblock %}
 {% block content %}
 {% if preview %}<div class="notice warn" style="margin-bottom:14px">Предпросмотр для сотрудника: товар «{{ product.get_publication_display }}», покупателям не виден.</div>{% endif %}
 <nav class="breadcrumbs">
@@ -61,7 +62,8 @@
 
   <aside class="buybox stack">
     <div class="card">
-      <h1 style="font-size:24px">{{ product.name }}</h1>
+      <p class="page-kicker">{{ product.category.name }} / APEX Selection</p>
+      <h1>{{ product.name }}</h1>
       <div class="row small muted" style="margin-bottom:12px"><span>SKU {{ product.sku }}</span><span>·</span><span>{{ product.get_unit_display }}</span></div>
       <div class="row" style="margin-bottom:8px">
         {% if product.sale_mode == 'in_stock' %}<span class="tag ok">В наличии{% if product.available_qty < 5 %}: {{ product.available_qty }} {{ product.get_unit_display }}{% endif %}</span>
