@@ -179,6 +179,10 @@ class Order(models.Model):
         return self.payable_amount > 0 and self.received_amount >= self.payable_amount
 
     @property
+    def is_closed(self):
+        return self.status in (OrderStatus.FULFILLED, OrderStatus.CANCELLED)
+
+    @property
     def offer_expired(self):
         return bool(self.confirmed_until and self.confirmed_until < timezone.now())
 

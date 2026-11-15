@@ -1,0 +1,6 @@
+{# Шапка страниц кабинета: крошки, заголовок, вкладки разделов и выход — одинаково везде, как в гараже. Параметры: title, crumb. #}
+<nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span>{% if crumb %}<a href="{% url 'account' %}">Личный кабинет</a><span aria-hidden="true">/</span><span>{{ crumb }}</span>{% else %}<span>Личный кабинет</span>{% endif %}</nav>
+<header class="g-head">
+  <h1 class="display-title">{{ title }}</h1>
+  {% include "customers/_nav.html" with horizontal=True %}
+</header>

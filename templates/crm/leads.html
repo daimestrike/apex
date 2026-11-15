@@ -2,24 +2,28 @@
 {% block title %}Обращения{% endblock %}
 {% block content %}
 <div class="crm-top"><h1>Обращения</h1><a class="btn" href="{% url 'crm:lead_create' %}">Новое обращение</a></div>
-<div class="chips" style="margin-bottom:12px">
-  <a class="chip {% if not request.GET.status and not request.GET.all %}active{% endif %}" href="?">В работе</a>
-  {% for v, l, n in statuses %}<a class="chip {% if request.GET.status == v %}active{% endif %}" href="?status={{ v }}">{{ l }} · {{ n }}</a>{% endfor %}
-  <a class="chip {% if request.GET.all %}active{% endif %}" href="?all=1">Все</a>
-</div>
-<form class="filters-bar"><input type="search" name="q" value="{{ request.GET.q }}" placeholder="Имя, телефон, SKU">
-  <select name="kind" data-autosubmit><option value="">Все типы</option>{% for v, l in kinds %}<option value="{{ v }}" {% if request.GET.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-  {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}<button class="btn secondary small">Найти</button></form>
+<nav class="seg-tabs" aria-label="Этап обращения">
+  <a href="?" class="{% if not request.GET.status and not request.GET.all %}active{% endif %}">В работе</a>
+  {% for v, l, n in statuses %}<a href="?status={{ v }}" class="{% if request.GET.status == v %}active{% endif %}">{{ l }}{% if n %} <small>{{ n }}</small>{% endif %}</a>{% endfor %}
+  <a href="?all=1" class="{% if request.GET.all %}active{% endif %}">Все</a>
+</nav>
+<form class="filters-bar">
+  {% if request.GET.status %}<input type="hidden" name="status" value="{{ request.GET.status }}">{% endif %}{% if request.GET.all %}<input type="hidden" name="all" value="1">{% endif %}
+  <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Имя, телефон, SKU" aria-label="Поиск обращений">
+  <select name="kind" data-autosubmit aria-label="Тип обращения"><option value="">Все типы</option>{% for v, l in kinds %}<option value="{{ v }}" {% if request.GET.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <label class="toggle"><input type="checkbox" name="mine" value="1" {% if request.GET.mine %}checked{% endif %} data-autosubmit> Мои</label>
+  <label class="toggle"><input type="checkbox" name="free" value="1" {% if request.GET.free %}checked{% endif %} data-autosubmit> Без ответственного</label>
+  <label class="toggle"><input type="checkbox" name="overdue" value="1" {% if request.GET.overdue %}checked{% endif %} data-autosubmit> Просроченные</label>
+  <button class="btn secondary small">Найти</button></form>
 <div class="card table-wrap" style="padding:0"><table class="data">
-  <thead><tr><th>#</th><th>Тип</th><th>Клиент</th><th>Автомобиль</th><th>Задача</th><th>Этап</th><th>Ответственный</th></tr></thead>
+  <thead><tr><th>#</th><th>Клиент</th><th>Автомобиль и задача</th><th>Этап</th><th>Ответственный</th></tr></thead>
   <tbody>{% for l in page %}<tr data-href="{% url 'crm:lead' l.pk %}">
-    <td><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a><div class="small muted">{{ l.created|date:"d.m H:i" }}</div></td>
-    <td>{{ l.get_kind_display }}{% if l.sku %}<div class="small muted">{{ l.sku }}</div>{% endif %}</td>
-    <td>{{ l.name }}<div class="small muted nowrap">{{ l.phone|phone }}</div></td>
-    <td class="small">{{ l.car_display|default:"—" }}</td>
-    <td class="small">{{ l.task|truncatechars:80 }}</td>
+    <td class="nowrap"><a href="{% url 'crm:lead' l.pk %}"><b>#{{ l.pk }}</b></a> {{ l.get_kind_display }}<span class="sub">{{ l.created|date:"d.m H:i" }}{% if l.sku %} · {{ l.sku }}{% endif %}</span></td>
+    <td>{{ l.name }}<span class="sub nowrap">{{ l.phone|phone }}</span></td>
+    <td><span class="small">{{ l.car_display|default:"Машина не указана" }}</span><span class="sub">{{ l.task|truncatechars:90 }}</span></td>
     <td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td>
-    <td>{{ l.assignee|staff_name }}</td></tr>
-  {% empty %}<tr><td colspan="7" class="muted">Обращений нет</td></tr>{% endfor %}</tbody></table></div>
+    <td>{% if l.assignee %}{{ l.assignee|staff_name }}{% elif not l.is_closed %}<form method="post" action="{% url 'crm:take' 'lead' l.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="take-btn">Взять себе</button></form>{% else %}—{% endif %}
+      {% if l.next_action_at and not l.is_closed %}<span class="sub {% if l.next_action_at < now %}overdue{% endif %}">→ {{ l.next_action_at|date:"d.m H:i" }}{% if l.next_action_note %} · {{ l.next_action_note|truncatechars:28 }}{% endif %}</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">Обращений нет</td></tr>{% endfor %}</tbody></table></div>
 {% include "includes/pagination.html" %}
 {% endblock %}

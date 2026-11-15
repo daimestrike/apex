@@ -1,8 +1,16 @@
 {% extends "crm/base.html" %}{% load apex %}
 {% block title %}{{ customer }}{% endblock %}
 {% block content %}
-<div class="crm-top"><div><a href="{% url 'crm:clients' %}">← Клиенты</a><h1 style="margin:4px 0 0">{{ customer }}{% if customer.merged_into %} <span class="tag bad">объединён с #{{ customer.merged_into_id }}</span>{% endif %}</h1></div>
+<div class="crm-top"><div><a class="crm-back" href="{% url 'crm:clients' %}">← Клиенты</a><h1 style="margin:0">{{ customer }}{% if customer.merged_into %} <span class="tag bad">объединён с #{{ customer.merged_into_id }}</span>{% endif %}</h1></div>
   <div class="row"><a class="btn secondary" href="{% url 'crm:lead_create' %}?customer={{ customer.pk }}">Обращение</a><a class="btn" href="{% url 'crm:order_create' %}?customer={{ customer.pk }}">Заказ</a></div></div>
+{% include "crm/_contact.html" with phone=customer.phone email=customer.email %}
+<section class="crm-stats" aria-label="Сводка по клиенту">
+  <div><span>Заказов</span><b>{{ stats.orders }}</b></div>
+  <div><span>Оплачено</span><b>{{ stats.spent|rub }}</b></div>
+  <div><span>Средний чек</span><b{% if not stats.avg %} class="muted"{% endif %}>{% if stats.avg %}{{ stats.avg|rub }}{% else %}—{% endif %}</b></div>
+  <div><span>Последний заказ</span><b{% if not stats.last %} class="muted"{% endif %}>{% if stats.last %}{{ stats.last|date:"d.m.Y" }}{% else %}—{% endif %}</b></div>
+  <div><span>В работе</span><b{% if not stats.open_orders and not stats.open_leads %} class="muted"{% endif %}>{{ stats.open_orders }} зак. · {{ stats.open_leads }} обр.</b></div>
+</section>
 {% if duplicates %}
 <div class="notice warn" style="margin-bottom:14px"><b>Возможные дубликаты</b> — совпадает телефон или email. Объединение только вручную после проверки.
   {% for d in duplicates %}<form method="post" class="row" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="action" value="merge"><input type="hidden" name="source" value="{{ d.pk }}">
@@ -12,9 +20,9 @@
 <div class="split right">
   <div class="stack">
     <div class="card table-wrap"><h2>Заказы</h2>
-      <table class="data"><tbody>{% for o in orders %}<tr><td><a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a></td><td>{{ o.created|date:"d.m.Y" }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Нет заказов</td></tr>{% endfor %}</tbody></table></div>
+      <table class="data"><tbody>{% for o in orders %}<tr><td class="nowrap"><a href="{% url 'crm:order' o.pk %}">{{ o.number }}</a></td><td class="nowrap">{{ o.created|date:"d.m.Y" }}</td><td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td><td><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></td><td class="num">{{ o.full_cost|rub }}</td></tr>{% empty %}<tr><td class="muted">Нет заказов</td></tr>{% endfor %}</tbody></table></div>
     <div class="card table-wrap"><h2>Обращения</h2>
-      <table class="data"><tbody>{% for l in leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}">#{{ l.pk }}</a></td><td>{{ l.get_kind_display }}</td><td class="small">{{ l.task|truncatechars:60 }}</td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td></tr>{% empty %}<tr><td class="muted">Нет обращений</td></tr>{% endfor %}</tbody></table></div>
+      <table class="data"><tbody>{% for l in leads %}<tr><td><a href="{% url 'crm:lead' l.pk %}">#{{ l.pk }}</a></td><td>{{ l.get_kind_display }}</td><td class="small">{{ l.task|truncatechars:60 }}</td><td><span class="status {{ l.status }}">{{ l.get_status_display }}</span></td><td class="small">{{ l.assignee|staff_name }}</td></tr>{% empty %}<tr><td class="muted">Нет обращений</td></tr>{% endfor %}</tbody></table></div>
     <div class="card"><h2>Гараж{% if garage %} <span class="count">{{ garage|length }}</span>{% endif %}</h2>
       <div class="crm-cars">{% for g in garage %}{% with car=g.car b=g.brief %}
         <article class="crm-car">

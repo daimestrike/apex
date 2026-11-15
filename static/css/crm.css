@@ -1,0 +1,130 @@
+/* CRM в системе APEX STYLE: те же токены, что у витрины (лайм — заливки, тёмно-зелёный — текст, Exo 2 курсивом — заголовки),
+   но плотность рабочих экранов сохраняется: мельче отступы, таблицы, небольшие скругления. */
+
+body.crm {
+  --bg: #f4f5f8; --surface: #fff; --surface-2: #f1f2f5; --surface-3: #e6e8ec;
+  --accent: #3f9212; --accent-hover: #357d0f; --accent-soft: #edf8e2; --accent-ink: #fff; --link: #347d0c;
+  --lime: #7ed321; --lime-2: #5cb816; --lime-ink: #11210a; --lime-grad: linear-gradient(180deg, #9ae44a 0%, #6cc51d 55%, #57b012 100%);
+  --font-accent: "Exo 2", "Inter", system-ui, sans-serif;
+  --radius: 14px; --radius-sm: 10px;
+}
+.crm :focus-visible { outline: 3px solid rgba(108, 196, 23, .55); outline-offset: 2px; }
+
+/* ---------- кнопки и поля ---------- */
+.crm .btn, .crm input, .crm select, .crm textarea { border-radius: 9px; }
+.crm .btn { background: var(--lime-grad); color: var(--lime-ink); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 16px -10px rgba(92, 184, 22, .9); }
+.crm .btn:hover { background: var(--lime-grad); color: var(--lime-ink); filter: brightness(1.05); }
+.crm .btn.secondary { background: var(--surface-3); color: var(--ink); box-shadow: none; filter: none; }
+.crm .btn.secondary:hover { background: #dcdce1; }
+.crm .btn.ghost { background: transparent; color: var(--ink-3); box-shadow: none; }
+.crm .btn.danger { background: var(--bad); color: #fff; box-shadow: none; }
+.crm .btn:disabled { filter: grayscale(1) opacity(.5); box-shadow: none; cursor: not-allowed; }
+.crm input:focus, .crm select:focus, .crm textarea:focus { border-color: var(--lime-2); box-shadow: 0 0 0 3px rgba(126, 211, 33, .22); }
+.crm .card { border-radius: var(--radius); }
+
+/* ---------- меню ---------- */
+.crm-side { background: #fff; }
+.crm-side .logo { margin: 0 8px 16px; gap: 8px; }
+.crm-side .logo__crest { width: 44px; height: 44px; }
+.crm-side .logo__word b { font-size: 25px; }
+.crm-side .logo__word i { font-size: 12px; letter-spacing: .2em; }
+.crm-side .logo__word i::before, .crm-side .logo__word i::after { width: 10px; }
+.crm-side a.active { background: var(--accent-soft); color: var(--ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--lime-2); }
+.crm-side a .badge, .crm-nav .badge { background: var(--lime); color: var(--lime-ink); }
+.crm-side a.active .badge { background: var(--lime-2); color: #fff; }
+.crm-search input:focus { border-color: var(--lime-2); }
+
+/* ---------- заголовки ---------- */
+.crm-main h1 { font-family: var(--font-accent); font-style: italic; font-weight: 800; font-size: 30px; letter-spacing: -.005em; line-height: 1.1;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.crm-main h1::before { content: ""; flex: none; width: .9em; height: .58em;
+  background: linear-gradient(105deg, transparent 0 12%, var(--lime-2) 12% 34%, transparent 34% 46%, var(--lime) 46% 68%, transparent 68%);
+  transform: skewX(-18deg); }
+.crm-main h1 .small, .crm-main h1 .tag { font-family: Inter, system-ui, sans-serif; font-style: normal; font-weight: 500; }
+.crm-back { display: inline-block; font-size: 13px; color: var(--ink-3); margin-bottom: 4px; }
+.kpi b, .stat b, .alerts b { font-family: var(--font-accent); font-style: italic; font-weight: 800; letter-spacing: 0; }
+
+/* ---------- статусы и графики в цветах системы ---------- */
+.status.new { background: var(--accent-soft); color: var(--accent); }
+.bar span { background: #d9efc3; }
+.bar:hover span { background: var(--lime); }
+.bar.today span { background: var(--lime-2); }
+.steps li.done::before, .steps li.current::before { background: var(--lime-2); }
+.steps li.done i { background: var(--lime-2); }
+.steps li.current i { background: var(--lime); color: var(--lime-ink); box-shadow: 0 0 0 4px var(--accent-soft); }
+.task-dot { background: var(--lime-2); }
+.toggle:has(input:checked) { border-color: var(--lime-2); color: var(--accent); }
+.seg-tabs a.active { box-shadow: 0 1px 3px rgba(0, 0, 0, .12), inset 0 -2px 0 var(--lime); }
+
+/* ---------- «Следующий шаг» в карточке заказа ---------- */
+.crm-next { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 10px 28px; margin: 0 0 16px; padding: 18px 20px;
+  background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line-soft); box-shadow: inset 4px 0 0 var(--warn); }
+.crm-next.is-ready { box-shadow: inset 4px 0 0 var(--lime-2); }
+.crm-next.is-waiting { box-shadow: inset 4px 0 0 var(--line); }
+.crm-next__kicker { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.crm-next h2 { margin: 0; font-family: var(--font-accent); font-style: italic; font-weight: 800; font-size: 22px; letter-spacing: 0; }
+.crm-next__hint { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
+.crm-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: center; font-size: 14px; }
+.crm-checks li { display: flex; align-items: center; gap: 9px; }
+.crm-checks i { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; }
+.crm-checks .ok { color: var(--ink-3); }
+.crm-checks .ok i { background: var(--accent-soft); color: var(--accent); }
+.crm-checks .ok i::after { content: "✓"; }
+.crm-checks .bad i { background: var(--bad-soft); color: var(--bad); }
+.crm-checks .bad i::after { content: "!"; }
+.crm-checks .warn i { background: var(--warn-soft); color: var(--warn); }
+.crm-checks .warn i::after { content: "?"; }
+.crm-checks .bad a { color: var(--bad); font-weight: 500; }
+.crm-checks .warn a { color: var(--warn); }
+.crm-next__act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line-soft); }
+.crm-next__act form { margin: 0; }
+.crm-next__call { margin-left: auto; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.crm-more > summary { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.crm-more > summary::-webkit-details-marker { display: none; }
+.crm-more > summary h2 { margin: 0; font-size: 17px; }
+.crm-more > summary h2::after { content: " ▾"; color: var(--ink-4); font-size: 13px; }
+.crm-more[open] > summary { margin-bottom: 14px; }
+
+/* ---------- быстрые сроки и «Взять себе» ---------- */
+.crm-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.crm-presets button { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font: inherit; font-size: 12px;
+  color: var(--ink-2); cursor: pointer; }
+.crm-presets button:hover { border-color: var(--lime-2); color: var(--ink); }
+.crm-presets button.on { background: var(--accent-soft); border-color: var(--lime-2); color: var(--accent); font-weight: 600; }
+.take-btn { padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--lime-2); background: transparent; color: var(--accent); font: inherit;
+  font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.take-btn:hover { background: var(--accent-soft); border-style: solid; }
+.tasks li { position: relative; }
+.tasks .task-take { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
+.tasks li:has(.task-take) .task-due { margin-right: 92px; }
+
+/* ---------- списки ---------- */
+.crm .data td .sub { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.crm .data td .sub + .sub { margin-top: 0; }
+.crm .data .stack-cell { display: grid; gap: 4px; justify-items: start; }
+
+/* ---------- карточка клиента и обращения ---------- */
+.crm-contact { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 16px; }
+.crm-contact a { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--line-soft); color: var(--ink); font-size: 14px; font-weight: 500; }
+.crm-contact a:hover { border-color: var(--lime-2); text-decoration: none; }
+.crm-contact a b { font-weight: 600; }
+.crm-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.crm-stats > div { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line-soft); padding: 12px 14px; display: grid; gap: 2px; }
+.crm-stats span { font-size: 12px; color: var(--ink-3); }
+.crm-stats b { font-family: var(--font-accent); font-style: italic; font-weight: 800; font-size: 20px; white-space: nowrap; }
+.crm-stats b.muted { color: var(--ink-4); }
+
+@media (max-width: 1100px) { .crm-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .crm-next { grid-template-columns: 1fr; }
+  .crm-next__call { margin-left: 0; }
+  .crm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crm-main h1 { font-size: 24px; }
+  .tasks .task-take { position: static; transform: none; margin: 0 8px 8px 30px; }
+  .tasks li:has(.task-take) .task-due { margin-right: 0; }
+}
+@media (max-width: 900px) {
+  .crm-side .logo__word { display: none; }
+  .crm-side .logo__crest { width: 36px; height: 36px; }
+}

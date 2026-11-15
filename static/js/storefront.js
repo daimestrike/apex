@@ -101,3 +101,12 @@
   }, { threshold: .08 });
   document.querySelectorAll('main h1, main .page-lead, main .pcard, main .section-title, main .gallery, main .grid > .card:not(:has(form)), .footer .cols > div').forEach(function (el) { observer.observe(el); });
 })();
+
+/* Кабинет на телефоне: вкладки прокручиваются лентой — показываем активную, а не первую. */
+(function () {
+  var tabs = document.querySelector(".g-head .tabs");
+  var active = tabs && tabs.querySelector("a.active");
+  if (!active || tabs.scrollWidth <= tabs.clientWidth) return;
+  var shift = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
+  tabs.scrollLeft += shift - (tabs.clientWidth - active.offsetWidth) / 2;
+})();

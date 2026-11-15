@@ -1,7 +1,7 @@
 {% extends "crm/base.html" %}
 {% block title %}{{ model }}{% endblock %}
 {% block content %}
-<div class="crm-top"><div><a href="{% url 'crm:car_brand' model.brand_id %}">← {{ model.brand.name }}</a><h1 style="margin:4px 0 0">{{ model }} <span class="status {{ model.status }}">{{ model.get_status_display }}</span></h1></div>{% include "crm/_node_actions.html" with obj=model %}</div>
+<div class="crm-top"><div><a class="crm-back" href="{% url 'crm:car_brand' model.brand_id %}">← {{ model.brand.name }}</a><h1 style="margin:0">{{ model }} <span class="status {{ model.status }}">{{ model.get_status_display }}</span></h1></div>{% include "crm/_node_actions.html" with obj=model %}</div>
 <div class="split right">
   <div class="stack">
     {% for body, versions, new_form in bodies %}

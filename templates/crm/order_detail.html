@@ -2,16 +2,45 @@
 {% block title %}Заказ {{ order.number }}{% endblock %}
 {% block content %}
 <div class="crm-top">
-  <div><a href="{% url 'crm:orders' %}">← Заказы</a><h1 style="margin:4px 0 0">Заказ {{ order.number }} <span class="small muted">версия предложения {{ order.offer_version }}</span></h1></div>
+  <div><a class="crm-back" href="{% url 'crm:orders' %}">← Заказы</a><h1 style="margin:0">Заказ {{ order.number }} <span class="small muted">версия предложения {{ order.offer_version }}</span></h1></div>
   <div class="row"><span class="status {{ order.status }}">{{ order.get_status_display }}</span><span class="status {{ order.payment_status }}">{{ order.get_payment_status_display }}</span><span class="status {{ order.delivery_status }}">{{ order.get_delivery_status_display }}</span>
+  {% if not order.manager_id and order.status != 'fulfilled' and order.status != 'cancelled' %}<form method="post" action="{% url 'crm:take' 'order' order.pk %}">{% csrf_token %}<button class="btn small">Взять себе</button></form>{% endif %}
   <a class="btn small secondary" href="{{ order.get_absolute_url }}" target="_blank">Как видит клиент ↗</a></div>
 </div>
 {% if steps %}<ol class="steps" aria-label="Этапы заказа">{% for st in steps %}<li class="{{ st.state }}"{% if st.state == 'current' %} aria-current="step"{% endif %}><i aria-hidden="true"></i><span>{{ st.label }}</span></li>{% endfor %}</ol>
 {% elif order.status == 'cancelled' %}<div class="note bad">Заказ отменён{% if order.cancel_reason %}: {{ order.cancel_reason }}{% endif %}.</div>{% endif %}
 {% if order.next_action_at %}<div class="note {% if order.next_action_at < now %}bad{% endif %}">Следующее действие {{ order.next_action_at|date:"d.m H:i" }}{% if order.next_action_note %}: {{ order.next_action_note }}{% endif %} · {{ order.manager|staff_name }}</div>{% endif %}
+{% if next %}
+<section class="crm-next{% if next.ready %} is-ready{% elif next.waiting %} is-waiting{% endif %}" aria-labelledby="next-title">
+  <div class="crm-next__head">
+    <p class="crm-next__kicker">Следующий шаг</p>
+    <h2 id="next-title">{{ next.title }}</h2>
+    {% if next.hint %}<p class="crm-next__hint">{{ next.hint }}</p>{% endif %}
+  </div>
+  {% if next.checks %}<ul class="crm-checks">{% for c in next.checks %}<li class="{% if c.ok %}ok{% elif c.required %}bad{% else %}warn{% endif %}"><i aria-hidden="true"></i>{% if c.ok %}{{ c.label }}{% else %}<a href="#{{ c.anchor }}">{{ c.todo }}</a>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <div class="crm-next__act">
+    {% if next.action == 'confirm' %}
+    <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="confirm">
+      <label class="small muted" for="valid-hours">Предложение действует, ч</label><input id="valid-hours" type="number" name="valid_hours" value="{{ shop.offer_valid_hours }}" min="1" style="width:76px">
+      <button class="btn"{% if not next.ready %} disabled title="Сначала закройте пункты выше"{% endif %}>Подтвердить заказ</button></form>
+    {% if order.status == 'new' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn secondary" name="status" value="checking">Взять в проверку</button></form>{% endif %}
+    {% elif next.action == 'status' %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn" name="status" value="{{ next.status }}"{% if not next.ready %} disabled{% endif %}>{{ next.button }}</button></form>
+    {% if order.status == 'confirmed' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn secondary" name="status" value="ready">Сразу готов к отгрузке</button></form>{% endif %}
+    {% endif %}
+    {% if order.payment_terms == 'on_receipt' and order.payment_status != 'paid' and order.status != 'new' and order.status != 'checking' %}
+    <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="mark_paid"><input type="hidden" name="method" value="cash"><input name="amount" value="{{ order.payable_amount|rub_input }}" style="width:110px" aria-label="Сумма, ₽"><button class="btn secondary">Получена оплата при получении</button></form>{% endif %}
+    {% if order.payment_terms == 'prepay' and order.status != 'cancelled' %}{% if order.payment_status == 'awaiting' or order.payment_status == 'partial' %}
+    <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="mark_paid"><input type="hidden" name="method" value="invoice">
+      <input name="amount" value="{{ order.payable_amount|rub_input }}" style="width:110px" aria-label="Сумма, ₽"><input name="document" placeholder="№ платёжного поручения" required style="width:190px" aria-label="Номер платёжного поручения">
+      <button class="btn secondary" data-confirm="Отметить оплату по счёту? Проверьте поступление по выписке банка.">Оплата по счёту получена</button></form>{% endif %}{% endif %}
+    <a class="crm-next__call" href="tel:{{ order.phone }}">Позвонить {{ order.phone|phone }}</a>
+  </div>
+</section>
+{% endif %}
 <div class="split right">
   <div class="stack">
-    <div class="card table-wrap">
+    <div class="card table-wrap" id="items">
       <h2>Позиции</h2>
       <table class="data">
         <thead><tr><th>Товар</th><th>Совместимость</th><th class="num">Цена</th><th class="num">Кол-во</th><th class="num">Сумма</th></tr></thead>
@@ -50,36 +79,25 @@
       </table>
     </div>
 
-    <div class="card">
-      <h2>Действия</h2>
+    {% if order.status != 'fulfilled' and order.status != 'cancelled' %}
+    <details class="card crm-more">
+      <summary><h2>Другие действия</h2><span class="small muted">статус доставки, условия оплаты, отмена</span></summary>
       <div class="stack">
-        {% if order.status == 'new' %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn secondary" name="status" value="checking">Взять в проверку</button></form>{% endif %}
-        {% if order.status == 'new' or order.status == 'checking' %}
-        <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="confirm">
-          <label>Предложение действует, ч</label><input type="number" name="valid_hours" value="{{ shop.offer_valid_hours }}" min="1" style="width:90px">
-          <button class="btn">Подтвердить заказ и выставить оплату</button></form>
-          {% if order.delivery_cost is None or not order.delivery_is_final %}<p class="small" style="color:var(--warn)">Сначала зафиксируйте стоимость доставки ниже.</p>{% endif %}
-        {% endif %}
-        {% if order.status == 'confirmed' %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn secondary" name="status" value="picking">Комплектация</button><button class="btn secondary" name="status" value="ready">Готов к отгрузке</button></form>{% endif %}
-        {% if order.status == 'picking' %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn secondary" name="status" value="ready">Готов к отгрузке</button></form>{% endif %}
-        {% if order.status == 'ready' %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn" name="status" value="fulfilled">Заказ исполнен</button></form>{% endif %}
-        {% if order.status != 'fulfilled' and order.status != 'cancelled' %}
-        <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><input name="reason" placeholder="Причина отмены" required style="min-width:240px">
-          <button class="btn danger" name="status" value="cancelled" data-confirm="Отменить заказ? Резерв будет снят.">Отменить</button></form>
-        {% endif %}
         <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="delivery_status">{{ delivery_status_form.delivery_status }}<button class="btn secondary small">Статус доставки</button></form>
         <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="terms">
-          <select name="payment_terms">{% for v, l in payment_terms %}<option value="{{ v }}" {% if v == order.payment_terms %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn secondary small">Условия оплаты</button></form>
-        {% if order.payment_terms == 'on_receipt' and order.payment_status != 'paid' and order.status != 'cancelled' %}
-        <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="mark_paid"><input type="hidden" name="method" value="cash"><input name="amount" value="{{ order.payable_amount|rub_input }}" style="width:120px"><button class="btn secondary small">Получена оплата при получении</button></form>{% endif %}
-        {% if order.payment_terms == 'prepay' and order.payment_status == 'awaiting' or order.payment_terms == 'prepay' and order.payment_status == 'partial' %}{% if order.status != 'cancelled' %}
-        <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="mark_paid"><input type="hidden" name="method" value="invoice">
-          <input name="amount" value="{{ order.payable_amount|rub_input }}" style="width:120px" aria-label="Сумма, ₽"><input name="document" placeholder="№ платёжного поручения" required style="width:190px">
-          <button class="btn secondary small" data-confirm="Отметить оплату по счёту? Проверьте поступление по выписке банка.">Получена оплата по счёту</button></form>{% endif %}{% endif %}
+          <select name="payment_terms" aria-label="Условия оплаты">{% for v, l in payment_terms %}<option value="{{ v }}" {% if v == order.payment_terms %}selected{% endif %}>{{ l }}</option>{% endfor %}</select><button class="btn secondary small">Условия оплаты</button></form>
+        <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="status"><input name="reason" placeholder="Причина отмены" required style="min-width:240px" aria-label="Причина отмены">
+          <button class="btn danger small" name="status" value="cancelled" data-confirm="Отменить заказ? Резерв будет снят.">Отменить заказ</button></form>
       </div>
-    </div>
+    </details>
+    {% else %}
+    <div class="card"><h2>Действия</h2>
+      <div class="stack"><form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="delivery_status">{{ delivery_status_form.delivery_status }}<button class="btn secondary small">Статус доставки</button></form>
+      {% if order.status == 'fulfilled' and order.payment_terms == 'on_receipt' and order.payment_status != 'paid' %}
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="mark_paid"><input type="hidden" name="method" value="cash"><input name="amount" value="{{ order.payable_amount|rub_input }}" style="width:110px" aria-label="Сумма, ₽"><button class="btn secondary small">Получена оплата при получении</button></form>{% endif %}</div></div>
+    {% endif %}
 
-    <div class="card">
+    <div class="card" id="payments">
       <h2>Платежи и возвраты</h2>
       <table class="data"><thead><tr><th>Платёж</th><th>Версия</th><th>Статус</th><th class="num">Сумма</th></tr></thead>
         <tbody>{% for p in payments %}<tr><td>{{ p.provider }} · <span class="small muted">{{ p.external_id|truncatechars:14 }}</span><div class="small muted">{{ p.created|date:"d.m H:i" }} · событий: {{ p.events.count }}</div></td><td>{{ p.offer_version }}</td><td><span class="status {% if p.status == 'succeeded' %}paid{% elif p.status == 'pending' %}awaiting{% else %}failed{% endif %}">{{ p.get_status_display }}</span></td><td class="num">{{ p.amount|rub }}</td></tr>
@@ -111,7 +129,7 @@
         {% if order.confirmed_until %}<dt>Предложение до</dt><dd>{{ order.confirmed_until|date:"d.m.Y H:i" }}{% if order.offer_expired %} <span class="tag bad">истекло</span>{% endif %}</dd>{% endif %}
       </dl>
     </div>
-    <div class="card">
+    <div class="card" id="delivery">
       <h3>Доставка</h3>
       <p class="small">{{ order.city_name }} · {{ order.get_delivery_method_display }}{% if order.address %}<br>{{ order.address }}{% endif %}{% if order.recipient %}<br>Получатель: {{ order.recipient }}{% endif %}{% if order.delivery_note %}<br><span class="muted">{{ order.delivery_note }}</span>{% endif %}</p>
       {% if order.status != 'fulfilled' and order.status != 'cancelled' %}
@@ -120,7 +138,7 @@
     </div>
     <div class="card">
       <h3>Ответственный</h3>
-      <form method="post" class="form">{% csrf_token %}<input type="hidden" name="action" value="assign">{{ assign_form.as_div }}<button class="btn small secondary">Сохранить</button></form>
+      <form method="post" class="form" data-next-presets>{% csrf_token %}<input type="hidden" name="action" value="assign">{{ assign_form.as_div }}<button class="btn small secondary">Сохранить</button></form>
     </div>
     {% include "crm/_comments.html" %}
   </aside>

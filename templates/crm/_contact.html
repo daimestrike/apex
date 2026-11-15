@@ -1,0 +1,7 @@
+{% load apex %}{# Связаться в один клик: телефон, мессенджеры по номеру, почта. Параметры: phone, email. #}
+<nav class="crm-contact" aria-label="Связаться">
+  {% if phone %}<a href="tel:{{ phone }}">Позвонить <b>{{ phone|phone }}</b></a>
+  <a href="https://wa.me/{{ phone|cut:'+' }}" target="_blank" rel="noopener">WhatsApp</a>
+  <a href="https://t.me/{{ phone }}" target="_blank" rel="noopener">Telegram</a>{% endif %}
+  {% if email %}<a href="mailto:{{ email }}">{{ email }}</a>{% endif %}
+</nav>

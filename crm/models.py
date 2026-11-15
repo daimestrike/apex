@@ -63,6 +63,10 @@ class Lead(models.Model):
         return f"Обращение #{self.pk} — {self.get_kind_display()}"
 
     @property
+    def is_closed(self):
+        return self.status in (self.Status.WON, self.Status.CLOSED)
+
+    @property
     def car_display(self):
         return self.version.full_name if self.version else self.car_text
 

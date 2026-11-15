@@ -1,10 +1,11 @@
-{% with name=request.resolver_match.url_name %}
+{% with name=request.resolver_match.url_name %}{% if horizontal %}<div class="acc-nav">{% endif %}
 <nav class="{% if horizontal %}tabs{% else %}side-nav card flat{% endif %}" {% if not horizontal %}style="padding:8px"{% endif %} aria-label="Личный кабинет">
-  <a href="{% url 'account' %}" class="{% if name == 'account' %}active{% endif %}">Профиль и скидка</a>
-  <a href="{% url 'garage' %}" class="{% if name == 'garage' or name == 'garage_add' or name == 'garage_edit' %}active{% endif %}">Мой гараж</a>
-  <a href="{% url 'account_orders' %}" class="{% if name == 'account_orders' or name == 'account_order' %}active{% endif %}">Заказы</a>
-  <a href="{% url 'notifications' %}" class="{% if name == 'notifications' %}active{% endif %}">Уведомления{% if unread_notifications %} <span class="tag accent">{{ unread_notifications }}</span>{% endif %}</a>
+  <a href="{% url 'account' %}" class="{% if name == 'account' or name == 'address_new' or name == 'address_edit' %}active{% endif %}"{% if name == 'account' %} aria-current="page"{% endif %}>Профиль и скидка</a>
+  <a href="{% url 'garage' %}" class="{% if name == 'garage' or name == 'garage_add' or name == 'garage_edit' %}active{% endif %}"{% if name == 'garage' %} aria-current="page"{% endif %}>Мой гараж</a>
+  <a href="{% url 'account_orders' %}" class="{% if name == 'account_orders' or name == 'account_order' %}active{% endif %}"{% if name == 'account_orders' %} aria-current="page"{% endif %}>Заказы</a>
+  <a href="{% url 'notifications' %}" class="{% if name == 'notifications' %}active{% endif %}"{% if name == 'notifications' %} aria-current="page"{% endif %}>Уведомления{% if unread_notifications %} <span class="tag accent">{{ unread_notifications }}</span>{% endif %}</a>
   {% if user.is_staff %}<a href="{% url 'crm:dashboard' %}">CRM</a>{% endif %}
   {% if not horizontal %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn ghost" style="width:100%;justify-content:flex-start">Выйти</button></form>{% endif %}
 </nav>
+{% if horizontal %}<form method="post" action="{% url 'logout' %}" class="acc-logout">{% csrf_token %}<button class="btn ghost small">Выйти</button></form></div>{% endif %}
 {% endwith %}

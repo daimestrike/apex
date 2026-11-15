@@ -3,10 +3,8 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block page_class %}account-page{% endblock %}
 {% block content %}
-<h1>Личный кабинет</h1>
-<div class="split">
-  {% include "customers/_nav.html" %}
-  <div class="stack">
+{% include "customers/_head.html" with title="Личный кабинет" %}
+  <div class="stack acc-body">
     {% if not customer.email_confirmed %}
     <div class="notice warn row"><span class="grow">Email {{ customer.email }} не подтверждён. Подтверждение нужно для восстановления доступа и привязки гостевых заказов.</span>
       <a class="btn small secondary" href="{% url 'confirm_resend' %}">Отправить письмо ещё раз</a></div>
@@ -16,6 +14,10 @@
       <span class="grow">Нашли {{ guest_orders|length }} {{ guest_orders|length|plural:"заказ,заказа,заказов" }}, оформленных без входа на {{ customer.email }}.</span>
       <button class="btn small">Привязать к аккаунту</button></form>
     {% endif %}
+    <div class="card">
+      <div class="row between"><h2>Последние заказы</h2><a href="{% url 'account_orders' %}">Все заказы →</a></div>
+      {% include "customers/_orders_table.html" %}
+    </div>
     <div class="grid two">
       <div class="card">
         <h2>Профиль</h2>
@@ -47,10 +49,5 @@
         <div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>{{ a }}{% if a.recipient %} · {{ a.recipient }}{% endif %} {% if a.is_default %}<span class="tag ok">основной</span>{% endif %}</span><a class="small" href="{% url 'address_edit' a.pk %}">изменить</a></div>
       {% empty %}<p class="muted">Адресов пока нет. Город и адрес можно указать и при оформлении заказа.</p>{% endfor %}
     </div>
-    <div class="card">
-      <div class="row between"><h2>Последние заказы</h2><a href="{% url 'account_orders' %}">Все заказы →</a></div>
-      {% include "customers/_orders_table.html" %}
-    </div>
   </div>
-</div>
 {% endblock %}
