@@ -12,7 +12,7 @@
     <a class="gpart__name" href="{{ p.get_absolute_url }}">{{ p.name }}</a>
     <span class="gpart__meta">
       {% if p.sale_mode == 'on_order' %}Под заказ{% if p.lead_time %} · {{ p.lead_time }}{% endif %}{% elif p.available_qty %}В наличии{% else %}Нет в наличии{% endif %}
-      {% if p.compat.status == 'confirmed' %} · <span class="fit ok">подходит</span>{% elif p.compat.status == 'universal' %} · универсальная{% elif p.compat %} · <span class="fit warn">проверит менеджер</span>{% endif %}
+      {% if p.compat.status == 'confirmed' %} · <span class="fit ok">подходит</span>{% elif p.compat.status == 'universal' %} · универсальная{% elif p.compat.status == 'needs_check' %} · <span class="fit warn">проверит менеджер</span>{% endif %}
     </span>
     {% with req=p.requirement_list %}{% if req %}<span class="gpart__req">Нужно: {{ req|join:", " }}</span>{% endif %}{% endwith %}
     <div class="gpart__foot">
@@ -21,8 +21,8 @@
       {% endwith %}
       <form method="post" action="{% url 'project_toggle' selected.pk p.pk %}">{% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}#tuning">
-        {% if p.in_project %}<input type="hidden" name="action" value="remove"><button class="pill on" title="Убрать из проекта">✓ В проекте</button>
-        {% else %}<button class="pill">Добавить в проект</button>{% endif %}
+        {% if p.in_project %}<input type="hidden" name="action" value="remove"><button class="gpart__btn is-on" title="Убрать из проекта">✓ В проекте</button>
+        {% else %}<button class="gpart__btn">+ В проект</button>{% endif %}
       </form>
     </div>
   </div>

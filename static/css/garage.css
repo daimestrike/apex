@@ -1,158 +1,194 @@
-/* Гараж: раскладка и движение страницы машины. Цвета, шрифты, кнопки и карточки — общие, из storefront.css. */
-.garage-page { color-scheme: light; --motion-ease: cubic-bezier(.22, 1, .36, 1); }
-.garage-page .wrap { max-width: 1440px; padding-inline: 40px; }
-.garage-page main { padding-top: 0; padding-bottom: 88px; }
+/* Гараж в кабинете. Позиции проекта и итог — общие с корзиной (cart.css), токены — в storefront.css. */
+.garage-page main { padding-top: 28px; padding-bottom: 80px; }
+.garage-page main .breadcrumbs { margin-bottom: 18px; }
 
-/* ---------- верхняя строка: путь и переключатель машин ---------- */
-.garage-page .garage__head { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; margin: 0; border-bottom: 1px solid var(--line-soft); }
-.garage-page .garage__head h1 { font: 500 14px/1.5 var(--font); letter-spacing: -.01em; margin: 0; }
-.garage__head h1 a { color: var(--ink-3); }
-.garage__head h1 span { margin-inline: 10px; color: var(--ink-4); }
-.garage-switcher { position: relative; z-index: 12; }
-.garage-switcher summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
-  font-size: 14px; font-weight: 500; background: var(--surface); box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
-.garage-switcher summary::-webkit-details-marker { display: none; }
-.garage-switcher summary span:first-child { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; background: var(--surface-3); }
-.garage-page .carpick { position: absolute; top: 46px; right: 0; width: 340px; max-height: 460px; overflow: auto; display: grid; gap: 2px; margin: 0; padding: 8px;
-  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-hover); }
-.garage-page .carpick__item { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 10px; border-radius: 14px; background: transparent; box-shadow: none; }
-.garage-page .carpick__item.active, .garage-page .carpick__item:hover { background: var(--surface-2); transform: none; }
-.garage-page .carpick__img { flex: 0 0 72px; height: 44px; margin: 0; border-radius: 10px; overflow: hidden; }
-.garage-page .carpick__img img { width: 72px; height: 44px; object-fit: cover; }
-.garage-page .carpick__name { display: block; font-size: 14px; font-weight: 600; }
-.garage-page .carpick__sub { display: block; font-size: 12px; color: var(--ink-3); }
-.garage-switcher__add { padding: 14px 10px 6px; font-size: 14px; font-weight: 500; border-top: 1px solid var(--line-soft); margin-top: 6px; }
+/* ---------- шапка: заголовок и меню кабинета ---------- */
+.g-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin: 0 0 24px; }
+.garage-page main .g-head h1 { margin: 0; }
+.g-head .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow); }
+.g-head .tabs a { padding: 8px 16px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.g-head .tabs a:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
+.g-head .tabs a.active { background: var(--lime-grad); color: var(--lime-ink); font-weight: 600; box-shadow: var(--lime-glow); }
 
-/* ---------- машина: название, фото, характеристики ---------- */
-.garage-page .garage__grid { display: block; }
-.garage-page .garage__stage { background: none; border-radius: 0; padding: 0; overflow: visible; }
-.garage-page .garage__title { display: grid; grid-template-columns: 2fr 1fr; gap: 48px; text-align: left; align-items: end; padding: 44px 0 32px; }
-.garage__label { display: block; margin: 0 0 10px; color: var(--ink-3); font: 500 14px/1.5 var(--font); letter-spacing: -.01em; text-transform: none; }
-.garage__identity .garage__label span { margin-inline: 8px; color: var(--ink-4); }
-.garage-page .garage__title h2 { font: 600 clamp(48px, 6.4vw, 92px)/1.02 var(--display); letter-spacing: -.045em; margin: 0; }
-.garage-page .garage__title h2 span { display: inline-block; margin-left: .12em; color: var(--ink-3); font: inherit; letter-spacing: inherit; }
-.garage-page .garage__intro p { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
-.garage__intro p span { color: var(--ink-3); }
-.garage-text-link { display: inline-flex; align-items: center; gap: 8px; color: var(--link); font-size: 15px; font-weight: 500; }
-.garage-text-link:hover { text-decoration: none; color: var(--accent-hover); }
-.garage-text-link > span { display: inline-block; transition: transform .4s var(--motion-ease); }
-.garage-text-link:hover > span { transform: translate(3px, -3px); }
-.garage-page .garage__car { margin: 0; }
-.garage-photo { position: relative; margin: 0; overflow: hidden; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
-.garage-photo > img { display: block; width: 100%; height: auto; }
-.garage-photo > .garage-photo__render { max-height: 640px; object-fit: contain; }
-.garage-page .garage-photo > img:not(.garage-photo__render) { height: clamp(320px, 48vh, 560px); object-fit: cover; object-position: center 55%; }
-.garage-photo figcaption { position: absolute; z-index: 2; right: 14px; bottom: 12px; max-width: calc(100% - 28px); padding: 5px 10px; border-radius: 999px;
-  font-size: 10px; line-height: 1.4; color: var(--ink-2); background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.garage-photo figcaption a { color: inherit; }
-.garage-specs { display: grid; grid-template-columns: 1.5fr 1fr 1fr auto; gap: 32px; align-items: center; margin-top: 16px; padding: 22px 28px;
-  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-.garage-specs .garage__label { margin-bottom: 4px; font-size: 13px; }
-.garage-specs > div > span:last-child { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
-.garage-specs .garage-text-link { justify-self: end; }
-.garage__anchors { display: flex; flex-wrap: wrap; gap: 8px; padding: 20px 0; margin-bottom: 64px; }
-.garage__anchors a { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: background .2s, color .2s; }
-.garage__anchors a:hover { text-decoration: none; color: var(--ink); background: var(--surface-3); }
+/* машина из подбора, которой нет в гараже */
+.g-suggest { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 16px; align-items: center; margin: 0 0 18px; padding: 10px 14px 10px 10px;
+  border-radius: 20px; background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px rgba(92, 184, 22, .35); }
+.g-suggest__pic { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 14px; background: #fff; }
+.g-suggest__pic img { width: 100%; height: 100%; object-fit: cover; }
+.g-suggest__pic .car-ghost { width: 72%; }
+.g-suggest__text { display: grid; gap: 2px; min-width: 0; }
+.g-suggest__text small { font-size: 13px; color: var(--ink-3); }
+.g-suggest__text b { font-size: 16px; font-weight: 700; }
 
-/* ---------- детали для машины ---------- */
-.garage-page .garage__shop { scroll-margin-top: 90px; }
-.garage-page .section-title { align-items: flex-end; }
-.garage-page .section-title h2, .garage__chapter h2 { font: 600 clamp(30px, 3.4vw, 46px)/1.08 var(--display); letter-spacing: -.03em; margin-bottom: 12px; }
-.garage-page .section-title h2 em { font-style: normal; color: var(--ink-3); }
-.garage-page .section-title .muted { font-size: 16px; }
-.garage-page .section-title .link-more { font-size: 15px; font-weight: 500; }
-.garage-page .filters-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; border: 0; margin: 28px 0 32px; }
-.garage-page .filters-pills a { padding: 9px 16px; border-radius: 999px; border: 0; font-size: 14px; font-weight: 500; color: var(--ink-2); background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: background .2s, color .2s; }
-.garage-page .filters-pills a:hover { text-decoration: none; background: var(--surface-3); color: var(--ink); }
-.garage-page .filters-pills a.active { color: #fff; background: var(--ink); }
-.garage-page .filters-pills a.active small { color: rgba(255, 255, 255, .7); }
-.garage-page .gparts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.garage-page .gpart { overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow);
-  transition: transform .45s var(--motion-ease), box-shadow .45s var(--motion-ease); }
+/* ---------- машины гаража ---------- */
+.g-cars { display: flex; gap: 12px; margin: 0 0 22px; padding: 4px 2px 10px; overflow-x: auto; scrollbar-width: thin; }
+.g-car { flex: 0 0 auto; display: grid; grid-template-columns: 86px auto; gap: 12px; align-items: center; min-width: 230px; padding: 8px 18px 8px 8px; border-radius: 18px;
+  background: #fff; color: var(--ink); box-shadow: var(--shadow); transition: transform .3s var(--ease-out), box-shadow .25s; }
+.g-car:hover { text-decoration: none; color: var(--ink); transform: translateY(-2px); }
+.g-car.is-on { box-shadow: 0 0 0 2px var(--lime-2), var(--shadow); background: var(--accent-soft); }
+.g-car__pic { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
+.g-car__pic img { width: 100%; height: 100%; object-fit: cover; }
+.g-car__pic .car-ghost { width: 74%; }
+.g-car__text { display: grid; gap: 1px; }
+.g-car__text b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.g-car__text em { font-style: normal; color: var(--accent); }
+.g-car__text small { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.g-car--add { grid-template-columns: 44px auto; min-width: 0; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.g-car--add:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--lime-2); }
+.g-car__plus { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--lime-grad); color: var(--lime-ink); font-size: 24px; font-weight: 600; }
+
+/* ---------- выбранная машина ---------- */
+.g-hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 0; overflow: hidden; border-radius: 28px; background: #fff; box-shadow: var(--shadow); }
+.g-hero__pic { position: relative; display: grid; place-items: center; min-height: 380px; margin: 0; overflow: hidden; background: linear-gradient(180deg, var(--surface-2), #fff); }
+.g-hero__pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 58%; }
+.g-hero__pic > img.is-render { position: static; height: auto; max-height: 420px; object-fit: contain; padding: 24px; }
+.g-hero__pic figcaption { position: absolute; right: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 999px; font-size: 10px;
+  color: var(--ink-2); background: rgba(255, 255, 255, .86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.g-hero__pic figcaption a { color: inherit; }
+.g-hero__info { display: grid; align-content: start; gap: 14px; padding: 30px 32px 28px; }
+.g-hero__kicker { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.garage-page main .g-hero h2 { margin: -4px 0 0; font: italic 800 clamp(34px, 3.4vw, 48px)/1.02 var(--font-accent); letter-spacing: -.01em; }
+.g-hero h2 em { color: var(--lime-2); }
+.g-hero__name { margin: -6px 0 0; font-size: 16px; color: var(--ink-2); }
+.g-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; margin: 4px 0 0; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
+.g-specs div { display: grid; gap: 2px; min-width: 0; }
+.g-specs dt { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.g-specs dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.g-tune { display: grid; gap: 8px; }
+.g-tune__head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.g-tune__head b { font: italic 800 20px/1 var(--font-accent); color: var(--ink); }
+.g-tune ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.g-tune li { display: grid; grid-template-columns: 92px minmax(0, 1fr) 34px; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.g-tune i { position: relative; height: 6px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
+.g-tune i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); border-radius: inherit; background: var(--lime-grad); }
+.g-tune small { text-align: right; font-size: 12px; color: var(--ink-3); }
+.g-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.g-hero__hint { margin: -4px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-3); }
+
+/* ---------- разделы ---------- */
+.g-anchors { position: sticky; top: 76px; z-index: 6; display: flex; gap: 8px; width: max-content; max-width: 100%; margin: 22px 0 0; padding: 6px; overflow-x: auto;
+  border-radius: 999px; background: rgba(255, 255, 255, .92); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.g-anchors a { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.g-anchors a:hover { background: var(--surface-2); text-decoration: none; }
+.g-anchors .co-num { width: 26px; height: 26px; border-radius: 9px; font-size: 13px; box-shadow: none; }
+.g-anchors small { padding: 1px 7px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; }
+.g-sec { margin-top: 48px; scroll-margin-top: 140px; }
+.g-sec__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: end; margin-bottom: 20px; }
+.garage-page main .g-sec__head h2 { display: flex; align-items: center; gap: 12px; margin: 0; font: italic 800 clamp(24px, 2.4vw, 32px)/1.1 var(--font-accent); }
+.g-sec__head p { grid-column: 1; margin: 0; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-3); }
+.g-sec__more { grid-column: 2; grid-row: 1 / span 2; align-self: end; font-size: 15px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.g-sec__more:hover { color: var(--accent-hover); text-decoration: none; }
+.g-sec__foot { margin: 20px 0 0; text-align: center; }
+.garage-page .collection-categories { margin-bottom: 22px; }
+.garage-page .collection-categories a i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime-2); }
+.garage-page .collection-categories a.is-installed i { background: var(--ink-3); }
+
+/* карточки деталей — как в каталоге */
+.garage-page .gparts { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; }
+.garage-page .gpart { border-radius: 22px; box-shadow: var(--shadow); transition: transform .35s var(--ease-out), box-shadow .3s; }
 .garage-page .gpart:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
-.garage-page .gpart__img { aspect-ratio: 4 / 3; overflow: hidden; border-radius: 0; background: var(--surface); }
-.garage-page .gpart__img img { transition: transform 1.1s var(--motion-ease); }
-.garage-page .gpart__img:hover img { transform: scale(1.055); }
-.garage-page .gpart__body { gap: 6px; padding: 16px 20px 20px; }
-.garage-page .gpart__cat { font-size: 12px; font-weight: 500; color: var(--ink-3); text-transform: none; letter-spacing: 0; }
-.garage-page .gpart__name { font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
-.garage-page .gpart__meta, .garage-page .gpart__req { font-size: 13px; }
-.garage-page .gpart__foot { padding-top: 12px; }
-.garage-page .gpart__price { font-size: 17px; font-weight: 600; }
-.garage-page .pill { border-radius: 999px; padding: 9px 16px; font-size: 14px; font-weight: 500; transition: background .25s, color .25s, border-color .25s; }
-.garage-page .gpart.in-project .pill { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.garage-page .gpart.in-project { box-shadow: 0 0 0 2px var(--lime-2), var(--shadow); }
+.garage-page .gpart__img { background: linear-gradient(180deg, var(--surface-2), #fff); }
+.garage-page .gpart__img img { transition: transform .6s var(--ease-out); }
+.garage-page .gpart:hover .gpart__img img { transform: scale(1.04); }
+.garage-page .gpart__cat { color: var(--ink-3); font-weight: 600; }
+.garage-page .gpart__name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.garage-page .gpart__name:hover { color: var(--accent); }
+.garage-page .gpart__meta .fit.ok { color: var(--accent); font-weight: 600; }
+.gpart__btn { padding: 9px 14px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer;
+  transition: background .2s, color .2s, box-shadow .2s; }
+.gpart__btn:hover { background: var(--lime-grad); color: var(--lime-ink); box-shadow: var(--lime-glow); }
+.gpart__btn.is-on { background: var(--accent-soft); color: var(--accent); }
+.gpart__btn.is-on:hover { background: var(--bad-soft); color: var(--bad); box-shadow: none; }
 
-/* ---------- проект, история ---------- */
-.garage__build { margin-top: 88px; padding: 0; scroll-margin-top: 90px; }
-.garage__chapter { display: grid; grid-template-columns: 1fr 2fr 1.5fr; gap: 32px; margin-bottom: 32px; }
-.garage__chapter > span { font-size: 14px; font-weight: 600; color: var(--ink-3); }
-.garage__chapter p { font-size: 16px; color: var(--ink-3); }
-.garage-page .garage__side { position: static; display: grid; grid-template-columns: 1fr 2fr; gap: 32px; align-items: start; }
-.garage-page .panel { padding: 28px; }
-.garage-page .garage__side > .panel:first-child { background: transparent; box-shadow: none; padding: 8px 0; }
-.garage-page .garage__log { margin-top: 64px; scroll-margin-top: 90px; }
-.garage-page .garage__empty { padding-block: 80px; }
+/* проект: позиции и итог из cart.css */
+.garage-page .stepper__val { display: grid; place-items: center; width: 40px; height: 34px; font-size: 16px; font-weight: 600; }
+.garage-page .cart-line__price .is-request { font-size: 16px; color: var(--ink-3); }
+.garage-page .cart-sum h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; font: italic 800 24px/1.1 var(--font-accent); }
+.garage-page .cart-city select { height: 46px; border-radius: 12px; font-size: 16px; font-weight: 600; }
+.g-need { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 18px; border-radius: 18px;
+  background: var(--warn-soft); font-size: 14px; line-height: 1.4; color: #6b3e00; }
+.g-gone { padding: 0 6px; }
+.garage-page .handoff { margin: 0; }
+.garage-page .handoff summary { font-weight: 600; color: var(--accent); }
+.garage-page .g-send .form.compact { margin-top: 10px; }
+.garage-page .history { margin: 0; }
+.garage-page .history summary { color: var(--accent); font-weight: 600; }
+.g-empty { max-width: none; padding: 40px 24px; }
+.g-start { margin-top: 12px; }
 
-/* ---------- движение: подъём блоков, раскрытие фото, полоса прочтения ---------- */
-.garage-reading-progress { position: fixed; inset: 0 0 auto; z-index: 100; height: 3px; background: var(--accent); transform: scaleX(0); transform-origin: left; pointer-events: none; }
-.garage-page .motion-pending { opacity: 0; transform: translateY(18px); }
-.garage-page .motion-visible { animation: garage-rise .6s var(--motion-ease) both; animation-delay: var(--reveal-delay, 0ms); }
-.garage-page .garage-photo.motion-pending { transform: none; clip-path: inset(7% 0 0 round var(--radius-lg)); }
-.garage-page .garage-photo.motion-visible { animation: garage-unveil .75s var(--motion-ease) both; }
-.garage-page .garage-photo > img { transform: translateY(var(--photo-shift, 0px)) scale(1.045); }
-.garage-page .garage__intro.motion-visible { animation-delay: .12s; }
-.garage-page .garage-switcher[open] .carpick { animation: garage-menu .4s var(--motion-ease) both; }
-@keyframes garage-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-@keyframes garage-unveil { from { opacity: 0; clip-path: inset(7% 0 0 round var(--radius-lg)); } to { opacity: 1; clip-path: inset(0 round var(--radius-lg)); } }
-@keyframes garage-menu { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+/* история */
+.garage-page .log-grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; }
+.g-timeline { padding: 18px 22px 8px 44px; border-radius: 22px; background: #fff; box-shadow: var(--shadow); }
+.g-timeline::before { left: 27px; }
+.g-timeline .timeline__item::before { box-shadow: inset 0 0 0 3px var(--lime-2); }
+.g-timeline .timeline__item.own::before { box-shadow: inset 0 0 0 3px var(--ink-4); }
+.g-timeline .timeline__item:last-child { border-bottom: 0; }
+.g-log { padding: 22px; border-radius: 22px; background: #fff; box-shadow: var(--shadow); }
+.garage-page .g-log h3 { margin: 0 0 4px; font: italic 800 20px/1.1 var(--font-accent); }
+.garage-page .g-log input { border-radius: 12px; }
 
 /* ---------- адаптив ---------- */
-@media (max-width: 1100px) { .garage-page .wrap { padding-inline: 28px; } }
-@media (max-width: 900px) {
-  .garage-page .garage__title { gap: 24px; grid-template-columns: 1.5fr 1fr; }
-  .garage-specs { gap: 20px; }
-  .garage-page .gparts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .garage-page .garage__side { gap: 24px; }
-  .garage__chapter { grid-template-columns: 1fr 2fr; }
-  .garage__chapter p { grid-column: 2; }
+@media (max-width: 1000px) {
+  .g-hero { grid-template-columns: 1fr; }
+  .g-hero__pic { min-height: 0; aspect-ratio: 16 / 9; }
+  .garage-page .log-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
-  .garage-page .wrap { padding-inline: 20px; }
-  .garage-page .garage__head { flex-wrap: nowrap; gap: 8px; padding: 14px 0; }
-  .garage-page .garage__head h1 { font-size: 12px; }
-  .garage__head h1 span { margin-inline: 5px; }
-  .garage-switcher summary { gap: 6px; padding: 6px 10px; font-size: 12px; }
-  .garage-page .carpick { width: min(340px, calc(100vw - 40px)); }
-  .garage-page .garage__title { grid-template-columns: 1fr; gap: 18px; padding: 28px 0 22px; }
-  .garage-page .garage__title h2 { font-size: clamp(40px, 11vw, 60px); }
-  .garage__intro { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
-  .garage-page .garage__intro p { margin: 0; font-size: 14px; }
-  .garage-text-link { gap: 6px; font-size: 14px; white-space: nowrap; }
-  .garage-page .garage-photo > img, .garage-page .garage-photo > img:not(.garage-photo__render) { height: auto; max-height: none; transform: none; }
-  .garage-photo { border-radius: 22px; }
-  .garage-photo figcaption { position: static; max-width: none; padding: 8px 12px; border-radius: 0; font-size: 9px; background: var(--surface); }
-  .garage-specs { grid-template-columns: 1fr 1fr; gap: 18px 16px; padding: 18px 20px; }
-  .garage-specs .garage-text-link { justify-self: start; }
-  .garage-specs > div > span:last-child { font-size: 14px; }
-  .garage__anchors { gap: 6px; margin-bottom: 44px; }
-  .garage__anchors a { padding: 7px 12px; font-size: 13px; }
-  .garage-page .gparts { grid-template-columns: 1fr; gap: 16px; }
-  .garage-page .gpart__foot { flex-direction: row; align-items: center; }
-  .garage-page .gpart__foot .pill { width: auto; }
-  .garage__chapter, .garage-page .garage__side { grid-template-columns: 1fr; gap: 14px; }
-  .garage__chapter p { grid-column: auto; }
-  .garage-page .panel { padding: 20px; }
-  .garage__build { margin-top: 56px; }
-  .garage-page #tuning, .garage-page #build, .garage-page #history { scroll-margin-top: 180px; }
-  .garage-page .motion-visible { --reveal-delay: 0ms !important; }
+  .garage-page main { padding-top: 18px; }
+  .g-head .tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .g-head .tabs a { padding: 8px 12px; font-size: 13px; }
+  .g-suggest { grid-template-columns: 72px minmax(0, 1fr); }
+  .g-suggest .btn { grid-column: 1 / -1; }
+  .g-cars { margin-inline: -20px; padding-inline: 20px; scrollbar-width: none; }
+  .g-car { min-width: 200px; grid-template-columns: 72px auto; }
+  .g-hero { border-radius: 22px; }
+  .g-hero__info { padding: 20px; }
+  .g-specs { grid-template-columns: 1fr 1fr; }
+  .g-hero__actions .btn { flex: 1 1 auto; }
+  .g-anchors { top: 64px; width: auto; }
+  .g-anchors a { padding-right: 10px; font-size: 13px; }
+  .g-sec { margin-top: 36px; }
+  .g-sec__head { grid-template-columns: 1fr; }
+  .g-sec__more { grid-column: 1; grid-row: auto; }
+  .garage-page .gparts { grid-template-columns: 1fr; }
+  .g-timeline { padding: 14px 16px 6px 36px; }
+  .g-timeline::before { left: 19px; }
+  .garage-page .timeline__item { grid-template-columns: 1fr auto; }
+  .garage-page .timeline__item time { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .garage-page .motion-pending { opacity: 1; transform: none; clip-path: none; }
-  .garage-page .motion-visible, .garage-page .garage-photo.motion-visible, .garage-page .garage-switcher[open] .carpick { animation: none; }
-  .garage-page .garage-photo > img { transform: none; }
-  .garage-page .gpart, .garage-page .gpart__img img, .garage-text-link > span { transition: none; }
-  .garage-page .gpart:hover, .garage-page .gpart__img:hover img { transform: none; }
+
+/* ---------- форма машины ---------- */
+.g-form { max-width: 860px; }
+.garage-page main .g-form .lf-sec h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font: italic 800 22px/1.15 var(--font-accent); }
+.g-form .lf-field label { font-size: 14px; font-weight: 600; }
+.g-form :is(input:not([type=checkbox]):not([type=file]), select) { font-size: 16px; border-radius: 12px; }
+.g-form input[type=file] { padding: 10px; border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+.lf-help, .lf-hint { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.lf-hint { margin: 14px 0 0; }
+.g-pick { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 10px 16px 10px 10px; border-radius: 18px; background: var(--surface-2); }
+.g-pick__pic { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 14px; background: #fff; }
+.g-pick__pic img { width: 100%; height: 100%; object-fit: cover; }
+.g-pick__pic .car-ghost { width: 72%; }
+.g-pick__text { display: grid; gap: 2px; min-width: 0; }
+.g-pick__text small { font-size: 12px; font-weight: 600; color: var(--ink-3); }
+.g-pick__text b { font: italic 800 24px/1.1 var(--font-accent); }
+.g-pick__text em { color: var(--lime-2); }
+.g-pick__text span { font-size: 14px; color: var(--ink-2); }
+.g-form .notice { margin: 14px 0 0; }
+.g-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.g-check { display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); cursor: pointer; }
+.g-check:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--lime-2); }
+.g-check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--lime-2); }
+.g-check span { display: grid; gap: 2px; }
+.g-check b { font-size: 15px; }
+.g-check small { font-size: 13px; color: var(--ink-3); }
+.g-form__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.g-form__actions .btn:first-child { min-width: 220px; height: 52px; font-size: 16px; }
+.g-delete { max-width: 860px; margin-top: 18px; }
+@media (max-width: 600px) {
+  .g-pick { grid-template-columns: 96px minmax(0, 1fr); }
+  .g-pick .btn { grid-column: 1 / -1; }
+  .g-checks { grid-template-columns: 1fr; }
+  .g-form__actions .btn { flex: 1 1 100%; }
 }

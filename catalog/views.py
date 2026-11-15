@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
 from django.db.models import Count, Min, OuterRef, Q, Subquery
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -14,7 +14,8 @@ from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
 from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
 from catalog.services import (
-    COMPAT_LABELS, active_sale_q, car_picker_page, car_showcase, compat_for, filter_by_car, landing_showcase, popular_models, search,
+    COMPAT_LABELS, active_sale_q, car_picker_page, car_showcase, compat_for, filter_by_car, landing_showcase, normalize_query,
+    popular_models, search,
     storefront_products,
 )
 from core.services import available_methods, current_city, quote_delivery, rub_to_kop, track
@@ -249,10 +250,14 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
     paginator = Paginator(products, PAGE_SIZE)
     page = paginator.get_page(request.GET.get("page"))
     items = _with_compat(list(page.object_list), selection)
+    elsewhere = 0
     if q:
         track(request, "search", query=q[:100], results=paginator.count)
         if paginator.count == 0:
             track(request, "empty_search", query=q[:100])
+            # Пусто для выбранной машины — но, может быть, есть для других: говорим об этом, а не «ничего нет».
+            if selection:
+                elsewhere = search(storefront_products(), q).count()
 
     section_for_cats = Section.PARTS if (sale or search_page) else section
     categories, total = ([], 0) if search_page else _category_chips(base, section_for_cats, category)
@@ -277,6 +282,7 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
         "materials": materials,
         "has_filters": has_filters,
         "q": q,
+        "elsewhere": elsewhere,
         "indexable": indexable,
         "canonical": request.build_absolute_uri(request.path),
     })
@@ -292,6 +298,34 @@ def sale(request):
 
 def search_view(request):
     return catalog(request, search_page=True)
+
+
+SUGGEST_PRODUCTS = 6
+
+
+def search_suggest(request):
+    """Подсказки под строкой поиска в шапке: товары (с совместимостью для выбранной машины), машины, категории."""
+    q = request.GET.get("q", "").strip()[:80]
+    if len(q) < 2:
+        return HttpResponse("")
+    selection = car_selection.from_request(request)
+    found = search(storefront_products(), q)
+    total = found.count()
+    products = _with_compat(list(
+        found.select_related("category").prefetch_related("images", "compatibility").order_by("-id")[:SUGGEST_PRODUCTS * 4]
+    ), selection)
+    # Для выбранной машины сначала то, что к ней подходит.
+    rank = {"confirmed": 0, "universal": 1, "needs_check": 2}
+    products.sort(key=lambda p: rank.get(p.compat["status"], 3) if p.compat else 0)
+    products = products[:SUGGEST_PRODUCTS]
+    tokens = [t for t in normalize_query(q).replace("ё", "е").split() if t]
+    with_goods = storefront_products().values("category_id")
+    categories = [c for c in Category.objects.filter(is_active=True, pk__in=with_goods).order_by("section", "sort", "name")
+                  if all(t in c.name.lower().replace("ё", "е") for t in tokens)][:3]
+    cars = car_picker_page({"q": q})["results"][:3]
+    return render(request, "includes/search_suggest.html", {
+        "q": q, "products": products, "total": total, "categories": categories, "cars": cars, "selection": selection,
+    })
 
 
 def product_detail(request, slug):
@@ -395,8 +429,13 @@ def car_picker(request):
     garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
     page = car_picker_page(request.GET)
     # Куда вести после выбора версии: раздел, из которого пришли к подбору (по умолчанию — запчасти).
-    to = request.GET.get("to") if request.GET.get("to") in ("parts", "bodykit", "sale", "home") else "parts"
+    targets = ("parts", "bodykit", "sale", "home") + (("garage",) if customer else ())
+    to = request.GET.get("to") if request.GET.get("to") in targets else "parts"
     to_q = "" if to == "parts" else f"?to={to}"
+    if to == "garage" and request.GET.get("edit"):
+        # Смена кузова у машины из гаража: после выбора версии вернёмся в её карточку, а не создадим новую.
+        car = customer.cars.filter(pk=request.GET["edit"]).first()
+        request.session["garage_edit"] = car.pk if car else None
     credits = page["results"] if page["results"] is not None else (page["bodies"] or page["models"] or page["brands"])
     return render(request, "catalog/car_picker.html", {
         **page,
@@ -413,6 +452,14 @@ def select_car(request):
     """Выбор машины из подборщика: сохраняет выбор и ведёт в нужный раздел."""
     selection = car_selection.from_params(request.GET)
     target = request.GET.get("to", "parts")
+    if target == "garage" and get_customer(request):
+        # Подбор для гаража: точная версия уходит в форму машины; выбор в шапке не меняется, пока машину не сохранят.
+        if not (selection and selection.is_exact):
+            return redirect(f"{reverse('car_picker')}?to=garage")
+        edit = request.session.pop("garage_edit", None)
+        if edit and get_customer(request).cars.filter(pk=edit).exists():
+            return redirect(f"{reverse('garage_edit', args=[edit])}?ver={selection.version.pk}")
+        return redirect(f"{reverse('garage_add')}?ver={selection.version.pk}")
     urls = {"home": reverse("home"), "parts": reverse("parts"), "bodykit": reverse("bodykit"), "sale": reverse("sale")}
     url = urls.get(target, reverse("parts"))
     # Возврат туда, откуда выбирали машину (например, в карточку товара) — только внутри сайта.

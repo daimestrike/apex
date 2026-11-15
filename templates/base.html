@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29">
-  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=9">
   {% block head %}{% endblock %}
 </head>
 <body class="storefront {% block page_class %}{% endblock %} {% block body_class %}{% endblock %}">
@@ -82,8 +82,10 @@
     <div class="wrap">
       <form class="search-form" action="{% url 'search' %}" role="search">
         <label class="sr-only" for="q">Поиск</label>
-        <input id="q" name="q" type="search" placeholder="Название, SKU, кузов: G30, W213…" value="{{ q|default:'' }}">
+        <input id="q" name="q" type="search" placeholder="Название, SKU, кузов: G30, W213…" value="{{ q|default:'' }}" autocomplete="off"
+               aria-autocomplete="list" aria-controls="site-suggest" data-suggest-url="{% url 'search_suggest' %}">
         <button type="submit" aria-label="Искать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+        <div class="suggest" id="site-suggest" aria-live="polite" hidden></div>
       </form>
     </div>
   </div>
@@ -136,7 +138,7 @@
   </div>
 </footer>
 <script src="{% static 'js/apex.js' %}?v=16"></script>
-<script src="{% static 'js/storefront.js' %}?v=2" defer></script>
+<script src="{% static 'js/storefront.js' %}?v=3" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

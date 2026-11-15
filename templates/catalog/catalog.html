@@ -100,12 +100,20 @@
       {% include "includes/pagination.html" %}
     {% else %}
       <div class="card empty">
-        <h2>Ничего не нашлось</h2>
-        <p class="muted">Попробуйте убрать часть фильтров{% if selection %} или сбросить автомобиль{% endif %}. Если нужной детали нет — подберём её вручную.</p>
+        <h2>{% if q %}По запросу «{{ q }}» ничего не нашлось{% else %}Ничего не нашлось{% endif %}</h2>
+        {% if elsewhere %}
+        <p class="muted">Для {{ selection.label }} таких деталей нет, но для других машин есть {{ elsewhere }} {{ elsewhere|plural:"товар,товара,товаров" }}.</p>
         <div class="row" style="justify-content:center">
-          {% if has_filters %}<a class="btn secondary" href="?{% if selection %}{{ selection.querystring }}{% endif %}">Убрать фильтры</a>{% endif %}
-          <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор</a>
+          <a class="btn" href="{% url 'search' %}{% qs q=q car='reset' %}">Показать для всех машин</a>
+          <a class="btn secondary" href="{% url 'lead_form' %}?kind=selection{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Подобрать для моей машины</a>
         </div>
+        {% else %}
+        <p class="muted">{% if q %}Проверьте написание или поищите по артикулу, коду кузова (G30, W213) или категории. {% else %}Попробуйте убрать часть фильтров{% if selection %} или сбросить автомобиль{% endif %}. {% endif %}Если нужной детали нет — подберём её вручную.</p>
+        <div class="row" style="justify-content:center">
+          {% if has_filters %}<a class="btn secondary" href="?{% if selection %}{{ selection.querystring }}{% endif %}">{% if is_search %}Сбросить поиск{% else %}Убрать фильтры{% endif %}</a>{% endif %}
+          <a class="btn" href="{% url 'lead_form' %}?kind=selection{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Запросить подбор</a>
+        </div>
+        {% endif %}
       </div>
     {% endif %}
   </section>

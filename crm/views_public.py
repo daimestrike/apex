@@ -43,6 +43,10 @@ def lead_form(request):
         "source_url": request.META.get("HTTP_REFERER", "")[:500],
         "version": selection.version if selection and selection.is_exact else None,
     }
+    # Из пустого поиска: запрос покупателя сразу попадает в описание задачи.
+    looked_for = request.GET.get("q", "").strip()[:200]
+    if looked_for:
+        initial["task"] = f"Ищу: {looked_for}"
     if customer:
         initial.update(name=customer.name, phone=customer.phone, email=customer.email, city=customer.city)
     # Город из шапки сайта, если клиент его уже выбрал.

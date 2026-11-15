@@ -14,17 +14,20 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from cars import selection as car_selection
+from cars.models import selectable_versions
 from catalog.models import Product
 from core.models import City
-from core.services import queue_email, rate_limited, track
+from core.models import DeliveryMethod
+from core.services import current_city, queue_email, quote_delivery, rate_limited, track
 from customers.forms import (AddressForm, CarLogForm, GarageCarForm, LoginForm, ProfileForm, ProjectSendForm,
                              RegisterForm, SubscriptionForm)
 from customers import garage as garage_service
 from customers.models import Address, CarLogEntry, Customer, GarageCar, LoyaltyEntry, Notification, ProjectItem
 from customers.services import get_customer, loyalty_state, notification_link
 from core.templatetags.apex import plural
-from orders.cart import add_item as add_to_cart
+from orders.cart import add_item as add_to_cart, qty_limit
 from orders.models import Order
+from orders.views import _default_method
 
 EMAIL_SALT = "apex-email-confirm"
 
@@ -242,16 +245,25 @@ def garage(request):
     customer = request.customer
     cars = list(customer.cars.select_related("version__body__model__brand"))
     active = car_selection.from_request(request)
-    selected = None
-    if active and active.garage_car_id:
-        selected = next((c for c in cars if c.pk == active.garage_car_id), None)
-    if selected is None and cars:
-        selected = cars[0]
+    selected = garage_service.pick_car(cars, active)
+    # Машину, выбранную в подборе или каталоге, гараж не подменяет: в шапку ставим машину гаража,
+    # только если там пусто. Сменить её — явное действие (кнопка «Детали для машины» или выбор в списке).
+    if selected and active is None:
         car_selection.store(request, garage_service.selection_for(selected))
-    context = {"cars": cars, "selected": selected, "hide_car_chip": True}
+    # Машина из подбора, которой ещё нет в гараже, — предлагаем её сохранить.
+    suggest = active if active and active.is_exact and not any(c.version_id == active.version.pk for c in cars) else None
+    context = {"cars": cars, "selected": selected, "hide_car_chip": True, "suggest": suggest,
+               "is_active": bool(selected and active and active.version and active.version.pk == selected.version_id)}
     if selected:
         index = cars.index(selected)
         context.update(garage_service.garage_state(customer, selected, request.GET.get("cat", "")))
+        city = current_city(request)
+        methods, method = _default_method(request, city)
+        goods = [(line["product"], line["item"].qty) for line in context["project"].lines]
+        options = [{"value": m, "label": DeliveryMethod(m).label, "quote": quote_delivery(city, m, goods)} for m in methods]
+        quote = next((o["quote"] for o in options if o["value"] == method), None)
+        context.update(city=city, cities=City.objects.filter(is_active=True), options=options, method=method, quote=quote,
+                       project_full=context["project"].total + ((quote.cost or 0) if quote else 0))
         context.update(log_form=CarLogForm(initial={"date": timezone.localdate()}),
                        send_form=ProjectSendForm(initial={"phone": customer.phone}))
         context.update(
@@ -276,7 +288,19 @@ def project_toggle(request, pk, product_id):
     car = get_object_or_404(GarageCar.objects.select_related("version__body__model__brand"), pk=pk,
                             customer=request.customer)
     product = get_object_or_404(Product, pk=product_id)
-    if request.POST.get("action") == "remove":
+    action = request.POST.get("action")
+    if action in ("inc", "dec"):
+        # Степпер количества, как в корзине: не больше остатка для товаров «в наличии», ноль убирает позицию.
+        item = get_object_or_404(ProjectItem, car=car, product=product)
+        qty = item.qty + (1 if action == "inc" else -1)
+        if qty <= 0:
+            item.delete()
+            messages.info(request, f"«{product.name}» убрана из проекта {car.title}")
+        else:
+            item.qty = min(qty, max(qty_limit(product), 1))
+            item.save(update_fields=["qty"])
+        return _back_to_garage(request)
+    if action == "remove":
         ProjectItem.objects.filter(car=car, product=product).delete()
         messages.info(request, f"«{product.name}» убрана из проекта {car.title}")
     elif not garage_service.fits(car, product):
@@ -377,7 +401,13 @@ def car_log_delete(request, pk, entry_id):
 @customer_required
 def garage_edit(request, pk=None):
     car = get_object_or_404(GarageCar, pk=pk, customer=request.customer) if pk else None
-    form = GarageCarForm(request.POST or None, request.FILES or None, instance=car)
+    # Кузов выбирается на странице подбора (/car/?to=garage) и приходит сюда параметром ver.
+    version = selectable_versions().filter(pk=request.GET.get("ver") or 0).select_related("body__model__brand").first()
+    if car is None and request.method == "GET" and version is None:
+        request.session.pop("garage_edit", None)
+        return redirect(f"{reverse('car_picker')}?to=garage")
+    initial = {"version": version.pk} if version else {}
+    form = GarageCarForm(request.POST or None, request.FILES or None, instance=car, initial=initial)
     if request.method == "POST" and form.is_valid():
         obj = form.save(commit=False)
         obj.customer = request.customer
@@ -389,8 +419,15 @@ def garage_edit(request, pk=None):
         car_selection.store(request, garage_service.selection_for(obj))
         messages.success(request, f"{obj.title} в гараже")
         return redirect("garage")
+    # Карточка выбранного кузова: из формы (после ошибки), из подбора или текущий у машины.
+    shown = form.cleaned_data.get("version") if form.is_bound and hasattr(form, "cleaned_data") else None
+    shown = shown or version or (car.version if car else None)
+    duplicate = None
+    if shown and request.method == "GET":
+        duplicate = request.customer.cars.filter(version=shown).exclude(pk=car.pk if car else None).first()
     return render(request, "customers/garage_form.html", {
-        "form": form, "car": car, "brands": car_selection.picker_brands(),
+        "form": form, "car": car, "shown": shown, "duplicate": duplicate, "hide_car_chip": True,
+        "change_url": f"{reverse('car_picker')}?to=garage" + (f"&edit={car.pk}" if car else ""),
     })
 
 

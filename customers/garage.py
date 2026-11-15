@@ -2,6 +2,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from typing import Dict, List, Optional
 
 from django.urls import reverse
@@ -40,6 +41,21 @@ def selection_for(car: GarageCar) -> CarSelection:
     return CarSelection(body.model.brand, body.model, body, car.version, garage_car_id=car.pk)
 
 
+def pick_car(cars, active):
+    """Какую машину гаража показать: выбранную в гараже, ту же, что в подборе, или основную."""
+    if not cars:
+        return None
+    if active and active.garage_car_id:
+        car = next((c for c in cars if c.pk == active.garage_car_id), None)
+        if car:
+            return car
+    if active and active.is_exact:
+        car = next((c for c in cars if c.version_id == active.version.pk), None)
+        if car:
+            return car
+    return cars[0]  # основная машина идёт первой (ordering)
+
+
 def fits(car: GarageCar, product: Product) -> bool:
     """Деталь можно положить в проект, только если она опубликована и подходит этой машине."""
     if product.publication != Publication.PUBLISHED:
@@ -73,9 +89,19 @@ class Project:
     all_in_stock: bool = True
     missing: List[ProductDependency] = field(default_factory=list)  # обязательные детали, которых нет в проекте
     unavailable: List[ProjectItem] = field(default_factory=list)  # сняты с продажи или больше не подходят
+    subtotal: int = 0  # без скидок — как «Товары» в корзине
+    lines: List[Dict] = field(default_factory=list)  # позиция с ценой по тем же правилам, что и корзина
+
+    @property
+    def discount(self):
+        return self.subtotal - self.total
 
 
-def build_project(car: GarageCar, ordered_ids) -> Project:
+def build_project(car: GarageCar, ordered_ids, loyalty_percent=Decimal("0"), rule=None) -> Project:
+    """Проект машины. Цены считаются так же, как в корзине (распродажа и накопительная скидка),
+    чтобы сумма проекта не менялась после «Перенести в корзину»."""
+    from orders.cart import price_product, qty_limit
+
     project = Project()
     items = list(car.project.select_related("product__category").prefetch_related("product__images"))
     in_project = {i.product_id for i in items}
@@ -86,11 +112,18 @@ def build_project(car: GarageCar, ordered_ids) -> Project:
             continue
         project.items.append(item)
         project.qty += item.qty
-        price = product.current_price()
-        if price is None:
+        priced = price_product(product, loyalty_percent, rule)
+        line = {"item": item, "product": product, "priced": priced, "max_qty": qty_limit(product),
+                "total": priced.total(item.qty) if priced.unit_price is not None else None,
+                "compat": compat_for(product, selection_for(car))}
+        if priced.base_price and priced.unit_price is not None and priced.unit_price < priced.base_price:
+            line["old_total"] = priced.base_price * item.qty
+        project.lines.append(line)
+        if priced.unit_price is None:
             project.priced = False
         else:
-            project.total += price * item.qty
+            project.total += priced.total(item.qty)
+            project.subtotal += priced.base_price * item.qty
         if product.sale_mode == SaleMode.ON_ORDER or product.available_qty < item.qty:
             project.all_in_stock = False
             days = _max_days(product.lead_time)
@@ -199,9 +232,12 @@ def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
     selection = selection_for(car)
     showcase = car_showcase(selection, limit=12)
 
+    from customers.services import loyalty_state
+
     ordered = ordered_items(customer, car)
     ordered_ids = {i.product_id for i in ordered if i.product_id}
-    project = build_project(car, ordered_ids)
+    loyalty = loyalty_state(customer)
+    project = build_project(car, ordered_ids, loyalty.percent, loyalty.rule)
     project_ids = {i.product_id for i in project.items}
     installed_slots = {i.product.category.slot for i in ordered if i.product_id and i.product.category.slot}
     project_slots = {i.product.category.slot for i in project.items if i.product.category.slot}
