@@ -26,6 +26,7 @@ urlpatterns = [
     # служебные страницы
     path("search/", catalog_views.search_view, name="search"),
     path("product/<slug:slug>/", catalog_views.product_detail, name="product"),
+    path("car/", catalog_views.car_picker, name="car_picker"),
     path("car/select/", catalog_views.select_car, name="select_car"),
     path("podbor/", crm_public.lead_form, name="lead_form"),
     path("delivery/", core_views.delivery, name="delivery"),

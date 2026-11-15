@@ -1,3 +1,22 @@
 {% extends "base.html" %}
-{% block page_class %}info-page{% endblock %}
-{% block content %}<div class="card empty"><h1>Заявка #{{ lead.pk }} принята</h1><p>{{ shop.response_promise }}</p><a class="btn" href="{% url 'parts' %}">Вернуться в каталог</a></div>{% endblock %}
+{% load static %}
+{% block title %}Заявка #{{ lead.pk }} принята — {{ shop.company_name }}{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block page_class %}lead-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/lead.css' %}?v=1">{% endblock %}
+{% block content %}
+<section class="lf-done">
+  <span class="lf-done__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+  <h1>Заявка #{{ lead.pk }} принята</h1>
+  <p>{{ shop.response_promise }}</p>
+  <ul class="lf-done__meta">
+    <li>{{ lead.get_kind_display }}</li>
+    {% if lead.version %}<li>{{ lead.version.full_name }}</li>{% elif lead.car_text %}<li>{{ lead.car_text }}</li>{% endif %}
+    {% if lead.sku %}<li>Арт. {{ lead.sku }}</li>{% endif %}
+  </ul>
+  <div class="lf-done__actions">
+    <a class="btn" href="{% url 'parts' %}">Вернуться в каталог</a>
+    <a class="btn secondary" href="{% url 'car_picker' %}">Подбор по авто</a>
+  </div>
+</section>
+{% endblock %}

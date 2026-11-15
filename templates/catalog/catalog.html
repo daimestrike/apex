@@ -17,7 +17,7 @@
   </div>
   {% if selection %}
   <div class="collection-car">
-    <div class="collection-car__top"><span>Ваш автомобиль</span><a href="#catalog-filters">Изменить ↗</a></div>
+    <div class="collection-car__top"><span>Ваш автомобиль</span><a href="{% url 'car_picker' %}?brand={{ selection.brand.slug }}{% if selection.model %}&amp;model={{ selection.model.pk }}{% endif %}{% if is_sale %}&amp;to=sale{% elif section == 'bodykit' %}&amp;to=bodykit{% endif %}">Сменить ↗</a></div>
     <strong>{{ selection.brand.name }}{% if selection.model %} {{ selection.model.name }}{% endif %} <em>{{ selection.body.code }}</em></strong>
     {% if selection.photo %}<img src="{{ selection.photo.url }}" alt="{{ selection.label }}">
     {% elif selection.image %}<img class="collection-car__render" src="{{ selection.image.url }}" alt="{{ selection.label }}">{% endif %}
@@ -30,8 +30,13 @@
 </header>
 {% if categories %}
 <nav class="collection-categories" aria-label="Категории каталога">
-  <a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}{% qs cat='' page='' %}" {% if not category %}aria-current="true"{% endif %}>Все детали <span>↗</span></a>
-  {% for c in categories %}<a href="{{ c.get_absolute_url }}{% qs cat='' page='' %}" {% if category.pk == c.pk %}aria-current="true"{% endif %}>{{ c.name }} <span>↗</span></a>{% endfor %}
+  {% if is_sale %}
+  <a href="{% url 'sale' %}{% qs cat='' page='' %}" {% if not category %}aria-current="true"{% endif %}>Все детали <small>{{ categories_total }}</small></a>
+  {% for c in categories %}<a href="{% url 'sale' %}{% qs cat=c.slug page='' %}" {% if category.pk == c.pk %}aria-current="true"{% endif %}>{{ c.name }} <small>{{ c.count }}</small></a>{% endfor %}
+  {% else %}
+  <a href="{% if section == 'bodykit' %}{% url 'bodykit' %}{% else %}{% url 'parts' %}{% endif %}{% qs cat='' page='' %}" {% if not category %}aria-current="true"{% endif %}>Все детали <small>{{ categories_total }}</small></a>
+  {% for c in categories %}<a href="{{ c.get_absolute_url }}{% qs cat='' page='' %}" {% if category.pk == c.pk %}aria-current="true"{% endif %}>{{ c.name }} <small>{{ c.count }}</small></a>{% endfor %}
+  {% endif %}
 </nav>
 {% endif %}
 
@@ -43,15 +48,10 @@
         <form method="get" action="">
           <h3>Автомобиль</h3>
           {% include "includes/car_picker.html" with pid="side" %}
-          {% if selection %}<a class="small" href="{% qs car='reset' brand='' model='' body='' ver='' page='' %}">Сбросить автомобиль</a>{% endif %}
+          {% if selection %}<a class="filters__reset-car" href="{% qs car='reset' brand='' model='' body='' ver='' page='' %}">Сбросить автомобиль</a>{% endif %}
           {% for key in request.GET %}{% if key not in 'brand model body ver page car cat mode pmin pmax material sort q' %}<input type="hidden" name="{{ key }}" value="{{ request.GET|get_item:key }}">{% endif %}{% endfor %}
           {% if is_search %}<h3>Запрос</h3><input type="search" name="q" value="{{ q }}">{% elif q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
-          {% if categories and not request.resolver_match.kwargs.category_slug %}
-            {% if categories %}<h3>Категория</h3>
-            <select name="cat"><option value="">Все категории</option>
-              {% for c in categories %}<option value="{{ c.slug }}" {% if category.pk == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
-            </select>{% endif %}
-          {% endif %}
+          {% if request.GET.cat %}<input type="hidden" name="cat" value="{{ request.GET.cat }}">{% endif %}
           {% if section != 'bodykit' %}
           <h3>Наличие</h3>
           <select name="mode">
@@ -86,6 +86,12 @@
         <select id="sort" name="sort" data-autosubmit>{% for k, label in sorts %}<option value="{{ k }}" {% if k == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </form>
     </div>
+    {% if active_filters %}
+    <div class="active-filters" aria-label="Включённые фильтры">
+      {% for f in active_filters %}<a href="{{ f.url }}" title="Убрать фильтр">{{ f.label }} <span aria-hidden="true">×</span></a>{% endfor %}
+      {% if active_filters|length > 1 %}<a class="active-filters__all" href="{{ request.path }}{% if selection %}?{{ selection.querystring }}{% endif %}">Сбросить всё</a>{% endif %}
+    </div>
+    {% endif %}
     {% if selection and not selection.is_exact %}
       <div class="notice info" style="margin-bottom:14px">Уточните кузов и рестайлинг — тогда отметка «Подходит» станет точной.</div>
     {% endif %}

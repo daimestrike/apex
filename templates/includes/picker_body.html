@@ -1,0 +1,17 @@
+{% load apex %}{% comment %}Карточка кузова на странице подбора: фото, поколение и версии (рестайлинг) — каждая ведёт в каталог.{% endcomment %}
+<article class="cp-body{% if body.is_scene %} is-scene{% endif %}" style="--i:{{ forloop.counter0 }}">
+  <span class="cp-pic">{% if body.pic %}<img src="{{ body.pic.url }}" alt="{{ body.model.brand.name }} {{ body.model.name }} {{ body.code }}" loading="lazy" decoding="async">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+  <div class="cp-body__info">
+    <h3>{% if show_model %}{{ body.model.brand.name|nbhyphen }} {{ body.model.name|nbhyphen }} {% endif %}<span class="cp-code">{{ body.code }}</span></h3>
+    <p>{% if body.title %}{{ body.title }}{% if body.years %} · {% endif %}{% endif %}{{ body.years }}</p>
+    <ul class="cp-vers">
+      {% for v in body.vers %}
+      <li><a href="{% url 'select_car' %}?ver={{ v.pk }}&amp;to={{ to|default:'parts' }}" title="Показать детали для {{ v.full_name }}">
+        <span><b>{{ v.get_restyling_display }}</b>{% if v.years %}<small>{{ v.years }}</small>{% endif %}</span>
+        <em>{% if v.parts %}{{ v.parts }} {{ v.parts|plural:"деталь,детали,деталей" }}{% else %}Смотреть{% endif %}</em>
+        <i class="cp-go" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></i>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</article>

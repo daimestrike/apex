@@ -181,21 +181,34 @@ def emit_sale_event(entry):
     return 0
 
 
+def part_sets_by_version():
+    """Опубликованные детали, подходящие каждой выбираемой версии кузова: {version_id: {product_id, …}}."""
+    from cars.models import selectable_versions
+
+    links = (Compatibility.objects.filter(status__in=Compatibility.LISTED, product__in=Product.objects.published())
+             .filter(version__in=selectable_versions()))
+    parts = {}
+    for version_id, product_id in links.values_list("version_id", "product_id"):
+        parts.setdefault(version_id, set()).add(product_id)
+    return parts
+
+
+def parts_by_version():
+    """Сколько опубликованных деталей подходит каждой выбираемой версии кузова: {version_id: число}."""
+    return {version_id: len(products) for version_id, products in part_sets_by_version().items()}
+
+
 def popular_models(per_brand=8, brands=5):
     """«Популярные модели» на главной: по одной карточке на кузов с фото, до per_brand на марку; сначала кузова,
     под которые больше деталей. Плюс марки для фильтра — самые представленные."""
     from cars.models import selectable_versions
 
-    parts = {}
-    links = (Compatibility.objects.filter(status__in=Compatibility.LISTED, product__in=Product.objects.published())
-             .filter(version__in=selectable_versions()))
-    for version_id, product_id in links.values_list("version_id", "product_id"):
-        parts.setdefault(version_id, set()).add(product_id)
+    parts = parts_by_version()
     versions = list(selectable_versions().exclude(photo="").select_related("body__model__brand"))
     # Демо-рендеры (seed_apex) не смешиваем с настоящими фото, если настоящих хватает на ряд.
     real = [v for v in versions if "demo-" not in v.photo.name]
     versions = real if len(real) >= 4 else versions
-    versions.sort(key=lambda v: (-len(parts.get(v.pk, ())), v.body.model.brand.sort, v.body.model.brand.name,
+    versions.sort(key=lambda v: (-parts.get(v.pk, 0), v.body.model.brand.sort, v.body.model.brand.name,
                                  v.body.model.name, v.body.code, v.restyling != "rest"))
     by_brand = {}
     seen = set()
@@ -203,7 +216,7 @@ def popular_models(per_brand=8, brands=5):
         if v.body_id in seen:
             continue
         seen.add(v.body_id)
-        v.parts = len(parts.get(v.pk, ()))
+        v.parts = parts.get(v.pk, 0)
         v.studio = not v.photo_credit
         cards = by_brand.setdefault(v.body.model.brand, [])
         if len(cards) < per_brand:
@@ -246,3 +259,133 @@ def landing_showcase(bodies=8):
         brand.parts = len(per_brand.get(brand.pk, ()))
     return {"bodies": picked[:bodies], "brands": brands,
             "total_bodies": selectable_versions().values("body_id").distinct().count()}
+
+
+SEARCH_SPLIT = re.compile(r"[\s,;/]+")
+
+
+def car_picker_page(data):
+    """Страница «Подбор по авто»: марка → модель → кузов с рестайлингом, плюс поиск по названию и коду кузова.
+
+    Возвращает шаг (1 — марки, 2 — модели марки, 3 — кузова модели) и всё для него. Марка с одной моделью
+    сразу открывает кузова. Скрытые ветки справочника не показываются и по прямой ссылке."""
+    from cars.models import _years, selectable_versions
+
+    part_sets = part_sets_by_version()
+    versions = sorted(selectable_versions().select_related("body__model__brand"),
+                      key=lambda v: (v.sort, v.year_from or 0, v.pk))
+    tree = {}  # brand_id → model_id → body_id → [versions]
+    nodes = {}
+    for v in versions:
+        body, model, brand = v.body, v.body.model, v.body.model.brand
+        nodes.setdefault(("brand", brand.pk), brand)
+        nodes.setdefault(("model", model.pk), model)
+        nodes.setdefault(("body", body.pk), body)
+        v.part_ids = part_sets.get(v.pk, set())
+        v.parts = len(v.part_ids)
+        tree.setdefault(brand.pk, {}).setdefault(model.pk, {}).setdefault(body.pk, []).append(v)
+
+    def body_card(body_id, model_versions):
+        body = nodes[("body", body_id)]
+        body.vers = model_versions[body_id]
+        body.part_ids = set().union(*(v.part_ids for v in body.vers))
+        body.parts = len(body.part_ids)
+        # Фото: настоящее, потом демо-рендер, потом рисунок кузова.
+        with_photo = [v for v in body.vers if v.photo]
+        real = [v for v in with_photo if "demo-" not in v.photo.name]
+        pic = (real or with_photo or [None])[0]
+        body.pic = pic.photo if pic else next((v.image for v in body.vers if v.image), None)
+        body.pic_credit = pic.photo_credit if pic else ""
+        body.pic_url = pic.photo_url if pic else ""
+        body.is_scene = bool(pic and pic.photo_credit)
+        return body
+
+    def bodies_of(brand_id, model_id):
+        bodies = tree[brand_id][model_id]
+        cards = [body_card(body_id, bodies) for body_id in bodies]
+        return sorted(cards, key=lambda b: (b.sort, -(b.year_from or 0), b.code))
+
+    def model_card(brand_id, model_id):
+        model = nodes[("model", model_id)]
+        model.cards = bodies_of(brand_id, model_id)
+        model.parts = len(set().union(*(b.part_ids for b in model.cards)))
+        starts = [b.year_from for b in model.cards if b.year_from]
+        ends = [b.year_to for b in model.cards if b.year_from]
+        # Хоть один кузов ещё выпускается — «с 2013», иначе «2013–2020».
+        model.years = _years(min(starts) if starts else None, None if None in ends else max(ends, default=None))
+        cover = next((b for b in model.cards if b.pic), None)
+        model.pic = cover.pic if cover else None
+        model.is_scene = bool(cover and cover.is_scene)
+        model.pic_credit = cover.pic_credit if cover else ""
+        model.pic_url = cover.pic_url if cover else ""
+        model.code = cover.code if cover else ""
+        return model
+
+    def models_of(brand_id):
+        cards = [model_card(brand_id, model_id) for model_id in tree[brand_id]]
+        return sorted(cards, key=lambda m: (m.sort, m.name))
+
+    brands = []
+    for brand_id in tree:
+        brand = nodes[("brand", brand_id)]
+        brand.models_count = len(tree[brand_id])
+        brand.bodies_count = sum(len(bodies) for bodies in tree[brand_id].values())
+        brand.parts = len(set().union(*(v.part_ids for bodies in tree[brand_id].values() for vs in bodies.values() for v in vs)))
+        # Обложка марки — настоящее фото кузова, под который больше всего деталей.
+        covers = [v for bodies in tree[brand_id].values() for vs in bodies.values() for v in vs if v.photo]
+        covers.sort(key=lambda v: ("demo-" in v.photo.name, -v.parts, -(v.year_from or 0)))
+        cover = covers[0] if covers else None
+        brand.pic = cover.photo if cover else None
+        brand.is_scene = bool(cover and cover.photo_credit)
+        brand.pic_credit = cover.photo_credit if cover else ""
+        brand.pic_url = cover.photo_url if cover else ""
+        brand.code = cover.body.code if cover else ""
+        brands.append(brand)
+    brands.sort(key=lambda b: (b.sort, b.name))
+
+    result = {"step": 1, "brands": brands, "brand": None, "model": None, "models": [], "bodies": [],
+              "single_model": False, "q": (data.get("q") or "").strip()[:80], "results": None}
+    if result["q"]:
+        tokens = [t for t in SEARCH_SPLIT.split(result["q"].lower().replace("ё", "е")) if t]
+        # Год выпуска («x5 2019») сверяется с годами кузова, а не ищется в тексте.
+        this_year = timezone.now().year
+        years = [int(t) for t in tokens if t.isdigit() and len(t) == 4 and 1950 <= int(t) <= this_year + 1]
+        tokens = [t for t in tokens if not (t.isdigit() and len(t) == 4 and int(t) in years)]
+        found = []
+        for brand_id, models in tree.items():
+            brand = nodes[("brand", brand_id)]
+            for model_id, bodies in models.items():
+                model = nodes[("model", model_id)]
+                for body_id in bodies:
+                    body = nodes[("body", body_id)]
+                    text = " ".join([brand.name, brand.aliases, brand.slug, model.name, model.aliases, body.code,
+                                     body.title]).lower().replace("ё", "е")
+                    words = SEARCH_SPLIT.split(text)
+                    # Короткое слово («5», «e») — только начало слова: иначе «5» находит X5 и G15.
+                    if not all(any(w.startswith(t) for w in words) if len(t) <= 2 else t in text for t in tokens):
+                        continue
+                    if years:
+                        # Годы версий точнее годов кузова (рестайлинг мог выйти позже).
+                        spans = [(v.year_from or body.year_from, v.year_to or body.year_to) for v in bodies[body_id]]
+                        if not all(any(start and start <= y <= (end or this_year + 1) for start, end in spans) for y in years):
+                            continue
+                    found.append(body_card(body_id, bodies))
+        found.sort(key=lambda b: (-b.parts, b.model.brand.sort, b.model.brand.name, b.model.name, -(b.year_from or 0)))
+        result["results"] = found[:24]
+        result["results_total"] = len(found)
+        return result
+
+    brand = next((b for b in brands if b.slug == data.get("brand")), None)
+    if brand is None:
+        return result
+    result.update(step=2, brand=brand, models=models_of(brand.pk))
+    model = None
+    try:
+        model = next((m for m in result["models"] if m.pk == int(data.get("model") or 0)), None)
+    except (TypeError, ValueError):
+        pass
+    if model is None and len(result["models"]) == 1:
+        model, result["single_model"] = result["models"][0], True
+    if model is not None:
+        result.update(step=3, model=model, bodies=model.cards)
+    return result

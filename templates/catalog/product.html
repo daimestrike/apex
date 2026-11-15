@@ -23,7 +23,7 @@
       {% endwith %}
     </div>
 
-    <div class="card">
+    <div class="card" id="compat">
       <h2>Совместимость</h2>
       {% if compat %}
         <div class="notice {% if compat.status == 'confirmed' or compat.status == 'universal' %}ok{% elif compat.status == 'needs_check' %}warn{% else %}bad{% endif %}" style="margin-bottom:12px">
@@ -33,12 +33,15 @@
           {% if compat.status != 'confirmed' and compat.status != 'universal' %}<br><a href="{% url 'lead_form' %}?kind=compat&sku={{ product.sku }}">Попросить менеджера проверить</a> — VIN не обязателен.{% endif %}
         </div>
       {% else %}
-        <p class="muted">Выберите автомобиль, чтобы проверить совместимость: <a href="{% url 'parts' %}">подборщик</a> или <a href="{% url 'garage' %}">ваш гараж</a>.</p>
+        <p class="muted">Выберите свою машину в списке ниже — или найдите её в <a href="{% url 'car_picker' %}">подборе по авто</a>{% if current_customer %} или <a href="{% url 'garage' %}">гараже</a>{% endif %}.</p>
       {% endif %}
       {% if product.is_universal %}<p><span class="tag muted">Универсальный товар</span> подходит без привязки к кузову — уточните посадочные размеры.</p>{% endif %}
       {% if compat_groups %}
         <table class="spec">{% for brand, links in compat_groups.items %}
-          <tr><th>{{ brand }}</th><td>{% for link in links %}<div>{{ link.version.body.model.name }} {{ link.version.short_name }} {% if link.version.years %}({{ link.version.years }}){% endif %}{% if link.status == 'needs_check' %} <span class="tag warn">проверка</span>{% endif %}{% if link.restrictions %}<div class="small muted">{{ link.restrictions }}</div>{% endif %}</div>{% endfor %}</td></tr>
+          <tr><th>{{ brand }}</th><td>{% for link in links %}<div class="fit-row{% if selection.version.pk == link.version.pk %} is-mine{% endif %}">
+            {% if selection.version.pk == link.version.pk %}<span class="fit-row__car">{{ link.version.body.model.name }} {{ link.version.short_name }}{% if link.version.years %} ({{ link.version.years }}){% endif %}</span><span class="fit-row__mine">Ваша машина</span>
+            {% else %}<a class="fit-row__car" href="{% url 'select_car' %}?ver={{ link.version.pk }}&amp;next={{ product.get_absolute_url|urlencode }}%23compat" title="Выбрать эту машину">{{ link.version.body.model.name }} {{ link.version.short_name }}{% if link.version.years %} ({{ link.version.years }}){% endif %}</a>{% endif %}
+            {% if link.status == 'needs_check' %} <span class="tag warn">проверка</span>{% endif %}{% if link.restrictions %}<div class="small muted">{{ link.restrictions }}</div>{% endif %}</div>{% endfor %}</td></tr>
         {% endfor %}</table>
       {% endif %}
     </div>
@@ -91,8 +94,16 @@
         <ul>{% for d in required %}<li><a href="{{ d.depends_on.get_absolute_url }}">{{ d.depends_on.name }}</a>{% if d.qty > 1 %} × {{ d.qty }}{% endif %}{% if d.reason %} — {{ d.reason }}{% endif %}</li>{% endfor %}</ul></div>
       {% endif %}
 
-      {% if compat and compat.status != 'confirmed' and compat.status != 'universal' and not preview %}
-      <p class="buy-fit {% if compat.status == 'not_fit' %}bad{% else %}warn{% endif %}">{% if compat.status == 'not_fit' %}Не подходит{% else %}Не подтверждено{% endif %} для {{ selection.label }}</p>
+      {% if not preview %}
+      {% if compat %}
+      <div class="buy-fit is-{{ compat.status }}">
+        <b>{% if compat.status == 'confirmed' %}Подходит к вашей машине{% elif compat.status == 'universal' %}Универсальная деталь{% elif compat.status == 'not_fit' %}Не подходит к вашей машине{% elif compat.status == 'needs_check' %}Нужна проверка менеджером{% else %}Нет данных о совместимости{% endif %}</b>
+        <span>{{ selection.label }}</span>
+        <a href="{% url 'car_picker' %}?brand={{ selection.brand.slug }}{% if selection.model %}&amp;model={{ selection.model.pk }}{% endif %}">Сменить</a>
+      </div>
+      {% else %}
+      <a class="buy-fit is-none" href="#compat"><b>Подойдёт ли к вашей машине?</b><span>Выберите машину из списка совместимости или в подборе</span></a>
+      {% endif %}
       {% endif %}
       {% if priced.unit_price and not preview %}
       <form method="post" action="{% url 'cart_add' product.pk %}" class="row" style="margin-top:14px">{% csrf_token %}
@@ -111,7 +122,7 @@
         <span class="small muted">Весь проект — в <a href="{% url 'garage' %}#project">гараже</a></span>
         {% else %}<button class="btn secondary block">Добавить в проект {{ garage_car.version.body.code }}</button>{% endif %}
       </form>
-      {% else %}
+      {% elif compat.status != 'confirmed' and compat.status != 'universal' %}
       <a class="btn secondary block" style="margin-top:8px" href="{% url 'lead_form' %}?kind=compat&sku={{ product.sku }}">Проверить совместимость</a>
       {% endif %}
       <a class="btn ghost block" href="{% url 'lead_form' %}?kind=install&sku={{ product.sku }}">Нужна установка</a>

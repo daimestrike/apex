@@ -25,16 +25,22 @@ class MultipleFileField(forms.FileField):
 
 class LeadForm(forms.Form):
     kind = forms.ChoiceField(label="Что нужно", choices=Lead.Kind.choices, initial=Lead.Kind.SELECTION)
-    name = forms.CharField(label="Имя", max_length=120)
-    phone = PhoneField(label="Телефон")
-    email = forms.EmailField(label="Email", required=False)
-    city = forms.ModelChoiceField(label="Город", queryset=City.objects.filter(is_active=True), required=False)
+    name = forms.CharField(label="Имя", max_length=120,
+                           widget=forms.TextInput(attrs={"autocomplete": "name", "placeholder": "Как к вам обращаться"}))
+    phone = PhoneField(label="Телефон", widget=forms.TextInput(attrs={
+        "type": "tel", "inputmode": "tel", "autocomplete": "tel", "placeholder": "+7 900 000-00-00"}))
+    email = forms.EmailField(label="Email", required=False,
+                             widget=forms.EmailInput(attrs={"autocomplete": "email", "placeholder": "Необязательно"}))
+    city = forms.ModelChoiceField(label="Город", queryset=City.objects.filter(is_active=True), required=False,
+                                  empty_label="Выберите город")
     version = forms.ModelChoiceField(queryset=BodyVersion.objects.all(), required=False, widget=forms.HiddenInput)
     car_text = forms.CharField(label="Автомобиль своими словами", required=False, max_length=200,
-                               help_text="Если не знаете кузов — напишите марку, модель и год")
+                               help_text="Если не знаете кузов — напишите марку, модель и год",
+                               widget=forms.TextInput(attrs={"placeholder": "Например: BMW X5 2020, M-пакет"}))
     task = forms.CharField(label="Задача", widget=forms.Textarea(attrs={"rows": 4}),
                            help_text="Что хотите изменить или какую деталь ищете")
-    desired_date = forms.CharField(label="Пожелания по дате установки", required=False, max_length=100)
+    desired_date = forms.CharField(label="Пожелания по дате установки", required=False, max_length=100,
+                                   widget=forms.TextInput(attrs={"placeholder": "Например: в выходные, в конце месяца"}))
     sku = forms.CharField(required=False, widget=forms.HiddenInput)
     source_url = forms.CharField(required=False, widget=forms.HiddenInput)
     photos = MultipleFileField(label="Фото (необязательно)", required=False, widget=MultiFileInput(attrs={"accept": "image/*"}))

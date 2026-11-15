@@ -232,7 +232,7 @@ class HomeHeroTests(Base):
         self.assertContains(response, self.g30_rest.photo.url)
         self.assertContains(response, "Автор · CC BY-SA 4.0")
         self.assertContains(response, self.g30_rest.photo_url)
-        self.assertContains(response, 'href="/#picker"')
+        self.assertContains(response, 'href="/car/"')  # «Подбор по авто» в шапке
         self.assertContains(response, 'class="xhero"')
         self.assertContains(response, 'fetchpriority="high"', count=1)
 
@@ -255,7 +255,7 @@ class HomeHeroTests(Base):
         self.g30_pre.save()
         response = self.client.get(reverse("home"))
         self.assertContains(response, 'class="xhero"')  # первый экран не зависит от фото кузовов
-        self.assertContains(response, 'href="/#picker"')
+        self.assertContains(response, 'href="/car/"')  # «Подбор по авто» в шапке
         self.assertContains(response, 'id="picker"')
         self.assertNotContains(response, self.g30_pre.image.url)
 
@@ -845,6 +845,37 @@ class LeadFormTests(Base):
             "photos": [SimpleUploadedFile("fake.jpg", b"not an image", content_type="image/jpeg")],
         })
         self.assertFalse(Lead.objects.exists())
+
+
+    def test_form_page_kinds_product_card_and_compat_for_selected_car(self):
+        spoiler = self.product("APX-1", versions=[self.g30_rest], price=17900_00)
+        draft = self.product("APX-DRAFT", publish=False)
+        url = reverse("lead_form")
+        r = self.client.get(url, {"kind": "compat", "sku": spoiler.sku})
+        self.assertContains(r, '<h1 class="display-title" data-lf-title>Проверка совместимости</h1>', html=False)
+        self.assertContains(r, 'value="compat" checked')
+        self.assertContains(r, 'name="kind"', count=4)
+        self.assertContains(r, spoiler.name)
+        self.assertContains(r, "BMW 5 Series G30 рестайлинг")  # «Подходит по каталогу»
+        self.assertNotContains(r, "lf-compat")  # машина не выбрана — сравнивать не с чем
+        self.assertNotContains(self.client.get(url, {"sku": draft.sku}), draft.name)
+
+        self.client.get(reverse("select_car"), {"ver": self.g30_rest.pk})
+        r = self.client.get(url, {"kind": "compat", "sku": spoiler.sku})
+        self.assertContains(r, "lf-compat is-confirmed")
+        self.client.get(reverse("select_car"), {"ver": self.f10_pre.pk})
+        self.assertContains(self.client.get(url, {"kind": "compat", "sku": spoiler.sku}), "lf-compat is-unknown")  # о F10 данных нет — проверит менеджер
+
+    def test_invalid_post_shows_the_car_from_the_form_not_the_session(self):
+        self.client.get(reverse("select_car"), {"ver": self.g30_rest.pk})
+        r = self.client.post(reverse("lead_form"), {"kind": "install", "name": "", "phone": "", "task": ""})
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.context["selection"])
+        self.assertContains(r, "Выберите автомобиль в подборщике или опишите его")
+        self.assertContains(r, 'value="install" checked')
+        self.assertNotContains(r, 'data-kind-only="install" hidden')  # дата установки видна для «Установки»
+        r = self.client.post(reverse("lead_form"), {"kind": "selection", "version": self.f10_pre.pk, "task": ""})
+        self.assertEqual(r.context["selection"].version, self.f10_pre)
 
 
 class CrmWorkspaceTests(Base):
