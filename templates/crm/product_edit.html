@@ -2,7 +2,7 @@
 {% block title %}{% if product %}{{ product.name }}{% else %}Новый товар{% endif %}{% endblock %}
 {% block content %}
 <div class="crm-top">
-  <div><a href="{% url 'crm:products' %}">← Товары</a><h1 style="margin:4px 0 0">{% if product %}{{ product.name }}{% else %}Новый товар{% endif %}</h1></div>
+  <div><a class="crm-back" href="{% url 'crm:products' %}">← Товары</a><h1 style="margin:0">{% if product %}{{ product.name }}{% else %}Новый товар{% endif %}</h1></div>
   {% if product %}<div class="row"><span class="status {{ product.publication }}">{{ product.get_publication_display }}</span><a class="btn small secondary" href="{{ product.get_absolute_url }}" target="_blank">На сайте ↗</a><a class="btn small secondary" href="{% url 'crm:sale_new' %}?sku={{ product.sku }}">В распродажу</a></div>{% endif %}
 </div>
 {% if product and publish_errors and product.publication != 'published' %}<div class="notice warn" style="margin-bottom:14px"><b>До публикации осталось:</b><ul>{% for e in publish_errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}

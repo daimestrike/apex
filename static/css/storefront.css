@@ -304,6 +304,27 @@ body.storefront {
 .info-page .split > aside { padding: 32px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .info-page .card p { max-width: 75ch; line-height: 1.6; }
 
+/* ---------- шапка кабинета: заголовок, вкладки разделов, выход — одинаково на всех страницах кабинета ---------- */
+.storefront.account-page main { padding-top: 28px; }
+.account-page main .breadcrumbs, .garage-page main .breadcrumbs { margin-bottom: 18px; }
+.g-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin: 0 0 24px; }
+.storefront main .g-head h1 { margin: 0; }
+.acc-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.g-head .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 4px; border: 0; border-radius: 999px; background: #fff; box-shadow: var(--shadow); }
+.g-head .tabs a { padding: 8px 16px; border: 0; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.g-head .tabs a:hover { background: var(--surface-2); color: var(--ink); text-decoration: none; }
+.g-head .tabs a.active { background: var(--lime-grad); color: var(--lime-ink); font-weight: 600; box-shadow: var(--lime-glow); }
+.acc-logout { margin: 0; }
+.storefront .acc-logout .btn.ghost { color: var(--ink-3); }
+.storefront .acc-logout .btn.ghost:hover { color: var(--ink); background: rgba(17, 24, 39, .05); }
+.acc-body { max-width: 1100px; }
+.account-page .acc-body.stack { gap: 20px; }
+@media (max-width: 760px) {
+  .g-head .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; border-radius: 16px; }
+  .acc-nav { width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+  .acc-nav .tabs { flex: 1 1 auto; min-width: 0; }
+}
+
 /* ---------- CRM: рабочие экраны сохраняют свою плотность ---------- */
 body.crm { --radius: 5px; --radius-sm: 3px; --accent: #35422c; --accent-hover: #526345; --accent-soft: #edf2e7; --link: #35422c; }
 .crm .card { box-shadow: none; border: 1px solid var(--line-soft); }

@@ -3,10 +3,8 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block page_class %}account-page{% endblock %}
 {% block content %}
-<h1>Уведомления</h1>
-<div class="split">
-  {% include "customers/_nav.html" %}
-  <div class="stack">
+{% include "customers/_head.html" with title="Уведомления" crumb="Уведомления" %}
+  <div class="stack acc-body">
     <div class="card">
       <div class="row between"><h2>Сообщения</h2>
         {% if unread_notifications %}<form method="post">{% csrf_token %}<button class="btn small secondary" name="read_all" value="1">Отметить все прочитанными</button></form>{% endif %}</div>
@@ -29,5 +27,4 @@
       <button class="btn">Сохранить</button>
     </form>
   </div>
-</div>
 {% endblock %}

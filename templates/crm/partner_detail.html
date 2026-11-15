@@ -1,7 +1,7 @@
 {% extends "crm/base.html" %}{% load apex %}
 {% block title %}{{ app.company }}{% endblock %}
 {% block content %}
-<div class="crm-top"><div><a href="{% url 'crm:partners' %}">← Заявки</a><h1 style="margin:4px 0 0">{{ app.company }}</h1></div><span class="status {{ app.status }}">{{ app.get_status_display }}</span></div>
+<div class="crm-top"><div><a class="crm-back" href="{% url 'crm:partners' %}">← Заявки</a><h1 style="margin:0">{{ app.company }}</h1></div><span class="status {{ app.status }}">{{ app.get_status_display }}</span></div>
 <div class="split right">
   <div class="stack">
     <div class="card"><dl class="kv"><dt>Тип</dt><dd>{{ app.get_business_type_display }}</dd><dt>Контакт</dt><dd>{{ app.name }} · {{ app.phone|phone }} {{ app.email }}</dd><dt>Город</dt><dd>{{ app.city }}</dd><dt>Комментарий</dt><dd>{{ app.comment|linebreaksbr|default:"—" }}</dd>{% if app.customer %}<dt>Аккаунт</dt><dd><a href="{% url 'crm:client' app.customer_id %}">{{ app.customer }}</a></dd>{% endif %}</dl></div>

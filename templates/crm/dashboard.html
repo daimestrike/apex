@@ -25,9 +25,10 @@
       <li class="{% if t.overdue %}is-overdue{% endif %}">
         <a href="{{ t.url }}">
           <i class="task-dot {{ t.kind }}" aria-hidden="true"></i>
-          <span class="task-text"><b>{{ t.note }}</b><small>{{ t.title }} · {{ t.subtitle }}{% if not t.mine %} · без ответственного{% endif %}</small></span>
+          <span class="task-text"><b>{{ t.note }}</b><small>{{ t.title }} · {{ t.subtitle }}</small></span>
           <span class="task-due">{% if t.due %}{% if t.overdue %}просрочено {% endif %}{{ t.due|date:"d.m H:i" }}{% else %}сейчас{% endif %}</span>
         </a>
+        {% if not t.mine %}<form method="post" action="{% url 'crm:take' t.kind t.pk %}" class="task-take">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="take-btn">Взять себе</button></form>{% endif %}
       </li>
       {% endfor %}
     </ul>

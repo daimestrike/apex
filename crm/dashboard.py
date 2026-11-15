@@ -29,6 +29,7 @@ class Task:
     url: str
     overdue: bool
     mine: bool
+    pk: int = 0
 
 
 def tasks_for(user, now=None, limit=12) -> List[Task]:
@@ -42,7 +43,7 @@ def tasks_for(user, now=None, limit=12) -> List[Task]:
     for o in orders:
         tasks.append(Task("order", f"Заказ {o.number}", f"{o.name} · {o.get_status_display().lower()}",
                           o.next_action_note or "Следующее действие", o.next_action_at,
-                          reverse("crm:order", args=[o.pk]), o.next_action_at < now, o.manager_id == user.pk))
+                          reverse("crm:order", args=[o.pk]), o.next_action_at < now, o.manager_id == user.pk, o.pk))
     leads = (Lead.objects.filter(Q(assignee=user) | Q(assignee__isnull=True))
              .filter(Q(next_action_at__lte=end_of_day) | Q(status=Lead.Status.NEW, assignee__isnull=True))
              .exclude(status__in=CLOSED_LEADS)[:limit])
@@ -51,7 +52,8 @@ def tasks_for(user, now=None, limit=12) -> List[Task]:
         tasks.append(Task("lead", f"Обращение #{lead.pk}", f"{lead.name} · {lead.get_kind_display().lower()}",
                           lead.next_action_note or ("Взять в работу и связаться" if lead.status == Lead.Status.NEW else
                                                     "Следующее действие"),
-                          due, reverse("crm:lead", args=[lead.pk]), bool(due and due < now), lead.assignee_id == user.pk))
+                          due, reverse("crm:lead", args=[lead.pk]), bool(due and due < now), lead.assignee_id == user.pk,
+                          lead.pk))
     far = now + timedelta(days=365)
     tasks.sort(key=lambda t: (not t.overdue, t.due or far))
     return tasks[:limit]
@@ -189,3 +191,81 @@ def lead_steps(lead):
     current = LEAD_STEPS.index(lead.status)
     return [{"label": Lead.Status(s).label, "state": "done" if i < current or s == Lead.Status.WON == lead.status
              else "current" if i == current else "todo"} for i, s in enumerate(LEAD_STEPS)]
+
+
+def order_next(order):
+    """Главный шаг по заказу сейчас и что ему мешает — чтобы менеджер не искал нужную кнопку среди всех действий.
+
+    action: confirm | status (с полем status) | None — когда шаг за клиентом или заказ закрыт.
+    checks: условия шага; required=False — подсказка, которая не блокирует.
+    """
+    from orders.models import OrderItem, PaymentTerms
+
+    S = OrderStatus
+    prepay = order.payment_terms == PaymentTerms.PREPAY
+    paid_ok = not prepay or (order.fully_paid and order.payment_status != PaymentStatus.REFUNDED)
+    if order.status in (S.NEW, S.CHECKING):
+        items = list(order.items.all())
+        not_fit = sum(1 for i in items if i.compat_status == OrderItem.Compat.NOT_FIT)
+        to_check = sum(1 for i in items if i.compat_status in (OrderItem.Compat.NEEDS_CHECK, OrderItem.Compat.UNKNOWN)
+                       and not i.compat_decided_by_id)
+        checks = [
+            {"ok": order.delivery_cost is not None and order.delivery_is_final, "required": True,
+             "label": "Стоимость доставки зафиксирована", "todo": "Зафиксируйте доставку", "anchor": "delivery"},
+            {"ok": not any(i.unit_price is None for i in items), "required": True,
+             "label": "У всех позиций есть цена", "todo": "Укажите цену позиций", "anchor": "items"},
+            {"ok": not not_fit, "required": True, "label": "Несовместимых позиций нет",
+             "todo": f"Несовместимых позиций: {not_fit} — замените или примите решение", "anchor": "items"},
+            {"ok": not to_check, "required": False, "label": "Совместимость проверена",
+             "todo": f"Проверьте совместимость: {to_check} поз. — по VIN или фото", "anchor": "items"},
+        ]
+        ready = all(c["ok"] for c in checks if c["required"])
+        return {"title": "Проверить и подтвердить", "action": "confirm", "ready": ready, "checks": checks,
+                "hint": "Клиент получит предложение и ссылку на оплату." if prepay else
+                        "Клиент получит подтверждение, оплата — при получении."}
+    mismatch = prepay and order.payment_status == PaymentStatus.PAID and not order.fully_paid
+    if mismatch and order.status in (S.CONFIRMED, S.PICKING, S.READY):
+        from core.services import format_rub
+
+        return {"title": "Сверить оплату", "action": None, "ready": False, "waiting": False,
+                "hint": f"Статус «оплачено», но поступило {format_rub(order.received_amount) or '0 ₽'} "
+                        f"из {format_rub(order.payable_amount)}. Сверьте платежи с провайдером — до этого отгрузка закрыта.",
+                "checks": [{"ok": False, "required": True, "label": "Поступления сходятся с суммой",
+                            "todo": "Поступления не сходятся с суммой заказа", "anchor": "payments"}]}
+    if order.status == S.CONFIRMED and not paid_ok:
+        hint = f"Предложение действует до {timezone.localtime(order.confirmed_until):%d.%m %H:%M}" \
+            if order.confirmed_until else "Ссылка на оплату отправлена клиенту"
+        if order.offer_expired:
+            hint = "Срок предложения истёк — свяжитесь с клиентом или отмените заказ"
+        return {"title": "Ждём оплату от клиента", "action": None, "ready": False, "hint": hint, "waiting": True,
+                "checks": [{"ok": False, "required": True, "label": "Заказ оплачен", "todo": "Оплата не поступила",
+                            "anchor": "payments"}]}
+    if order.status == S.CONFIRMED:
+        return {"title": "Собрать заказ", "action": "status", "status": S.PICKING, "button": "Начать комплектацию",
+                "ready": True, "checks": [], "hint": "Резерв уже стоит на складе."}
+    if order.status == S.PICKING:
+        return {"title": "Подготовить к отгрузке", "action": "status", "status": S.READY, "button": "Готов к отгрузке",
+                "ready": paid_ok, "checks": [{"ok": paid_ok, "required": True, "label": "Заказ оплачен",
+                                              "todo": "Отгрузка — после оплаты", "anchor": "payments"}],
+                "hint": "Клиент увидит, что заказ готов."}
+    if order.status == S.READY:
+        return {"title": "Передать клиенту", "action": "status", "status": S.FULFILLED, "button": "Заказ исполнен",
+                "ready": paid_ok, "checks": [{"ok": paid_ok, "required": True, "label": "Заказ оплачен",
+                                              "todo": "Отметьте оплату при получении", "anchor": "payments"}],
+                "hint": "После исполнения клиенту начислится оборот для накопительной скидки."}
+    return None
+
+
+def take(obj, user):
+    """«Взять себе»: назначить ответственным текущего сотрудника. Чужое не перехватывает."""
+    field = "manager" if isinstance(obj, Order) else "assignee"
+    current = getattr(obj, f"{field}_id")
+    if current and current != user.pk:
+        return False
+    setattr(obj, field, user)
+    update = [field]
+    if isinstance(obj, Lead) and obj.status == Lead.Status.NEW:
+        obj.status = Lead.Status.IN_PROGRESS
+        update.append("status")
+    obj.save(update_fields=update + ["updated"])
+    return True

@@ -10,20 +10,20 @@
   <input type="search" name="q" value="{{ request.GET.q }}" placeholder="Номер, имя, телефон, SKU">
   <select name="pay" data-autosubmit><option value="">Любая оплата</option>{% for v, l in pay_statuses %}<option value="{{ v }}" {% if request.GET.pay == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <label class="toggle"><input type="checkbox" name="mine" value="1" {% if request.GET.mine %}checked{% endif %} data-autosubmit> Мои</label>
+  <label class="toggle"><input type="checkbox" name="free" value="1" {% if request.GET.free %}checked{% endif %} data-autosubmit> Без ответственного</label>
   <label class="toggle"><input type="checkbox" name="overdue" value="1" {% if request.GET.overdue %}checked{% endif %} data-autosubmit> Просроченные</label>
   <button class="btn secondary small">Найти</button>
 </form>
 <div class="card table-wrap" style="padding:0"><table class="data">
-  <thead><tr><th>Заказ</th><th>Клиент</th><th>Город</th><th>Статус</th><th>Оплата</th><th>Доставка</th><th>Ответственный</th><th class="num">Сумма</th></tr></thead>
+  <thead><tr><th>Заказ</th><th>Клиент</th><th>Статус</th><th>Доставка</th><th>Ответственный</th><th class="num">Сумма</th></tr></thead>
   <tbody>{% for o in page %}<tr data-href="{% url 'crm:order' o.pk %}">
-    <td class="nowrap"><a href="{% url 'crm:order' o.pk %}"><b>{{ o.number }}</b></a><div class="small muted">{{ o.created|date:"d.m.Y H:i" }}<br>{{ o.source }}</div></td>
-    <td>{{ o.name }}<div class="small muted nowrap">{{ o.phone|phone }}</div></td>
-    <td>{{ o.city_name }}<div class="small muted">{{ o.get_delivery_method_display }}</div></td>
-    <td><span class="status {{ o.status }}">{{ o.get_status_display }}</span></td>
-    <td><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></td>
-    <td>{% if o.delivery_cost is None %}<span class="tag warn">не рассчитана</span>{% else %}{{ o.delivery_cost|rub }}{% endif %}</td>
-    <td>{{ o.manager|staff_name }}{% if o.next_action_at %}<div class="small {% if o.next_action_at < now and o.status != 'fulfilled' and o.status != 'cancelled' %}overdue{% else %}muted{% endif %}">→ {{ o.next_action_at|date:"d.m H:i" }}{% if o.next_action_note %} · {{ o.next_action_note|truncatechars:28 }}{% endif %}</div>{% endif %}</td>
-    <td class="num">{{ o.full_cost|rub }}</td></tr>
-  {% empty %}<tr><td colspan="8" class="muted">Заказов нет</td></tr>{% endfor %}</tbody></table></div>
+    <td class="nowrap"><a href="{% url 'crm:order' o.pk %}"><b>{{ o.number }}</b></a><span class="sub">{{ o.created|date:"d.m.Y H:i" }} · {{ o.source }}</span></td>
+    <td>{{ o.name }}<span class="sub nowrap">{{ o.phone|phone }}</span></td>
+    <td><div class="stack-cell"><span class="status {{ o.status }}">{{ o.get_status_display }}</span><span class="status {{ o.payment_status }}">{{ o.get_payment_status_display }}</span></div></td>
+    <td>{{ o.city_name }}<span class="sub">{{ o.get_delivery_method_display }} · {% if o.delivery_cost is None %}<span class="overdue">не рассчитана</span>{% else %}{{ o.delivery_cost|rub }}{% endif %}</span></td>
+    <td>{% if o.manager %}{{ o.manager|staff_name }}{% elif not o.is_closed %}<form method="post" action="{% url 'crm:take' 'order' o.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="take-btn">Взять себе</button></form>{% else %}—{% endif %}
+      {% if o.next_action_at and not o.is_closed %}<span class="sub {% if o.next_action_at < now %}overdue{% endif %}">→ {{ o.next_action_at|date:"d.m H:i" }}{% if o.next_action_note %} · {{ o.next_action_note|truncatechars:28 }}{% endif %}</span>{% endif %}</td>
+    <td class="num nowrap"><b>{{ o.full_cost|rub }}</b></td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">Заказов нет</td></tr>{% endfor %}</tbody></table></div>
 {% include "includes/pagination.html" %}
 {% endblock %}

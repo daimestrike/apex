@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% block title %}{% if address %}Адрес{% else %}Новый адрес{% endif %} — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block page_class %}account-page{% endblock %}
-{% block content %}<h1>{% if address %}Адрес{% else %}Новый адрес{% endif %}</h1>
-<div class="split">{% include "customers/_nav.html" %}
-<div class="card" style="max-width:560px"><form method="post" class="form">{% csrf_token %}{{ form.as_div }}
-<div class="row"><button class="btn">Сохранить</button>{% if address %}<button class="btn secondary" name="delete" value="1" data-confirm="Удалить адрес?">Удалить</button>{% endif %}</div>
-<p class="small muted" style="margin-top:12px">Изменение адреса не меняет уже оформленные заказы.</p></form></div></div>{% endblock %}
+{% block content %}
+{% if address %}{% include "customers/_head.html" with title="Адрес доставки" crumb="Адрес" %}{% else %}{% include "customers/_head.html" with title="Новый адрес" crumb="Новый адрес" %}{% endif %}
+<div class="card acc-body" style="max-width:560px"><form method="post" class="form">{% csrf_token %}{{ form.as_div }}
+<div class="row"><button class="btn">Сохранить</button><a class="btn secondary" href="{% url 'account' %}">Отмена</a>{% if address %}<button class="btn secondary" name="delete" value="1" data-confirm="Удалить адрес?">Удалить</button>{% endif %}</div>
+<p class="small muted" style="margin-top:12px">Изменение адреса не меняет уже оформленные заказы.</p></form></div>
+{% endblock %}

@@ -5,9 +5,11 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from core.models import AnalyticsEvent, AuditLog, Outbox
@@ -87,6 +89,28 @@ def search(request):
     return render(request, "crm/search.html", {"q": q, "total": total, **results})
 
 
+@require("sales")
+@require_POST
+def take(request, kind, pk):
+    """«Взять себе» из списков, сводки и карточек: один клик вместо формы назначения."""
+    model = {"order": Order, "lead": Lead}.get(kind)
+    if model is None:
+        raise Http404
+    obj = get_object_or_404(model, pk=pk)
+    title = f"Заказ {obj.number}" if kind == "order" else f"Обращение #{obj.pk}"
+    if board.take(obj, request.user):
+        audit(obj, "assigned", f"Взял(а) в работу: {request.user.first_name or request.user.username}",
+              actor=request.user)
+        messages.success(request, f"{title} — теперь вы ответственный")
+    else:
+        owner = obj.manager if kind == "order" else obj.assignee
+        messages.error(request, f"{title} уже ведёт {owner.first_name or owner.username}")
+    nxt = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return redirect(nxt)
+    return redirect(f"crm:{kind}", pk=obj.pk)
+
+
 # --- заказы -----------------------------------------------------------------------
 
 @require("sales")
@@ -107,6 +131,8 @@ def orders(request):
                        | Q(phone=phone or q) | Q(items__sku__iexact=q)).distinct()
     if request.GET.get("mine"):
         qs = qs.filter(manager=request.user)
+    if request.GET.get("free"):
+        qs = qs.filter(manager__isnull=True).exclude(status__in=board.CLOSED_ORDERS)
     if request.GET.get("overdue"):
         qs = qs.filter(next_action_at__lt=timezone.now()).exclude(status__in=board.CLOSED_ORDERS)
     if request.GET.get("delivery") == "unknown":
@@ -131,7 +157,7 @@ def order_detail(request, pk):
     order.refresh_from_db()
     return render(request, "crm/order_detail.html", {
         "order": order,
-        "steps": board.order_steps(order), "now": timezone.now(),
+        "steps": board.order_steps(order), "next": board.order_next(order), "now": timezone.now(),
         "items": order.items.select_related("product", "compat_decided_by").prefetch_related("refund_items"),
         "assign_form": f.AssignForm(initial={"manager": order.manager, "next_action_at": order.next_action_at,
                                              "next_action_note": order.next_action_note}),
@@ -281,13 +307,19 @@ def leads(request):
         qs = qs.exclude(status__in=[Lead.Status.WON, Lead.Status.CLOSED])
     if kind:
         qs = qs.filter(kind=kind)
+    if request.GET.get("mine"):
+        qs = qs.filter(assignee=request.user)
+    if request.GET.get("free"):
+        qs = qs.filter(assignee__isnull=True)
+    if request.GET.get("overdue"):
+        qs = qs.filter(next_action_at__lt=timezone.now())
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(phone__icontains=normalize_phone(q) or q) | Q(sku__iexact=q))
     counts = dict(Lead.objects.values_list("status").annotate(n=Count("id")))
     return render(request, "crm/leads.html", {
         "page": _page(request, qs), "statuses": [(k, v, counts.get(k, 0)) for k, v in Lead.Status.choices],
-        "kinds": Lead.Kind.choices,
+        "kinds": Lead.Kind.choices, "now": timezone.now(),
     })
 
 
@@ -387,11 +419,22 @@ def client_detail(request, pk):
             except ValueError as exc:
                 messages.error(request, str(exc))
         return redirect("crm:client", pk=customer.pk)
+    orders = customer.orders.all()
+    live = orders.exclude(status=OrderStatus.CANCELLED)
+    paid = live.filter(payment_status__in=board.PAID)
+    spent = paid.aggregate(s=Sum("items_total"))["s"] or 0
+    last = orders.first()
+    stats = {
+        "orders": live.count(), "spent": spent, "avg": spent // paid.count() if paid.count() else None,
+        "last": last.created if last else None,
+        "open_leads": customer.leads.exclude(status__in=board.CLOSED_LEADS).count(),
+        "open_orders": live.exclude(status=OrderStatus.FULFILLED).count(),
+    }
     return render(request, "crm/client_detail.html", {
-        "customer": customer,
+        "customer": customer, "stats": stats,
         "form": f.ClientForm(instance=customer),
-        "orders": customer.orders.all(),
-        "leads": customer.leads.all(),
+        "orders": orders,
+        "leads": customer.leads.select_related("assignee"),
         "garage": client_garage(customer),
         "addresses": customer.addresses.select_related("city"),
         "loyalty": loyalty_state(customer),

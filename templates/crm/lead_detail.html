@@ -1,9 +1,11 @@
 {% extends "crm/base.html" %}{% load apex %}
 {% block title %}Обращение #{{ lead.pk }}{% endblock %}
 {% block content %}
-<div class="crm-top"><div><a href="{% url 'crm:leads' %}">← Обращения</a><h1 style="margin:4px 0 0">#{{ lead.pk }} · {{ lead.get_kind_display }}</h1></div>
+<div class="crm-top"><div><a class="crm-back" href="{% url 'crm:leads' %}">← Обращения</a><h1 style="margin:0">#{{ lead.pk }} · {{ lead.get_kind_display }}</h1></div>
   <div class="row"><span class="status {{ lead.status }}">{{ lead.get_status_display }}</span>
+  {% if not lead.assignee_id and lead.status != 'won' and lead.status != 'closed' %}<form method="post" action="{% url 'crm:take' 'lead' lead.pk %}">{% csrf_token %}<button class="btn secondary">Взять себе</button></form>{% endif %}
   <a class="btn" href="{% url 'crm:order_create' %}?lead={{ lead.pk }}{% if lead.customer_id %}&customer={{ lead.customer_id }}{% endif %}">Создать заказ</a></div></div>
+{% include "crm/_contact.html" with phone=lead.phone email=lead.email %}
 {% if steps %}<ol class="steps five" aria-label="Этапы обращения">{% for st in steps %}<li class="{{ st.state }}"{% if st.state == 'current' %} aria-current="step"{% endif %}><i aria-hidden="true"></i><span>{{ st.label }}</span></li>{% endfor %}</ol>
 {% elif lead.status == 'closed' %}<div class="note">Обращение закрыто{% if lead.close_reason %}: {{ lead.close_reason }}{% endif %}.</div>{% endif %}
 {% if lead.next_action_at and lead.status != 'won' and lead.status != 'closed' %}<div class="note {% if lead.next_action_at < now %}bad{% endif %}">Следующее действие {{ lead.next_action_at|date:"d.m H:i" }}{% if lead.next_action_note %}: {{ lead.next_action_note }}{% endif %} · {{ lead.assignee|staff_name }}</div>{% endif %}
@@ -27,7 +29,7 @@
     {% include "crm/_log.html" %}
   </div>
   <aside class="stack">
-    <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="action" value="update"><h3>Этап и ответственный</h3>{{ form.as_div }}<button class="btn small">Сохранить</button></form>
+    <form method="post" class="card form" data-next-presets>{% csrf_token %}<input type="hidden" name="action" value="update"><h3>Этап и ответственный</h3>{{ form.as_div }}<button class="btn small">Сохранить</button></form>
     <div class="card"><h3>Карточка клиента</h3>
       {% if lead.customer %}<a href="{% url 'crm:client' lead.customer_id %}">{{ lead.customer }}</a>
       {% else %}
