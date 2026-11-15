@@ -29,7 +29,7 @@
   // Всё, что оказалось выше кромки экрана (в том числе после прыжка по якорю или End), показывается сразу.
   function initReveal() {
     if (reduceMotion || document.visibilityState !== "visible") return;
-    var selector = ".apicker, .section-title, .bodies__grid > a, .ticker, .brands .chips, .sections > a, " +
+    var selector = ".apicker, .section-title, .models__grid > a:not([hidden]), .perks > li, .sections > a, " +
       ".grid.products > *, .howto__steps > li, .cta-band, main > .chips";
     var items = Array.from(document.querySelectorAll(selector)).filter(function (el) {
       return el.getBoundingClientRect().top > window.innerHeight * 0.95;
@@ -89,17 +89,35 @@
     update();
   }
 
-  // Шапка получает тень, когда страница прокручена.
-  function initHeader() {
-    var header = document.querySelector(".header");
-    if (!header) return;
-    var on = false;
-    function check() {
-      var next = window.scrollY > 8;
-      if (next !== on) { on = next; header.classList.toggle("is-scrolled", on); }
+  // «Популярные модели»: фильтр по марке. «Все бренды» — первые восемь карточек, марка — все её карточки.
+  function initModels(box) {
+    var buttons = Array.from(box.querySelectorAll(".models__filter button"));
+    var cards = Array.from(box.querySelectorAll(".model-card"));
+    var credits = Array.from(box.querySelectorAll(".models__credits [data-brand]"));
+    function show(brand) {
+      var shown = 0;
+      cards.forEach(function (card) {
+        var on = brand ? card.dataset.brand === brand : shown < 8;
+        if (on) shown++;
+        var was = !card.hidden;
+        card.hidden = !on;
+        card.classList.remove("rv", "is-in");
+        if (on && !reduceMotion) {
+          card.classList.remove("is-entering");
+          void card.offsetWidth;  // перезапуск анимации появления
+          card.style.animationDelay = Math.min(shown - 1, 7) * 45 + "ms";
+          card.classList.add("is-entering");
+        }
+        if (!on && was) card.classList.remove("is-entering");
+      });
+      credits.forEach(function (c) { c.hidden = !!brand && c.dataset.brand !== brand; });
+      buttons.forEach(function (b) {
+        var on = b.dataset.brand === brand;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
     }
-    window.addEventListener("scroll", check, { passive: true });
-    check();
+    buttons.forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.brand); }); });
   }
 
   // Цифры витрины выбранной машины набегают от нуля.
@@ -122,7 +140,7 @@
   // Подсветка под курсором на стеклянных карточках (как hover-эффект visionOS).
   function initGlow() {
     if (reduceMotion || !window.matchMedia("(hover: hover)").matches) return;
-    var selector = ".sections > a, .howto__steps > li, .car-stats a, .pcard, .body-card";
+    var selector = ".sections > a, .howto__steps > li, .car-stats a, .pcard, .model-card";
     document.addEventListener("pointermove", function (e) {
       var el = e.target.closest && e.target.closest(selector);
       if (!el) return;
@@ -134,7 +152,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".apicker").forEach(initPickerProgress);
-    initHeader();
+    document.querySelectorAll("[data-models]").forEach(initModels);
     document.querySelectorAll(".car-stats b").forEach(countUp);
     document.querySelectorAll("[data-hero]").forEach(initAutoplay);
     initReveal();

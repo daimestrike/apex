@@ -1,58 +1,60 @@
 {% extends "base.html" %}{% load static apex %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/">{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=9">{% endblock %}
-{% block scripts %}<script src="{% static 'js/home.js' %}?v=6"></script>{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=10">{% endblock %}
+{% block scripts %}<script src="{% static 'js/home.js' %}?v=7"></script>{% endblock %}
 {% block page_class %}home-page{% endblock %}
 {% block content %}
 {% if selection %}
 {% include "includes/car_hero.html" %}
 {% else %}
-{% include "includes/home_intro.html" %}
+{% include "includes/home_hero.html" %}
 
-<section class="apicker" id="picker">
+<section class="apicker" id="picker" aria-labelledby="picker-title">
   <div class="apicker__text">
-    <p class="eyebrow">Ваш следующий шаг</p>
-    <h2>Какая у вас машина?</h2>
-    <p class="muted">Укажите автомобиль — соберём каталог под него. Не уверены в версии? Поможем проверить.</p>
-    <div class="apicker__progress" aria-hidden="true"><span></span></div>
-    <p class="apicker__state" data-pick-state aria-live="polite">Шаг 1 из 4 — выберите марку</p>
+    <h2 class="display-title" id="picker-title">Какая у вас машина?</h2>
+    <p>Укажите автомобиль — подберём каталог совместимых деталей специально для вас.</p>
     {% if garage_cars %}
-    <p class="small muted" style="margin-bottom:8px">Или выберите из гаража:</p>
-    <div class="seg">{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=home">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
+    <div class="apicker__garage"><span>Из гаража:</span>{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=home">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
     {% endif %}
   </div>
   <form action="{% url 'select_car' %}" method="get">
-    <input type="hidden" name="to" value="home">
-    {% include "includes/car_picker.html" with pid="hero" submit_label="Выбрать автомобиль" %}
+    <input type="hidden" name="to" value="parts">
+    {% include "includes/car_picker.html" with pid="hero" submit_label="Показать детали" %}
   </form>
 </section>
 
-{% if landing.bodies %}
-<section class="bodies" aria-labelledby="bodies-title">
+{% if popular.cards %}
+<section class="models" aria-labelledby="models-title" data-models>
   <div class="section-title">
-    <div><p class="eyebrow">Справочник кузовов</p><h2 id="bodies-title">Кузова, под которые уже есть детали</h2>
-      <p class="muted">{{ landing.total_bodies }} {{ landing.total_bodies|plural:"кузов,кузова,кузовов" }} в справочнике — выберите свой или найдите его выше</p></div>
-    <a class="link-more" href="#picker">Другая машина</a>
+    <h2 id="models-title">Популярные модели</h2>
+    <div class="models__filter" role="group" aria-label="Фильтр по марке">
+      <button type="button" class="is-on" data-brand="" aria-pressed="true">Все бренды</button>
+      {% for b in popular.brands %}<button type="button" data-brand="{{ b.slug }}" aria-pressed="false">{{ b.name }}</button>{% endfor %}
+    </div>
   </div>
-  <div class="bodies__grid">
-    {% for v in landing.bodies %}
-    <a class="body-card" href="{% url 'select_car' %}?ver={{ v.pk }}">
-      <img src="{{ v.photo.url }}" alt="{{ v.full_name }}" loading="lazy" decoding="async">
-      <span class="body-card__text"><b>{{ v.body.model.brand.name }} {{ v.body.model.name }}</b><span>{{ v.body.code }} · {{ v.get_restyling_display|lower }}</span></span>
-      <span class="body-card__n">{{ v.parts }} {{ v.parts|plural:"деталь,детали,деталей" }}</span>
+  <div class="models__grid">
+    {% for v in popular.cards %}
+    <a class="model-card{% if not v.studio %} is-scene{% endif %}" href="{% url 'select_car' %}?ver={{ v.pk }}" data-brand="{{ v.body.model.brand.slug }}"{% if forloop.counter > 8 %} hidden{% endif %}>
+      <span class="model-card__photo"><img src="{{ v.photo.url }}" alt="{{ v.body.model.brand.name }} {{ v.body.model.name }} {{ v.body.code }}" loading="lazy" decoding="async"></span>
+      <span class="model-card__text">
+        <b>{{ v.body.model.brand.name|nbhyphen }} {{ v.body.model.name|nbhyphen }} {{ v.body.code }}</b>
+        <span>{{ v.years|default:"" }}{% if v.restyling == "rest" or v.restyling == "rest2" %} <i>({{ v.get_restyling_display|lower }})</i>{% elif v.restyling == "pre" %} <i>(дорестайлинг)</i>{% endif %}</span>
+        {% if v.parts %}<small>{{ v.parts }} {{ v.parts|plural:"деталь,детали,деталей" }}</small>{% endif %}
+      </span>
+      <span class="model-card__go" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></span>
     </a>
     {% endfor %}
   </div>
-  <p class="bodies__credits">{% for v in landing.bodies %}{% if v.photo_credit %}{{ v.body.code }}: {% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit|cut:"Фото: " }}</a>{% else %}{{ v.photo_credit|cut:"Фото: " }}{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}</p>
+  <p class="models__credits">{% for v in popular.cards %}{% if v.photo_credit %}<span data-brand="{{ v.body.model.brand.slug }}">{{ v.body.code }}: {% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit|cut:"Фото: " }}</a>{% else %}{{ v.photo_credit|cut:"Фото: " }}{% endif %}</span>{% endif %}{% endfor %}</p>
 </section>
 {% endif %}
-{% if landing.brands %}
-<div class="ticker" aria-hidden="true"><div class="ticker__track">{% for i in "1234" %}{% for b in landing.brands %}<span>{{ b.name }}</span>{% endfor %}{% endfor %}</div></div>
-<section class="brands" aria-labelledby="brands-title">
-  <div class="section-title"><div><p class="eyebrow">Подбор по марке</p><h2 id="brands-title">Марки</h2></div></div>
-  <div class="chips">{% for b in landing.brands %}<a class="chip{% if not b.parts %} empty{% endif %}" href="{% url 'select_car' %}?brand={{ b.slug }}">{{ b.name }}{% if b.parts %} <span class="chip-n">{{ b.parts }}</span>{% endif %}</a>{% endfor %}</div>
-</section>
-{% endif %}
+
+<ul class="perks" aria-label="Почему APEX STYLE">
+  <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 5l15 7-15 7-15-7z"/><path d="M5 19l15 7 15-7M5 26l15 7 15-7"/></svg><div><b>Широкий ассортимент</b><span>Весь внешний тюнинг в одном месте</span></div></li>
+  <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="5.5"/><path d="M20 4v5M20 31v5M4 20h5M31 20h5M8.7 8.7l3.5 3.5M27.8 27.8l3.5 3.5M8.7 31.3l3.5-3.5M27.8 12.2l3.5-3.5"/></svg><div><b>Идеальная совместимость</b><span>Точно под вашу модель и комплектацию</span></div></li>
+  <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 4l13 5v10c0 8.5-5.6 14.6-13 17-7.4-2.4-13-8.5-13-17V9z"/><path d="M14 20l4.5 4.5L27 16" stroke-linecap="round"/></svg><div><b>Надёжное качество</b><span>Проверенные поставщики и контроль на каждом этапе</span></div></li>
+  <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 4l15 7.5v17L20 36 5 28.5v-17z"/><path d="M5 11.5L20 19l15-7.5M20 19v17M12.5 7.7l15 7.6"/></svg><div><b>Доставка по России</b><span>Быстро, надёжно и с гарантией</span></div></li>
+</ul>
 {% endif %}
 
 {% if showcase.categories %}

@@ -1,3 +1,6 @@
+from django.utils.functional import SimpleLazyObject
+
+
 def shop(request):
     # Импорт внутри: контекст-процессор грузится до готовности приложений.
     from core.models import ShopSettings
@@ -18,4 +21,18 @@ def shop(request):
         "current_customer": customer,
         "unread_notifications": customer.notifications.filter(read_at__isnull=True).count() if customer else 0,
         "city_conflict": request.session.get("city_conflict"),
+        "nav_menu": SimpleLazyObject(_nav_menu),
+    }
+
+
+def _nav_menu():
+    """Выпадающие меню шапки: разделы каталога и марки. Считается, только если шаблон к нему обратился."""
+    from catalog.models import Category, Section
+    from cars.selection import picker_brands
+
+    categories = list(Category.objects.filter(is_active=True))
+    return {
+        "parts": [c for c in categories if c.section == Section.PARTS],
+        "bodykit": [c for c in categories if c.section == Section.BODYKIT],
+        "brands": list(picker_brands()),
     }

@@ -228,11 +228,12 @@ class HomeHeroTests(Base):
         self.g30_rest.save()
         response = self.client.get(reverse("home"))
         self.assertEqual(response.context["hero_versions"], [self.g30_rest])
+        # Настоящее фото — в «Популярных моделях», с авторством и ссылкой на источник.
         self.assertContains(response, self.g30_rest.photo.url)
-        self.assertContains(response, self.g30_rest.photo_credit)
+        self.assertContains(response, "Автор · CC BY-SA 4.0")
         self.assertContains(response, self.g30_rest.photo_url)
-        self.assertContains(response, 'href="#picker"')
-        self.assertContains(response, "Вдохновение /")
+        self.assertContains(response, 'href="/#picker"')
+        self.assertContains(response, 'class="xhero"')
         self.assertContains(response, 'fetchpriority="high"', count=1)
 
     def test_hidden_or_archived_branch_never_appears_in_landing(self):
@@ -253,8 +254,8 @@ class HomeHeroTests(Base):
         self.g30_pre.image = png("demo-render.png")
         self.g30_pre.save()
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "home-intro__placeholder")
-        self.assertContains(response, 'href="#picker"')
+        self.assertContains(response, 'class="xhero"')  # первый экран не зависит от фото кузовов
+        self.assertContains(response, 'href="/#picker"')
         self.assertContains(response, 'id="picker"')
         self.assertNotContains(response, self.g30_pre.image.url)
 
@@ -914,7 +915,7 @@ class HomeHeroFlowTests(Base):
         self.assertRedirects(self.client.get(reverse("home"), {"car": "reset"}), reverse("home"))
         page = self.client.get(reverse("home"))
         self.assertIsNone(page.context["selection"])
-        self.assertContains(page, 'href="#picker"')
+        self.assertContains(page, 'id="picker"')
         self.assertNotContains(page, "Каталог настроен под этот автомобиль.")
 
     def test_brand_only_selection_requests_vehicle_details(self):

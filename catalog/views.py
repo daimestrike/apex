@@ -13,7 +13,7 @@ from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
 from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
 from catalog.services import (
-    COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, landing_showcase, search,
+    COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, landing_showcase, popular_models, search,
     storefront_products,
 )
 from core.services import available_methods, current_city, quote_delivery, rub_to_kop, track
@@ -28,6 +28,39 @@ SORTS = OrderedDict([
     ("name", ("По названию", ["name"])),
 ])
 FILTER_PARAMS = ("q", "cat", "mode", "pmin", "pmax", "material", "sort", "page")
+
+
+# Первый экран главной: подписи деталей на «разобранной» машине (static/img/hero-tuning.jpg).
+# Координаты — в пикселях исходного кадра 852×543: рамка подписи и точка начала текста (x, центр строки по y).
+HERO_FRAME = (852, 543)
+HERO_PARTS = [
+    ("kapoty", ("Капот",), (41, 88, 162, 122), (98, 101.5)),
+    ("reshetki", ("Решетка", "радиатора"), (56, 181, 189, 222), (120, 201.5)),
+    ("vstavki-vozduhozabornikov", ("Жабры", "в передний", "бампер"), (29, 262, 157, 315), (87, 287.5)),
+    ("guby-i-splittery", ("Губа", "переднего", "бампера"), (16, 364, 156, 415), (86, 387.5)),
+    ("kryshki-zerkal", ("Крышки", "зеркал"), (674, 85, 810, 124), (741, 104.5)),
+    ("spojlery", ("Спойлер",), (679, 149, 830, 186), (760, 167.5)),
+    ("zhabry-i-nakladki-krylev", ("Жабры", "в передние", "крылья"), (697, 206, 834, 260), (759, 232.5)),
+    ("diski", ("Диски",), (708, 305, 832, 349), (778, 325)),
+    ("lezviya-porogov", ("Лезвия", "порогов"), (691, 409, 836, 455), (771, 431.5)),
+]
+
+
+def hero_parts():
+    """Подписи деталей на первом экране со ссылками в категории; позиции — в процентах от кадра."""
+    fw, fh = HERO_FRAME
+    categories = {c.slug: c for c in Category.objects.filter(is_active=True, slug__in=[p[0] for p in HERO_PARTS])}
+    items = []
+    for slug, lines, (x0, y0, x1, y1), (tx, ty) in HERO_PARTS:
+        w, h = x1 - x0, y1 - y0
+        category = categories.get(slug)
+        items.append({
+            "lines": lines, "url": category.get_absolute_url() if category else "",
+            "title": category.name if category else " ".join(lines),
+            "box": f"left:{x0 / fw * 100:.2f}%;top:{y0 / fh * 100:.2f}%;width:{w / fw * 100:.2f}%;height:{h / fh * 100:.2f}%",
+            "text": f"left:{(tx - x0) / w * 100:.1f}%;top:{(ty - y0) / h * 100:.1f}%",
+        })
+    return items
 
 
 def home(request):
@@ -60,6 +93,8 @@ def home(request):
         "showcase": car_showcase(selection, limit=10) if selection else None,
         "hide_car_chip": True,  # машина уже показана в hero
         "hero_versions": hero_versions,
+        "hero_parts": [] if selection else hero_parts(),
+        "popular": None if selection else popular_models(),
         "garage_cars": garage_cars,
         "garage_car": garage_car,
         "picks": picks,
