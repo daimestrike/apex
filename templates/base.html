@@ -73,7 +73,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span class="sr-only">{% if user.is_authenticated %}Личный кабинет{% else %}Войти{% endif %}</span></a>
       <a class="icon-btn" href="{% url 'cart' %}" title="Корзина">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 002 1.6h8.6a2 2 0 002-1.6L22 7H6"/></svg>
-        <span class="badge-dot badge-cart">{{ cart_count|default:0 }}</span><span class="sr-only">Корзина</span></a>
+        {% if cart_count %}<span class="badge-dot badge-cart">{{ cart_count }}</span>{% endif %}<span class="sr-only">Корзина{% if cart_count %}: {{ cart_count }}{% endif %}</span></a>
       <button class="icon-btn nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" title="Меню">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr-only">Меню</span></button>
     </div>

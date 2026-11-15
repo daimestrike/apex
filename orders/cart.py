@@ -140,6 +140,17 @@ class Line:
     def subtotal(self):
         return (self.priced.base_price or 0) * self.item.qty
 
+    @property
+    def max_qty(self):
+        return qty_limit(self.product)
+
+    @property
+    def old_total(self):
+        """Сумма без скидки — показывается зачёркнутой, только если скидка есть."""
+        if self.priced.base_price and self.priced.unit_price is not None and self.priced.unit_price < self.priced.base_price:
+            return self.subtotal
+        return None
+
 
 @dataclass
 class Summary:
@@ -178,6 +189,10 @@ class Summary:
     @property
     def is_empty(self):
         return not self.lines
+
+    @property
+    def items_count(self):
+        return sum(line.qty for line in self.lines)
 
 
 def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, method=None) -> Summary:

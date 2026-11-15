@@ -34,6 +34,7 @@ class CheckoutForm(forms.Form):
     idempotency_key = forms.CharField(widget=forms.HiddenInput)
 
     def __init__(self, *args, methods=None, addresses=None, car_choices=None, **kwargs):
+        kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
         self.methods = methods or []
         self.addresses = {str(a.pk): a for a in (addresses or [])}
