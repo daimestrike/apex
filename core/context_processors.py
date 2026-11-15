@@ -27,10 +27,15 @@ def shop(request):
 
 def _nav_menu():
     """Выпадающие меню шапки: разделы каталога и марки. Считается, только если шаблон к нему обратился."""
+    from django.db.models import Exists, OuterRef
+
     from catalog.models import Category, Section
+    from catalog.services import storefront_products
     from cars.selection import picker_brands
 
-    categories = list(Category.objects.filter(is_active=True))
+    # Пустые категории в меню не показываем — они вели бы на пустую страницу.
+    filled = storefront_products().filter(category=OuterRef("pk"))
+    categories = list(Category.objects.filter(is_active=True).filter(Exists(filled)))
     return {
         "parts": [c for c in categories if c.section == Section.PARTS],
         "bodykit": [c for c in categories if c.section == Section.BODYKIT],

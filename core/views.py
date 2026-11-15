@@ -88,7 +88,7 @@ class CategorySitemap(Sitemap):
 
 class StaticSitemap(Sitemap):
     def items(self):
-        return ["home", "parts", "bodykit", "sale", "partners", "about", "delivery", "returns"]
+        return ["home", "parts", "bodykit", "sale", "car_picker", "partners", "about", "delivery", "returns"]
 
     def location(self, item):
         return reverse(item)

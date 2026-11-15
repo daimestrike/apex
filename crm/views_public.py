@@ -2,11 +2,34 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 
 from cars import selection as car_selection
-from catalog.models import Product
-from core.services import queue_email, rate_limited, track
+from cars.models import selectable_versions
+from catalog.models import Compatibility, Product
+from catalog.services import COMPAT_LABELS, compat_for
+from core.services import current_city, queue_email, rate_limited, track
 from crm.forms_public import LeadForm, PartnerForm
 from crm.models import Lead, LeadPhoto
 from customers.services import get_customer
+
+
+# Варианты заявки: заголовок страницы, подсказка к задаче и короткое описание для карточки выбора.
+LEAD_KINDS = {
+    Lead.Kind.SELECTION: {"title": "Подбор с менеджером", "card": "Подберём детали под вашу машину",
+                          "lead": "Опишите машину и что хотите изменить — менеджер подберёт детали и пришлёт варианты.",
+                          "task": "Например: хочу агрессивный передний бампер и диски R20",
+                          "ask": "Что хотите изменить или какую деталь ищете"},
+    Lead.Kind.COMPAT: {"title": "Проверка совместимости", "card": "Подойдёт ли деталь к машине",
+                       "lead": "Укажите машину — менеджер сверит деталь с вашей комплектацией и ответит, подойдёт ли она.",
+                       "task": "Например: есть ли у меня парктроники, нужна ли доработка бампера",
+                       "ask": "Что важно проверить"},
+    Lead.Kind.PRICE: {"title": "Запрос цены", "card": "Цена и срок под заказ",
+                      "lead": "Рассчитаем стоимость и срок поставки — с доставкой до вашего города.",
+                      "task": "Например: нужна в цвет кузова, сколько займёт доставка",
+                      "ask": "Что рассчитать"},
+    Lead.Kind.INSTALL: {"title": "Установка", "card": "Покраска и установка у партнёров",
+                        "lead": "Подберём сервис рядом с вами, согласуем покраску, дату и стоимость работ.",
+                        "task": "Например: установить обвес и покрасить в цвет кузова",
+                        "ask": "Что нужно сделать"},
+}
 
 
 def lead_form(request):
@@ -22,6 +45,8 @@ def lead_form(request):
     }
     if customer:
         initial.update(name=customer.name, phone=customer.phone, email=customer.email, city=customer.city)
+    # Город из шапки сайта, если клиент его уже выбрал.
+    initial["city"] = current_city(request) or initial.get("city")
     files = request.FILES.getlist("photos") if request.method == "POST" else []
     form = LeadForm(request.POST or None, request.FILES or None, initial=initial, files_list=files)
     if request.method == "POST" and form.is_valid():
@@ -44,8 +69,24 @@ def lead_form(request):
         queue_email(lead.email, f"Заявка #{lead.pk} принята", "Мы получили вашу заявку и скоро свяжемся.",
                     related=f"lead:{lead.pk}")
         return render(request, "crm/public/lead_done.html", {"lead": lead})
+    if request.method == "POST":
+        # После ошибки подборщик показывает машину из отправленной формы, а не из сессии.
+        version = form.cleaned_data.get("version") if hasattr(form, "cleaned_data") else None
+        selection = car_selection.from_params({"ver": version.pk}, public=False) if version else None
+    # На странице — только опубликованный товар: по артикулу в адресе не должен открываться черновик.
+    shown = Product.objects.published().filter(pk=product.pk).prefetch_related("images", "compatibility").first() if product else None
+    compat = compat_for(shown, selection) if shown else None
+    fits = []
+    if shown:
+        fits = list(selectable_versions().filter(
+            compatibility__product=shown, compatibility__status__in=Compatibility.LISTED,
+        ).select_related("body__model__brand").distinct()[:6])
     return render(request, "crm/public/lead_form.html", {
-        "form": form, "product": product, "selection": selection, "brands": car_selection.picker_brands(),
+        "form": form, "product": shown, "selection": selection, "brands": car_selection.picker_brands(),
+        "compat": compat, "compat_label": COMPAT_LABELS.get(compat["status"]) if compat else "", "fits": fits,
+        "kinds": [{"value": value, **LEAD_KINDS[value]} for value in Lead.Kind.values],
+        "kind": LEAD_KINDS.get(form["kind"].value(), LEAD_KINDS[Lead.Kind.SELECTION]), "kind_value": form["kind"].value(),
+        "hide_car_chip": True,
     })
 
 

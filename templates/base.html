@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29">
-  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=8">
   {% block head %}{% endblock %}
 </head>
 <body class="storefront {% block page_class %}{% endblock %} {% block body_class %}{% endblock %}">
@@ -51,10 +51,10 @@
       <details class="nav-drop">
         <summary>Бренды <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></summary>
         <div class="nav-menu nav-menu--brands">
-          <ul>{% for b in nav_menu.brands %}<li><a href="{% url 'select_car' %}?brand={{ b.slug }}&amp;to=parts">{{ b.name }}</a></li>{% endfor %}</ul>
+          <ul>{% for b in nav_menu.brands %}<li><a href="{% url 'car_picker' %}?brand={{ b.slug }}">{{ b.name }}</a></li>{% endfor %}</ul>
         </div>
       </details>
-      <a href="{% url 'home' %}#picker">Подбор по авто</a>
+      <a href="{% url 'car_picker' %}" class="{% if path == '/car/' %}active{% endif %}">Подбор по авто</a>
       <a href="{% url 'about' %}" class="{% if path == '/about/' %}active{% endif %}">О компании</a>
       <a href="{% url 'about' %}#contacts">Контакты</a>
     </nav>

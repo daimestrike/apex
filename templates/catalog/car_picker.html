@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load static apex %}
+{% block title %}{% if model %}Детали для {{ brand.name }} {{ model.name }}{% elif brand %}Детали для {{ brand.name }}{% else %}Подбор деталей по автомобилю{% endif %} — {{ shop.company_name }}{% endblock %}
+{% block description %}Выберите марку, модель и кузов — покажем детали внешнего тюнинга, которые точно подходят вашей машине.{% endblock %}
+{% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'car_picker' %}{% if brand %}?brand={{ brand.slug }}{% if model and not single_model %}&amp;model={{ model.pk }}{% endif %}{% endif %}">{% endblock %}
+{% block page_class %}carpick-page{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/picker.css' %}?v=4">{% endblock %}
+{% block content %}
+<section class="cp-head" aria-labelledby="cp-title">
+  <nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Подбор по авто</span></nav>
+  <div class="cp-head__row">
+    <div class="cp-head__text">
+      <h1 class="display-title" id="cp-title">Подбор по авто</h1>
+      <p class="cp-head__lead">Выберите марку, модель и кузов — покажем только те детали, которые подходят вашей машине.</p>
+    </div>
+    <form class="cp-search" action="{% url 'car_picker' %}" method="get" role="search" data-cp-search>
+      <label class="sr-only" for="cp-q">Поиск автомобиля</label>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      {% if to != 'parts' %}<input type="hidden" name="to" value="{{ to }}">{% endif %}
+      <input id="cp-q" type="search" name="q" value="{{ q }}" placeholder="Например, BMW X5 или W213" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="btn">Найти</button>
+    </form>
+  </div>
+
+  {% if selection or garage_cars %}
+  <div class="cp-mine">
+    {% if selection %}
+    <div class="cp-current">
+      <span class="cp-current__pic">{% if selection.photo %}<img src="{{ selection.photo.url }}" alt="">{% elif selection.image %}<img src="{{ selection.image.url }}" alt="">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+      <span class="cp-current__text"><small>Сейчас выбрано</small><b>{{ selection.label }}</b></span>
+      <a class="btn" href="{% if to == 'bodykit' %}{% url 'bodykit' %}{% elif to == 'sale' %}{% url 'sale' %}{% else %}{% url 'parts' %}{% endif %}?{{ selection.querystring }}">Детали для неё</a>
+      <a class="cp-current__reset" href="{% url 'car_picker' %}?reset=1">Сбросить</a>
+    </div>
+    {% endif %}
+    {% if garage_cars %}
+    <div class="cp-garage"><span>Из гаража:</span>{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=parts">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<div class="cp" data-carpick aria-live="polite">
+  {% if results is not None %}
+  <div class="cp-results-head">
+    <h2>{% if results_total %}Нашли {{ results_total }} {{ results_total|plural:"кузов,кузова,кузовов" }} по запросу «{{ q }}»{% else %}По запросу «{{ q }}» ничего не нашли{% endif %}</h2>
+    <a href="{% url 'car_picker' %}{{ to_q }}" data-cp-nav data-cp-clear>Выбрать по шагам</a>
+  </div>
+  {% if results %}
+  <div class="cp-bodies">{% for body in results %}{% include "includes/picker_body.html" with show_model=True %}{% endfor %}</div>
+  {% else %}
+  <p class="cp-empty">Проверьте написание или выберите машину по шагам. Код кузова обычно указан в ПТС или в VIN-расшифровке — например G30, W213, F15.</p>
+  {% endif %}
+
+  {% else %}
+  <ol class="cp-steps" aria-label="Шаги подбора">
+    <li class="{% if step == 1 %}is-current{% else %}is-done{% endif %}"{% if step == 1 %} aria-current="step"{% endif %}>
+      {% if step > 1 %}<a href="{% url 'car_picker' %}{{ to_q }}" data-cp-nav>{% else %}<span>{% endif %}
+        <b>1</b><span><small>Марка</small><em{% if not brand %} class="is-empty"{% endif %}>{% if brand %}{{ brand.name }}{% else %}Выберите марку{% endif %}</em></span>
+      {% if step > 1 %}</a>{% else %}</span>{% endif %}
+    </li>
+    <li class="{% if step == 2 %}is-current{% elif step > 2 %}is-done{% endif %}"{% if step == 2 %} aria-current="step"{% endif %}>
+      {% if step > 2 and not single_model %}<a href="{% url 'car_picker' %}?brand={{ brand.slug }}{{ to_amp }}" data-cp-nav>{% else %}<span>{% endif %}
+        <b>2</b><span><small>Модель</small><em{% if not model %} class="is-empty"{% endif %}>{% if model %}{{ model.name }}{% elif step == 2 %}Выберите модель{% else %}—{% endif %}</em></span>
+      {% if step > 2 and not single_model %}</a>{% else %}</span>{% endif %}
+    </li>
+    <li class="{% if step == 3 %}is-current{% endif %}"{% if step == 3 %} aria-current="step"{% endif %}>
+      <span><b>3</b><span><small>Кузов и рестайлинг</small><em class="is-empty">{% if step == 3 %}Выберите кузов{% else %}—{% endif %}</em></span></span>
+    </li>
+  </ol>
+
+  {% if step == 1 %}
+  <h2 class="cp-title">Марка автомобиля</h2>
+  <div class="cp-brands">
+    {% for b in brands %}
+    <a class="cp-brand{% if b.is_scene %} is-scene{% endif %}" href="{% url 'car_picker' %}?brand={{ b.slug }}{{ to_amp }}" data-cp-nav style="--i:{{ forloop.counter0 }}">
+      <span class="cp-pic">{% if b.pic %}<img src="{{ b.pic.url }}" alt="" loading="lazy" decoding="async">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+      <b>{% if b.logo %}<img class="cp-brand__logo" src="{{ b.logo.url }}" alt="">{% endif %}{{ b.name|nbhyphen }}</b>
+      <span class="cp-brand__meta">{{ b.models_count }} {{ b.models_count|plural:"модель,модели,моделей" }} · {{ b.bodies_count }} {{ b.bodies_count|plural:"кузов,кузова,кузовов" }}</span>
+      {% if b.parts %}<small>{{ b.parts }} {{ b.parts|plural:"деталь,детали,деталей" }}</small>{% endif %}
+      <i class="cp-go" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></i>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% elif step == 2 %}
+  <h2 class="cp-title">{{ brand.name }}: модель</h2>
+  <div class="cp-models">
+    {% for m in models %}
+    <a class="cp-model{% if m.is_scene %} is-scene{% endif %}" href="{% url 'car_picker' %}?brand={{ brand.slug }}&amp;model={{ m.pk }}{{ to_amp }}" data-cp-nav style="--i:{{ forloop.counter0 }}">
+      <span class="cp-pic">{% if m.pic %}<img src="{{ m.pic.url }}" alt="" loading="lazy" decoding="async">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+      <span class="cp-model__text">
+        <b>{{ brand.name|nbhyphen }} {{ m.name|nbhyphen }}</b>
+        <span>{{ m.cards|length }} {{ m.cards|length|plural:"кузов,кузова,кузовов" }}{% if m.years %} · {{ m.years }}{% endif %}</span>
+        {% if m.parts %}<small>{{ m.parts }} {{ m.parts|plural:"деталь,детали,деталей" }}</small>{% endif %}
+      </span>
+      <i class="cp-go" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></i>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <h2 class="cp-title">{{ brand.name }} {{ model.name }}: кузов и рестайлинг</h2>
+  <div class="cp-bodies">{% for body in bodies %}{% include "includes/picker_body.html" %}{% endfor %}</div>
+  <p class="cp-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+    <span>Не уверены, рестайлинг у вас или нет? Ориентируйтесь на год выпуска или <a href="{% url 'lead_form' %}">пришлите VIN</a> — менеджер подскажет.</span></p>
+  {% endif %}
+  {% endif %}
+
+  {% if credits %}<p class="cp-credits">Фото: {% for c in credits %}<span>{{ c.code }} — {% if c.pic_url %}<a href="{{ c.pic_url }}" target="_blank" rel="noopener">{{ c.pic_credit|cut:"Фото: " }}</a>{% else %}{{ c.pic_credit|cut:"Фото: " }}{% endif %}</span>{% endfor %}</p>{% endif %}
+</div>
+
+{% if popular %}
+<section class="cp-popular" aria-labelledby="cp-popular-title">
+  <div class="section-title"><h2 id="cp-popular-title">Часто подбирают</h2></div>
+  <div class="models__grid">
+    {% for v in popular %}
+    <a class="model-card{% if not v.studio %} is-scene{% endif %}" href="{% url 'select_car' %}?ver={{ v.pk }}&amp;to={{ to }}">
+      <span class="model-card__photo"><img src="{{ v.photo.url }}" alt="{{ v.body.model.brand.name }} {{ v.body.model.name }} {{ v.body.code }}" loading="lazy" decoding="async"></span>
+      <span class="model-card__text">
+        <b>{{ v.body.model.brand.name|nbhyphen }} {{ v.body.model.name|nbhyphen }} {{ v.body.code }}</b>
+        <span>{{ v.years|default:"" }}{% if v.restyling == "rest" or v.restyling == "rest2" %} <i>({{ v.get_restyling_display|lower }})</i>{% elif v.restyling == "pre" %} <i>(дорестайлинг)</i>{% endif %}</span>
+        {% if v.parts %}<small>{{ v.parts }} {{ v.parts|plural:"деталь,детали,деталей" }}</small>{% endif %}
+      </span>
+      <span class="model-card__go" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h12M11 5l5 5-5 5"/></svg></span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="cp-credits">{% for v in popular %}{% if v.photo_credit %}<span>{{ v.body.code }} — {% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit|cut:"Фото: " }}</a>{% else %}{{ v.photo_credit|cut:"Фото: " }}{% endif %}</span>{% endif %}{% endfor %}</p>
+</section>
+{% endif %}
+
+<section class="cp-help">
+  <div>
+    <h2>Не нашли свою машину?</h2>
+    <p>Оставьте заявку — менеджер подберёт детали вручную по VIN или фото машины.</p>
+  </div>
+  <div class="cp-help__actions">
+    <a class="btn" href="{% url 'lead_form' %}">Подбор с менеджером</a>
+    {% if shop.phone %}<a class="btn secondary" href="tel:{{ shop.phone }}">{{ shop.phone }}</a>{% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/picker.js' %}?v=3" defer></script>{% endblock %}

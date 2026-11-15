@@ -3,17 +3,18 @@ from collections import OrderedDict
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Min, OuterRef, Q, Subquery
+from django.db.models import Count, Min, OuterRef, Q, Subquery
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
 from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
 from catalog.services import (
-    COMPAT_LABELS, active_sale_q, car_showcase, compat_for, filter_by_car, landing_showcase, popular_models, search,
+    COMPAT_LABELS, active_sale_q, car_picker_page, car_showcase, compat_for, filter_by_car, landing_showcase, popular_models, search,
     storefront_products,
 )
 from core.services import available_methods, current_city, quote_delivery, rub_to_kop, track
@@ -142,6 +143,47 @@ def _resolve_selection(request):
     return None, None
 
 
+def _category_chips(base, section, current):
+    """Чипы категорий со счётчиком товаров с учётом машины и фильтров. Пустые категории не показываем — они вели
+    бы на пустую страницу; текущая остаётся, даже если в ней ничего нет."""
+    counts = dict(base.order_by().values("category").annotate(n=Count("pk", distinct=True)).values_list("category", "n"))
+    chips = []
+    for c in Category.objects.filter(is_active=True, section=section):
+        c.count = counts.get(c.pk, 0)
+        if c.count or (current and current.pk == c.pk):
+            chips.append(c)
+    return chips, sum(counts.values())
+
+
+def _rub(value):
+    try:
+        return f"{int(float(value)):,}".replace(",", "\u00a0")
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _active_filters(request, sale_category=None):
+    """Включённые фильтры для плашек над товарами: подпись и ссылка без этого фильтра."""
+    labels = {
+        "mode": lambda v: dict(SaleMode.choices).get(v),
+        "pmin": lambda v: f"от {_rub(v)} ₽" if _rub(v) else None,
+        "pmax": lambda v: f"до {_rub(v)} ₽" if _rub(v) else None,
+        "material": lambda v: v,
+        "cat": lambda v: sale_category.name if sale_category else None,
+    }
+    chips = []
+    for key, label in labels.items():
+        value = request.GET.get(key, "").strip()
+        text = label(value) if value else None
+        if not text:
+            continue
+        params = request.GET.copy()
+        params.pop(key, None)
+        params.pop("page", None)
+        chips.append({"label": text, "url": f"{request.path}?{params.urlencode()}" if params else request.path})
+    return chips
+
+
 def catalog(request, section=Section.PARTS, category_slug=None, sale=False, search_page=False):
     selection, response = _resolve_selection(request)
     if response:
@@ -164,12 +206,9 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
 
     if category_slug:
         category = get_object_or_404(Category, slug=category_slug, is_active=True, section=section)
-        products = products.filter(category=category)
         title = category.name
     elif request.GET.get("cat"):
         category = Category.objects.filter(slug=request.GET["cat"], is_active=True).first()
-        if category:
-            products = products.filter(category=category)
 
     if selection:
         products = filter_by_car(products, selection)
@@ -189,10 +228,15 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
         products = products.filter(price__gte=pmin)
     if pmax:
         products = products.filter(price__lte=pmax)
-    materials = sorted(set(m for m in products.values_list("material", flat=True) if m))
+    in_category = products.filter(category=category) if category else products
+    materials = sorted(set(m for m in in_category.values_list("material", flat=True) if m))
     material = request.GET.get("material")
     if material:
         products = products.filter(material=material)
+    # Все фильтры, кроме категории: по ним считаются цифры в чипах категорий.
+    base = products
+    if category:
+        products = products.filter(category=category)
 
     sort = request.GET.get("sort", "new")
     if sort not in SORTS:
@@ -211,6 +255,7 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
             track(request, "empty_search", query=q[:100])
 
     section_for_cats = Section.PARTS if (sale or search_page) else section
+    categories, total = ([], 0) if search_page else _category_chips(base, section_for_cats, category)
     has_filters = any(request.GET.get(k) for k in ("q", "cat", "mode", "pmin", "pmax", "material"))
     indexable = not search_page and not request.GET and (category is None or category_slug)
     return render(request, "catalog/catalog.html", {
@@ -219,7 +264,9 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
         "is_sale": sale,
         "is_search": search_page,
         "category": category,
-        "categories": Category.objects.filter(is_active=True, section=section_for_cats) if not search_page else [],
+        "categories": categories,
+        "categories_total": total,
+        "active_filters": _active_filters(request, category if sale else None),
         "selection": selection,
         "brands": car_selection.picker_brands(),
         "page": page,
@@ -339,14 +386,43 @@ def _jsonld(request, product):
     return data
 
 
+def car_picker(request):
+    """«Подбор по авто»: марка → модель → кузов и рестайлинг; выбранная версия ведёт в каталог деталей."""
+    if request.GET.get("reset"):
+        car_selection.store(request, None)
+        return redirect("car_picker")
+    customer = get_customer(request)
+    garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
+    page = car_picker_page(request.GET)
+    # Куда вести после выбора версии: раздел, из которого пришли к подбору (по умолчанию — запчасти).
+    to = request.GET.get("to") if request.GET.get("to") in ("parts", "bodykit", "sale", "home") else "parts"
+    to_q = "" if to == "parts" else f"?to={to}"
+    credits = page["results"] if page["results"] is not None else (page["bodies"] or page["models"] or page["brands"])
+    return render(request, "catalog/car_picker.html", {
+        **page,
+        "selection": car_selection.from_request(request),
+        "garage_cars": garage_cars,
+        "popular": popular_models()["cards"][:8] if page["step"] == 1 and not page["q"] else [],
+        "credits": [c for c in credits if getattr(c, "pic_credit", "")],
+        "hide_car_chip": True,
+        "to": to, "to_q": to_q, "to_amp": to_q.replace("?", "&"),
+    })
+
+
 def select_car(request):
     """Выбор машины из подборщика: сохраняет выбор и ведёт в нужный раздел."""
     selection = car_selection.from_params(request.GET)
     target = request.GET.get("to", "parts")
     urls = {"home": reverse("home"), "parts": reverse("parts"), "bodykit": reverse("bodykit"), "sale": reverse("sale")}
     url = urls.get(target, reverse("parts"))
+    # Возврат туда, откуда выбирали машину (например, в карточку товара) — только внутри сайта.
+    next_url = request.GET.get("next", "")
+    safe_next = next_url.startswith("/") and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure())
     if selection:
         car_selection.store(request, selection)
         track(request, "car_selected", car=selection.label)
+        if safe_next:
+            return redirect(next_url)
         return redirect(url if target == "home" else f"{url}?{urlencode(selection.params())}")
-    return redirect(url)
+    return redirect(next_url if safe_next else url)

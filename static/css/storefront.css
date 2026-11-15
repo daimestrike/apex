@@ -200,8 +200,22 @@ body.storefront {
 .collection-categories a { padding: 10px 16px; border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 14px; font-weight: 500;
   white-space: nowrap; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: background .2s, color .2s; }
 .collection-categories a span { display: none; }
+.collection-categories a { display: inline-flex; align-items: center; gap: 8px; }
+.collection-categories small { min-width: 22px; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); font-size: 12px; font-weight: 600;
+  text-align: center; color: var(--ink-3); transition: background .2s, color .2s; }
 .collection-categories a:hover { text-decoration: none; background: var(--surface-3); color: var(--ink); }
-.collection-categories a[aria-current] { background: var(--ink); color: #fff; }
+.collection-categories a[aria-current] { background: var(--lime-grad); color: var(--lime-ink); font-weight: 600; box-shadow: var(--lime-glow); }
+.collection-categories a[aria-current] small { background: rgba(255, 255, 255, .45); color: var(--lime-ink); }
+/* включённые фильтры над товарами */
+.active-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 20px; }
+.active-filters a { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px 7px 14px; border-radius: 999px; background: var(--accent-soft);
+  color: var(--ink); font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(92, 184, 22, .35); }
+.active-filters a span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(17, 33, 10, .1); font-size: 14px; line-height: 1; }
+.active-filters a:hover { text-decoration: none; background: #e0f3cc; }
+.active-filters a.active-filters__all { padding-right: 14px; background: none; box-shadow: none; color: var(--ink-3); font-weight: 500; }
+.active-filters a.active-filters__all:hover { color: var(--ink); background: none; }
+.catalog-page .filters__reset-car { display: inline-block; margin: 12px 0 4px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.catalog-page .filters__reset-car:hover { color: var(--bad); }
 .catalog-page .split { grid-template-columns: 260px minmax(0, 1fr); gap: 40px; align-items: start; }
 .catalog-page .filters .card { padding: 22px; }
 .catalog-page .filters .picker-image { display: none; }
@@ -318,3 +332,84 @@ body.crm { --radius: 5px; --radius-sm: 3px; --accent: #35422c; --accent-hover: #
   .storefront .pcard, .storefront .pcard .thumb img, .storefront .nav a::after, .storefront .product-view, .collection-service { transition: none; }
   .storefront .pcard:hover, .storefront .pcard:hover .thumb img, .collection-service:hover { transform: none; }
 }
+
+/* ---------- карточка кузова (главная «Популярные модели», подбор по авто) ---------- */
+.models__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.model-card { position: relative; display: flex; flex-direction: column; padding: 14px 14px 20px; border-radius: 22px; background: #fff; color: var(--ink);
+  box-shadow: var(--shadow); transition: transform .45s var(--ease-out), box-shadow .45s var(--ease-out); }
+.model-card[hidden] { display: none; }
+.model-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); text-decoration: none; color: var(--ink); }
+.model-card__photo { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; background: #fff; }
+.model-card__photo img { width: 100%; height: 100%; object-fit: contain; transition: transform .9s var(--ease-out); }
+.model-card.is-scene .model-card__photo img { object-fit: cover; }
+.model-card:hover .model-card__photo img { transform: scale(1.05); }
+.model-card__text { display: grid; gap: 3px; padding: 14px 58px 0 10px; }
+.model-card__text b { font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -.015em; }
+.model-card__text span { font-size: 15px; color: var(--ink-2); }
+.model-card__text i { font-style: normal; color: var(--ink-3); }
+.model-card__text small { margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.model-card__go { position: absolute; right: 18px; bottom: 20px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  background: #fff; color: var(--lime-2); box-shadow: 0 0 0 1px var(--line-soft), 0 6px 14px -8px rgba(17, 24, 39, .35);
+  transition: background .25s, color .25s, transform .35s var(--ease-out); }
+.model-card__go svg { width: 20px; height: 20px; }
+.model-card:hover .model-card__go { background: var(--lime-grad); color: var(--lime-ink); transform: translateX(2px); }
+@media (max-width: 1240px) {
+  .models__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .models__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+@media (max-width: 600px) {
+  .models__grid { grid-template-columns: minmax(0, 1fr); }
+  .model-card { flex-direction: row; align-items: center; gap: 4px; padding: 10px; }
+  .model-card__photo { flex: none; width: 44%; }
+  .model-card__text { padding: 0 48px 0 8px; }
+  .model-card__text b { font-size: 15px; }
+  .model-card__text span { font-size: 13px; }
+  .model-card__go { right: 12px; bottom: auto; top: 50%; width: 36px; height: 36px; margin-top: -18px; }
+}
+@media (prefers-reduced-motion: reduce) { .model-card, .model-card img { transition: none; } }
+
+/* ---------- подборщик в карточке: четыре списка в ряд с иконками (главная, заявка на подбор) ---------- */
+:is(.apicker, .lf-car) .picker { padding: 0; background: none; }
+:is(.apicker, .lf-car) .picker .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; background: none; border-radius: 0; }
+:is(.apicker, .lf-car) .picker .steps label { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: var(--ink); }
+:is(.apicker, .lf-car) .picker .steps label::before { content: ""; flex: none; width: 22px; height: 22px; background: currentColor; color: var(--ink-2);
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; transition: color .25s; }
+:is(.apicker, .lf-car) .picker .steps > div:nth-child(1) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3Cpath d='M12 3v5.5M4.2 16.5l4.8-2.8M19.8 16.5L15 13.7'/%3E%3C/svg%3E"); }
+:is(.apicker, .lf-car) .picker .steps > div:nth-child(2) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 15l2-5.5C5.6 8 6.6 7 8.2 7h7.6c1.6 0 2.6 1 3.2 2.5L21 15v3h-2.5M5.5 18H3v-3'/%3E%3Ccircle cx='7.5' cy='17.5' r='1.8'/%3E%3Ccircle cx='16.5' cy='17.5' r='1.8'/%3E%3Cpath d='M9.3 17.5h5.4M5 11.5h14'/%3E%3C/svg%3E"); }
+:is(.apicker, .lf-car) .picker .steps > div:nth-child(3) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 15.5l1.6-3.4C4.4 10.4 6 9.5 7.8 9.5H13c1.6 0 3 .6 4.2 1.7L19.5 13l1.6.4c.6.2.9.7.9 1.3v1.8h-2M4.5 16.5H2v-1'/%3E%3Ccircle cx='7' cy='16.5' r='1.8'/%3E%3Ccircle cx='17' cy='16.5' r='1.8'/%3E%3Cpath d='M8.8 16.5h6.4'/%3E%3C/svg%3E"); }
+:is(.apicker, .lf-car) .picker .steps > div:nth-child(4) { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 00-14.6-4.5L3.5 9'/%3E%3Cpath d='M3.5 4v5h5M4 13a8 8 0 0014.6 4.5l1.9-2.5'/%3E%3Cpath d='M20.5 20v-5h-5'/%3E%3C/svg%3E"); }
+:is(.apicker, .lf-car) .picker .steps > div:has(option:checked:not([value=""])) label::before { color: var(--lime-2); }
+:is(.apicker, .lf-car) select { height: 46px; padding: 0 36px 0 14px; font-size: 15px; background-color: #fff; border: 1px solid var(--line); border-radius: 12px; }
+:is(.apicker, .lf-car) select:disabled { background-color: var(--surface-2); border-color: var(--line-soft); }
+:is(.apicker, .lf-car) .picker-image { display: none; }
+@media (max-width: 860px) {
+  :is(.apicker, .lf-car) .picker .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  :is(.apicker, .lf-car) .picker .steps { gap: 12px; }
+}
+
+/* ---------- карточка товара: совместимость рядом с ценой и выбор машины из списка ---------- */
+.storefront .buy-fit { position: relative; display: grid; gap: 2px; margin: 16px 0 0; padding: 12px 70px 12px 46px; border-radius: 14px; background: var(--surface-2) no-repeat 14px 13px / 20px;
+  font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.storefront .buy-fit::before { display: none; }
+.storefront .buy-fit b { font-size: 14px; font-weight: 700; color: var(--ink); }
+.storefront .buy-fit span { line-height: 1.35; }
+.storefront .buy-fit > a { position: absolute; right: 14px; top: 13px; font-size: 13px; font-weight: 600; }
+.storefront .buy-fit.is-confirmed, .storefront .buy-fit.is-universal { background-color: var(--accent-soft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f9212' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.5l2.7 2.7L16 9.8'/%3E%3C/svg%3E"); }
+.storefront .buy-fit.is-needs_check, .storefront .buy-fit.is-unknown { background-color: #fff6e5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b26a00' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.01'/%3E%3C/svg%3E"); }
+.storefront .buy-fit.is-not_fit { background-color: var(--bad-soft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c4001a' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9 9l6 6M15 9l-6 6'/%3E%3C/svg%3E"); }
+.storefront a.buy-fit.is-none { padding-right: 16px; color: var(--ink-3);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 15l2-5.5C5.6 8 6.6 7 8.2 7h7.6c1.6 0 2.6 1 3.2 2.5L21 15v3h-2.5M5.5 18H3v-3'/%3E%3Ccircle cx='7.5' cy='17.5' r='1.8'/%3E%3Ccircle cx='16.5' cy='17.5' r='1.8'/%3E%3Cpath d='M9.3 17.5h5.4'/%3E%3C/svg%3E"); }
+.storefront a.buy-fit.is-none:hover { text-decoration: none; background-color: var(--accent-soft); }
+.product-page #compat { scroll-margin-top: 100px; }
+.fit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 3px 0; }
+.fit-row a.fit-row__car { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.fit-row a.fit-row__car:hover { color: var(--link); text-decoration-color: currentColor; }
+.fit-row.is-mine .fit-row__car { font-weight: 600; }
+.fit-row__mine { padding: 2px 8px; border-radius: 999px; background: var(--lime-grad); color: var(--lime-ink); font-size: 11px; font-weight: 700; }
