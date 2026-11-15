@@ -86,3 +86,9 @@ def staff_name(user, empty="—"):
     if user is None:
         return empty
     return user.first_name or user.username
+
+
+@register.filter
+def nbhyphen(value):
+    """Неразрывный дефис: «Mercedes-Benz E-Class» не переносится посередине слова."""
+    return str(value).replace("-", "‑")

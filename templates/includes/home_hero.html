@@ -1,0 +1,22 @@
+{% load static %}
+<section class="xhero" aria-labelledby="xhero-title">
+  <div class="xhero__copy">
+    <p class="xhero__kicker">APEX STYLE — тюнинг и детали</p>
+    <h1 id="xhero-title"><span class="xhero__line">Внешний тюнинг</span> <span>и кузовные детали</span></h1>
+    <p class="xhero__lead">Для Mercedes-Benz, BMW и других премиум-брендов.</p>
+    <ul class="xhero__perks">
+      <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M11 7h18l7 9-16 18L4 16z"/><path d="M4 16h32M15 7l-3 9 8 18 8-18-3-9"/></svg>Премиальное качество</li>
+      <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 4l13 5v10c0 8.5-5.6 14.6-13 17-7.4-2.4-13-8.5-13-17V9z"/><path d="M14 20l4.5 4.5L27 16" stroke-linecap="round"/></svg>Точная совместимость</li>
+      <li><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h21v18H3zM24 16h7l6 6v6H24z"/><circle cx="10" cy="29" r="3.5" fill="#fff"/><circle cx="30" cy="29" r="3.5" fill="#fff"/><path d="M8 16h9M8 21h6" stroke-linecap="round"/></svg>Быстрая доставка</li>
+    </ul>
+  </div>
+  <div class="xhero__visual">
+    <img src="{% static 'img/hero-tuning.jpg' %}" width="1278" height="814" alt="Автомобиль с внешним тюнингом: капот, решётка, жабры, губа, спойлер, крышки зеркал, диски и лезвия порогов" fetchpriority="high">
+    {% for part in hero_parts %}
+    {% if part.url %}<a class="xhero__tag" href="{{ part.url }}" style="{{ part.box }};--i:{{ forloop.counter }}" title="{{ part.title }} — смотреть в каталоге">{% else %}<span class="xhero__tag" style="{{ part.box }};--i:{{ forloop.counter }}">{% endif %}
+      <span class="xhero__label" style="{{ part.text }}">{% for line in part.lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</span>
+    {% if part.url %}</a>{% else %}</span>{% endif %}
+    {% endfor %}
+  </div>
+  <nav class="xhero__parts" aria-label="Детали по категориям">{% for part in hero_parts %}{% if part.url %}<a href="{{ part.url }}">{{ part.lines|join:" " }}</a>{% endif %}{% endfor %}</nav>
+</section>

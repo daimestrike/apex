@@ -181,6 +181,45 @@ def emit_sale_event(entry):
     return 0
 
 
+def popular_models(per_brand=8, brands=5):
+    """«Популярные модели» на главной: по одной карточке на кузов с фото, до per_brand на марку; сначала кузова,
+    под которые больше деталей. Плюс марки для фильтра — самые представленные."""
+    from cars.models import selectable_versions
+
+    parts = {}
+    links = (Compatibility.objects.filter(status__in=Compatibility.LISTED, product__in=Product.objects.published())
+             .filter(version__in=selectable_versions()))
+    for version_id, product_id in links.values_list("version_id", "product_id"):
+        parts.setdefault(version_id, set()).add(product_id)
+    versions = list(selectable_versions().exclude(photo="").select_related("body__model__brand"))
+    # Демо-рендеры (seed_apex) не смешиваем с настоящими фото, если настоящих хватает на ряд.
+    real = [v for v in versions if "demo-" not in v.photo.name]
+    versions = real if len(real) >= 4 else versions
+    versions.sort(key=lambda v: (-len(parts.get(v.pk, ())), v.body.model.brand.sort, v.body.model.brand.name,
+                                 v.body.model.name, v.body.code, v.restyling != "rest"))
+    by_brand = {}
+    seen = set()
+    for v in versions:
+        if v.body_id in seen:
+            continue
+        seen.add(v.body_id)
+        v.parts = len(parts.get(v.pk, ()))
+        v.studio = not v.photo_credit
+        cards = by_brand.setdefault(v.body.model.brand, [])
+        if len(cards) < per_brand:
+            cards.append(v)
+    top = sorted(by_brand, key=lambda b: (-len(by_brand[b]), b.sort, b.name))[:brands]
+    # Порядок для «Все бренды»: сначала кузова с деталями, дальше марки по очереди — чтобы первая строка не была одной маркой.
+    queues = [list(by_brand[b]) for b in top]
+    picked = sorted((v for q in queues for v in q if v.parts), key=lambda v: -v.parts)
+    queues = [[v for v in q if not v.parts] for q in queues]
+    while any(queues):
+        for q in queues:
+            if q:
+                picked.append(q.pop(0))
+    return {"cards": picked, "brands": sorted(top, key=lambda b: (b.sort, b.name))}
+
+
 def landing_showcase(bodies=8):
     """Для главной без выбранной машины: кузова с реальным фото и марки — с числом деталей в продаже."""
     from cars.models import Brand, selectable_versions
