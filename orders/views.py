@@ -11,8 +11,8 @@ from django.views.decorators.http import require_POST
 
 from cars import selection as car_selection
 from catalog.models import Product, Publication
-from core.models import DeliveryMethod
-from core.services import available_methods, current_city, track
+from core.models import City, DeliveryMethod
+from core.services import available_methods, current_city, quote_delivery, track
 from customers.services import get_customer, loyalty_state
 from orders import cart as cart_service
 from orders.forms import AddToCartForm, CheckoutForm
@@ -37,14 +37,23 @@ def _default_method(request, city):
     return methods, method
 
 
+def _delivery_options(city, methods, summary):
+    """Способы получения со своей ценой: покупатель сравнивает их до выбора, а не после пересчёта."""
+    goods = [(line.product, line.qty) for line in summary.lines]
+    return [{"value": m, "label": DeliveryMethod(m).label, "quote": quote_delivery(city, m, goods)} for m in methods]
+
+
 def cart_view(request):
     cart = cart_service.get_cart(request)
     city = current_city(request)
     methods, method = _default_method(request, city)
     summary = cart_service.summarize(cart, _loyalty_percent(request), city, method)
+    selection = car_selection.from_request(request)
     return render(request, "orders/cart.html", {
-        "summary": summary, "city": city, "methods": [(m, DeliveryMethod(m).label) for m in methods],
+        "summary": summary, "city": city, "cities": City.objects.filter(is_active=True),
+        "options": _delivery_options(city, methods, summary) if summary.lines else [],
         "method": method, "loyalty": loyalty_state(get_customer(request)),
+        "selection": selection,
     })
 
 
@@ -85,8 +94,14 @@ def cart_update(request, item_id):
         qty = int(request.POST.get("qty", ""))
     except ValueError:
         qty = None  # пустое поле — не повод удалять товар
+    step = request.POST.get("step")
+    if step in ("inc", "dec"):
+        # Кнопки «−» и «+» меняют количество на один от сохранённого, а не от того, что набрано в поле.
+        qty = item.qty + (1 if step == "inc" else -1)
     if request.POST.get("remove") or qty == 0:
+        name = item.product.name
         item.delete()
+        messages.success(request, f"«{name}» удалён из корзины")
     elif qty is None:
         messages.error(request, "Укажите количество числом")
     elif qty < 0 or qty > cart_service.MAX_QTY:
@@ -111,8 +126,6 @@ def checkout(request):
     data = request.POST if request.method == "POST" else None
     city = current_city(request)
     if data and data.get("city"):
-        from core.models import City
-
         city = City.objects.filter(pk=data.get("city"), is_active=True).first() or city
     methods = available_methods(city)
     method = (data.get("delivery_method") if data else None) or request.session.get("delivery_method")
@@ -173,7 +186,7 @@ def checkout(request):
 
     return render(request, "orders/checkout.html", {
         "form": form, "summary": summary, "city": city, "method": method, "loyalty": loyalty,
-        "has_addresses": bool(addresses),
+        "has_addresses": bool(addresses), "options": _delivery_options(city, methods, summary),
     })
 
 

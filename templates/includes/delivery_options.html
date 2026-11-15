@@ -1,0 +1,18 @@
+{% load apex %}{# Способы получения с ценой каждого. name — имя поля, attr — data-autosubmit (корзина) или data-recalc (оформление). #}
+<div class="dl-opts" role="radiogroup" aria-label="Способ получения">
+  {% for o in options %}
+  <label class="dl-opt">
+    <input type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.value == method %} checked{% endif %} {{ attr }}>
+    <span class="dl-opt__ico" aria-hidden="true">
+      {% if o.value == 'pickup' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5L12 4l8 5.5V20H4z"/><path d="M9.5 20v-5.5h5V20"/></svg>
+      {% elif o.value == 'terminal' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+      {% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>{% endif %}
+    </span>
+    <span class="dl-opt__text">
+      <b>{{ o.label }}</b>
+      <small>{% if o.quote.carrier %}{{ o.quote.carrier }}{% if o.quote.note %} · {% endif %}{% endif %}{{ o.quote.note }}{% if o.quote.payer == 'carrier' and o.quote.cost %}{% if o.quote.carrier or o.quote.note %} · {% endif %}оплата перевозчику{% endif %}</small>
+    </span>
+    <span class="dl-opt__cost">{% if o.quote.cost is None %}<em>уточним</em>{% elif o.quote.cost == 0 %}Бесплатно{% else %}{% if not o.quote.is_final %}≈ {% endif %}{{ o.quote.cost|rub }}{% endif %}</span>
+  </label>
+  {% endfor %}
+</div>

@@ -3,6 +3,7 @@
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block page_class %}purchase-page{% endblock %}
 {% block content %}
+{% if not in_account and order.status == 'new' %}{% include "includes/purchase_steps.html" with step=3 %}{% endif %}
 {% if in_account %}<nav class="breadcrumbs"><a href="{% url 'account' %}">Кабинет</a> / <a href="{% url 'account_orders' %}">Заказы</a></nav>{% endif %}
 <div class="row between">
   <h1>Заказ {{ order.number }}</h1>
