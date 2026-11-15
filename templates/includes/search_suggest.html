@@ -1,0 +1,48 @@
+{% load apex %}{# Подсказки под строкой поиска в шапке; подгружаются скриптом из storefront.js #}
+{% if products or cars or categories %}
+<div class="sg">
+  {% if products %}
+  <div class="sg-group">
+    <small class="sg-title">Товары</small>
+    {% for p in products %}
+    <a class="sg-item sg-prod" href="{{ p.get_absolute_url }}">
+      <span class="sg-prod__img">{% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="">{% endif %}{% endwith %}</span>
+      <span class="sg-prod__text">
+        <b>{{ p.name }}</b>
+        <small>{{ p.category.name }} · {{ p.sku }}{% if p.compat.status == 'confirmed' %} · <em class="is-ok">подходит</em>{% elif p.compat.status == 'universal' %} · <em class="is-ok">универсальный</em>{% elif p.compat.status == 'needs_check' %} · <em>проверим</em>{% elif p.compat.status == 'not_fit' %} · <em class="is-no">не подходит</em>{% endif %}</small>
+      </span>
+      {% with price=p.current_price %}<span class="sg-prod__price">{% if price %}{{ price|rub }}{% else %}по запросу{% endif %}</span>{% endwith %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if cars or categories %}
+  <div class="sg-group sg-group--side">
+    {% if cars %}
+    <small class="sg-title">Машины</small>
+    {% for b in cars %}
+    <a class="sg-item sg-chip" href="{% if b.vers|length == 1 %}{% url 'select_car' %}?ver={{ b.vers.0.pk }}&amp;to=parts{% else %}{% url 'car_picker' %}?brand={{ b.model.brand.slug }}&amp;model={{ b.model.pk }}{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l2-5h14l2 5v4.5h-2a2 2 0 01-4 0H9a2 2 0 01-4 0H3z"/><path d="M3 12.5h18"/></svg>
+      <span>{{ b.model.brand.name }} {{ b.model.name }} <b>{{ b.code }}</b>{% if b.parts %}<small>{{ b.parts }} {{ b.parts|plural:"деталь,детали,деталей" }}</small>{% endif %}</span>
+    </a>
+    {% endfor %}
+    {% endif %}
+    {% if categories %}
+    <small class="sg-title">Категории</small>
+    {% for c in categories %}
+    <a class="sg-item sg-chip" href="{{ c.get_absolute_url }}{% if selection %}?{{ selection.querystring }}{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+      <span>{{ c.name }}</span>
+    </a>
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+<a class="sg-item sg-all" href="{% url 'search' %}?q={{ q|urlencode }}">{% if total %}Все результаты: {{ total }} {{ total|plural:"товар,товара,товаров" }}{% else %}Искать «{{ q }}» в каталоге{% endif %} <span aria-hidden="true">→</span></a>
+{% else %}
+<div class="sg-empty">
+  <b>По запросу «{{ q }}» ничего нет</b>
+  <span>Поищите по артикулу или коду кузова — или <a class="sg-item" href="{% url 'lead_form' %}?kind=selection&amp;q={{ q|urlencode }}">оставьте заявку на подбор</a>.</span>
+</div>
+{% endif %}

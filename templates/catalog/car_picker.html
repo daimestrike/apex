@@ -7,11 +7,15 @@
 {% block head %}<link rel="stylesheet" href="{% static 'css/picker.css' %}?v=4">{% endblock %}
 {% block content %}
 <section class="cp-head" aria-labelledby="cp-title">
+  {% if to == 'garage' %}
+  <nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'account' %}">Личный кабинет</a><span aria-hidden="true">/</span><a href="{% url 'garage' %}">Мой гараж</a><span aria-hidden="true">/</span><span>Выбор кузова</span></nav>
+  {% else %}
   <nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Подбор по авто</span></nav>
+  {% endif %}
   <div class="cp-head__row">
     <div class="cp-head__text">
-      <h1 class="display-title" id="cp-title">Подбор по авто</h1>
-      <p class="cp-head__lead">Выберите марку, модель и кузов — покажем только те детали, которые подходят вашей машине.</p>
+      <h1 class="display-title" id="cp-title">{% if to == 'garage' %}Машина в гараж{% else %}Подбор по авто{% endif %}</h1>
+      <p class="cp-head__lead">{% if to == 'garage' %}Выберите марку, модель, кузов и рестайлинг — дальше добавите год, VIN и фото.{% else %}Выберите марку, модель и кузов — покажем только те детали, которые подходят вашей машине.{% endif %}</p>
     </div>
     <form class="cp-search" action="{% url 'car_picker' %}" method="get" role="search" data-cp-search>
       <label class="sr-only" for="cp-q">Поиск автомобиля</label>
@@ -22,17 +26,18 @@
     </form>
   </div>
 
-  {% if selection or garage_cars %}
+  {% if selection or garage_cars and to != 'garage' %}
   <div class="cp-mine">
     {% if selection %}
     <div class="cp-current">
       <span class="cp-current__pic">{% if selection.photo %}<img src="{{ selection.photo.url }}" alt="">{% elif selection.image %}<img src="{{ selection.image.url }}" alt="">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
       <span class="cp-current__text"><small>Сейчас выбрано</small><b>{{ selection.label }}</b></span>
-      <a class="btn" href="{% if to == 'bodykit' %}{% url 'bodykit' %}{% elif to == 'sale' %}{% url 'sale' %}{% else %}{% url 'parts' %}{% endif %}?{{ selection.querystring }}">Детали для неё</a>
+      {% if to == 'garage' %}{% if selection.is_exact %}<a class="btn" href="{% url 'select_car' %}?ver={{ selection.version.pk }}&amp;to=garage">Добавить в гараж</a>{% endif %}
+      {% else %}<a class="btn" href="{% if to == 'bodykit' %}{% url 'bodykit' %}{% elif to == 'sale' %}{% url 'sale' %}{% else %}{% url 'parts' %}{% endif %}?{{ selection.querystring }}">Детали для неё</a>{% endif %}
       <a class="cp-current__reset" href="{% url 'car_picker' %}?reset=1">Сбросить</a>
     </div>
     {% endif %}
-    {% if garage_cars %}
+    {% if garage_cars and to != 'garage' %}
     <div class="cp-garage"><span>Из гаража:</span>{% for car in garage_cars %}<a href="{% url 'garage_select' car.pk %}?to=parts">{{ car.name|default:car.version.body.model.name }} <small>{{ car.version.body.code }}</small></a>{% endfor %}</div>
     {% endif %}
   </div>

@@ -42,6 +42,45 @@
       });
     }
 
+    // Подсказки под строкой поиска: товары, машины, категории. Без JS форма просто ведёт на страницу поиска.
+    var sInput = searchPanel && searchPanel.querySelector('input[data-suggest-url]');
+    var sBox = searchPanel && searchPanel.querySelector('.suggest');
+    if (sInput && sBox && window.fetch) {
+      var sTimer = null, sCtrl = null, sLast = '';
+      var hideSuggest = function () { sBox.hidden = true; };
+      var runSuggest = function () {
+        var q = sInput.value.trim();
+        if (q.length < 2) { sLast = ''; sBox.innerHTML = ''; hideSuggest(); return; }
+        if (q === sLast) { sBox.hidden = !sBox.innerHTML; return; }
+        if (sCtrl) sCtrl.abort();
+        sCtrl = 'AbortController' in window ? new AbortController() : null;
+        fetch(sInput.dataset.suggestUrl + '?q=' + encodeURIComponent(q), { signal: sCtrl && sCtrl.signal, credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.text() : ''; })
+          .then(function (html) {
+            if (sInput.value.trim() !== q) return;
+            sLast = q;
+            sBox.innerHTML = html;
+            sBox.hidden = !html.trim();
+          })
+          .catch(function () {});
+      };
+      sInput.addEventListener('input', function () { clearTimeout(sTimer); sTimer = setTimeout(runSuggest, 220); });
+      sInput.addEventListener('focus', function () { if (sBox.innerHTML.trim() && sInput.value.trim() === sLast) sBox.hidden = false; });
+      // Стрелки ходят по подсказкам, Esc закрывает их.
+      searchPanel.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !sBox.hidden) { e.stopPropagation(); hideSuggest(); sInput.focus(); return; }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        var items = Array.from(sBox.querySelectorAll('a.sg-item'));
+        if (sBox.hidden || !items.length) return;
+        e.preventDefault();
+        var i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') (items[i + 1] || items[0]).focus();
+        else if (i <= 0) sInput.focus();
+        else items[i - 1].focus();
+      });
+      document.addEventListener('click', function (e) { if (!e.target.closest('.search-form')) hideSuggest(); });
+    }
+
     var scrolled = false;
     function onScroll() {
       var next = window.scrollY > 8;

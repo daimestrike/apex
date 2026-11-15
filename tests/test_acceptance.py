@@ -205,7 +205,7 @@ class CarDirectoryTests(Base):
         self.assertEqual((show.total, show.parts, show.bodykit), (2, 1, 1))
         self.assertEqual({p.sku for p in show.picks}, {"FITS", "KIT"})
         self.assertTrue(all(p.compat["status"] == "confirmed" for p in show.picks))
-        self.assertContains(resp, "garage__stage")
+        self.assertContains(resp, "g-hero")
         self.assertNotContains(resp, "Товар F10-ONLY")
         # Стрелки переключают на соседнюю машину, меню разделов фильтрует детали этой машины.
         self.assertEqual(resp.context["next_car"].version, self.f10_pre)

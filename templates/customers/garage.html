@@ -2,213 +2,257 @@
 {% block title %}Мой гараж — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block body_class %}garage-page{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/garage.css' %}?v=6">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/cart.css' %}?v=4"><link rel="stylesheet" href="{% static 'css/garage.css' %}?v=8">{% endblock %}
 {% block content %}
-<div class="garage" data-garage {% if selected %}data-car="{{ selected.pk }}"{% endif %}
-     {% if prev_car %}data-prev="{% url 'garage_select' prev_car.pk %}" data-next="{% url 'garage_select' next_car.pk %}"{% endif %}>
-  <header class="garage__head">
-    <h1><a href="{% url 'account' %}">Личный кабинет</a><span>/</span> Мой гараж</h1>
-    {% if cars %}
-    <details class="garage-switcher">
-      <summary>Мои автомобили <span>{{ cars|length }}</span> <span aria-hidden="true">⌄</span></summary>
-      <nav class="carpick" aria-label="Машины в гараже">
-        {% for car in cars %}
-        <a href="{% url 'garage_select' car.pk %}" class="carpick__item{% if car.pk == selected.pk %} active{% endif %}" {% if car.pk == selected.pk %}aria-current="true"{% endif %}>
-          <span class="carpick__img">{% if car.photo %}<img src="{{ car.photo.url }}" alt="">{% elif car.version.photo %}<img src="{{ car.version.photo.url }}" alt="">{% else %}{% include "includes/car_image.html" with version=car.version %}{% endif %}</span>
-          <span><span class="carpick__name">{{ car.version.body.model.name }} {{ car.version.body.code }}</span><span class="carpick__sub">{{ car.name|default:car.version.get_restyling_display }}</span></span>
-        </a>
-        {% endfor %}
-        <a href="{% url 'garage_add' %}" class="garage-switcher__add">+ Добавить автомобиль</a>
-      </nav>
-    </details>
-    {% endif %}
-  </header>
+<nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><a href="{% url 'account' %}">Личный кабинет</a><span aria-hidden="true">/</span><span>Мой гараж</span></nav>
+<header class="g-head">
+  <h1 class="display-title">Мой гараж</h1>
+  {% include "customers/_nav.html" with horizontal=True %}
+</header>
 
-  {% if selected %}
-  {% with v=selected.version %}
-  <div class="garage__grid">
-    <section class="garage__stage" aria-label="Выбранная машина">
-      <div class="garage__title">
-        <div class="garage__identity">
-          <p class="garage__label">{{ v.brand.name }} <span>/</span> Личный проект {{ position|stringformat:"02d" }}</p>
-          <h2>{{ v.body.model.name }} <span>{{ v.body.code }}</span></h2>
-        </div>
-        <div class="garage__intro">
-          <p>{% if selected.name %}{{ selected.name }}.{% else %}Ваш {{ v.brand.name }}.{% endif %}<br><span>Детали для следующей главы.</span></p>
-          <a class="garage-text-link" href="#tuning">Подобрать тюнинг <span aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-      <div class="garage__car">
-        <figure class="garage-photo">
-          {% if selected.photo %}<img src="{{ selected.photo.url }}" alt="{{ selected.title }}">
-          {% elif v.photo %}<img src="{{ v.photo.url }}" alt="{{ selected.title }}">
-          {% elif v.image %}<img class="garage-photo__render" src="{{ v.image.url }}" alt="{{ selected.title }}">
-          {% else %}{% include "includes/car_stage.html" with version=None %}{% endif %}
-          {% if not selected.photo and v.photo and v.photo_credit %}<figcaption>{% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit }}</a>{% else %}{{ v.photo_credit }}{% endif %}</figcaption>{% endif %}
-        </figure>
-      </div>
-      <div class="garage-specs">
-        <div><span class="garage__label">Версия</span><span>{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}</span></div>
-        <div><span class="garage__label">Год выпуска</span><span>{{ selected.year|default:"Не указан" }}</span></div>
-        <div><span class="garage__label">Пробег</span><span>{% if mileage %}{{ mileage|km }}{% else %}Не указан{% endif %}</span></div>
-        <a class="garage-text-link" href="{% url 'garage_edit' selected.pk %}">Об автомобиле <span aria-hidden="true">↗</span></a>
-      </div>
-      {% if not v.is_selectable %}<p class="warn-text small">Кузов в архиве справочника</p>{% endif %}
-    </section>
-
-
-  </div>
-  {% endwith %}
-
-  <nav class="garage__anchors" aria-label="Разделы автомобиля"><a href="#tuning">01 / Выбрать детали</a><a href="#build">02 / Ваш проект{% if project.qty %} ({{ project.qty }}){% endif %}</a><a href="#history">03 / История машины</a></nav>
-  <section class="garage__shop" id="tuning">
-    <p class="garage__label">01 / Индивидуальность в деталях</p>
-    <div class="section-title">
-      <div>
-        <h2>Новый характер.<br><em>Тот же {{ selected.version.brand.name }}.</em></h2>
-        <p class="muted">{{ showcase.total }} {{ showcase.total|plural:"деталь подходит,детали подходят,деталей подходят" }} · {{ showcase.in_stock }} в наличии{% if showcase.sale %} · {{ showcase.sale }} на распродаже{% endif %}</p>
-      </div>
-      {% if showcase.total %}<a class="link-more" href="{{ showcase.links.parts }}">Весь каталог для машины</a>{% endif %}
-    </div>
-    <nav class="filters-pills" aria-label="Разделы тюнинга">
-      <a href="?#tuning" class="{% if not tab %}active{% endif %}">Всё <small>{{ showcase.total }}</small></a>
-      {% for c, n, state in menu %}
-      <a href="?cat={{ c.slug }}#tuning" class="is-{{ state }}{% if tab == c.slug %} active{% endif %}">{% if state != 'free' %}<i aria-hidden="true"></i>{% endif %}{{ c.name }} <small>{{ n }}</small></a>
-      {% endfor %}
-      {% if showcase.sale %}<a href="?cat=sale#tuning" class="{% if tab == 'sale' %}active{% endif %}">Распродажа <small>{{ showcase.sale }}</small></a>{% endif %}
-    </nav>
-    {% if shelf %}
-    <div class="gparts">{% for p in shelf %}{% include "includes/garage_part.html" %}{% endfor %}</div>
-    {% if active_category %}<p class="center"><a class="link-more" href="{{ active_category.get_absolute_url }}?{{ selection.querystring }}">Все «{{ active_category.name }}» для этой машины в каталоге</a></p>{% endif %}
-    {% else %}
-    <div class="card empty">
-      <p>Пока нет позиций с подтверждённой совместимостью для этого кузова.</p>
-      <a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор у менеджера</a>
-    </div>
-    {% endif %}
-  </section>
-
-  <section class="garage__build" id="build">
-    <div class="garage__chapter"><span>02 / Ваш проект</span><h2>Ваш следующий шаг.</h2><p>Все выбранные детали, сроки и стоимость — в одном месте. Оформите заказ или обсудите сборку с менеджером.</p></div>
-    {% with v=selected.version %}
-    <div class="garage__side">
-      <section class="panel">
-        <div class="panel__head"><h3>Зоны тюнинга</h3><b class="big-num">{{ tune.pct }}<small>%</small></b></div>
-        {% if tune.of %}
-        <ul class="meters">
-          {% for g in groups %}{% if g.of %}
-          <li><span>{{ g.label }}</span><b>{{ g.done }} из {{ g.of }}</b><span class="meter"><span style="width: {{ g.pct }}%"></span></span></li>
-          {% endif %}{% endfor %}
-        </ul>
-        {% else %}<p class="muted small">Для этого кузова пока нет деталей по зонам — <a href="{% url 'lead_form' %}?kind=selection">запросите подбор</a>.</p>{% endif %}
-      </section>
-
-      <section class="panel" id="project">
-        <div class="panel__head"><h3>Проект {{ v.body.code }}</h3>{% if project.items %}<span class="count">{{ project.qty }}</span>{% endif %}</div>
-        {% if project.items %}
-        <ul class="bag">
-          {% for item in project.items %}
-          <li>
-            <span class="bag__img">{% with cover=item.product.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="">{% endif %}{% endwith %}</span>
-            <span class="bag__text"><a href="{{ item.product.get_absolute_url }}">{{ item.product.name }}</a>
-              <small>{% with price=item.product.current_price %}{% if price %}{{ price|rub }}{% else %}цена по запросу{% endif %}{% endwith %} · {% if item.product.sale_mode == 'on_order' %}под заказ{% else %}в наличии{% endif %}</small></span>
-            <form method="post" action="{% url 'project_toggle' selected.pk item.product_id %}">{% csrf_token %}
-              <input type="hidden" name="action" value="remove"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-              <button class="bag__remove" aria-label="Убрать «{{ item.product.name }}» из проекта">Убрать</button></form>
-          </li>
-          {% endfor %}
-        </ul>
-        {% for d in project.missing %}
-        <div class="note warn">
-          <span>Для «{{ d.product.name }}» обязательно нужна деталь «{{ d.depends_on.name }}»{% if d.reason %} — {{ d.reason }}{% endif %}.</span>
-          <form method="post" action="{% url 'project_toggle' selected.pk d.depends_on_id %}">{% csrf_token %}
-            <input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="pill small">Добавить</button></form>
-        </div>
-        {% endfor %}
-        {% for item in project.unavailable %}<div class="note">«{{ item.product.name }}» больше не продаётся для этой машины — в корзину не попадёт.</div>{% endfor %}
-        <dl class="summary">
-          <div><dt>Срок</dt><dd>{% if project.all_in_stock %}Всё в наличии{% elif project.eta_days %}до {{ project.eta_days }} дней{% else %}уточнит менеджер{% endif %}</dd></div>
-          <div class="total"><dt>Итого</dt><dd>{{ project.total|rub }}{% if not project.priced %} <small>+ позиции по запросу</small>{% endif %}</dd></div>
-        </dl>
-        <form method="post" action="{% url 'project_to_cart' selected.pk %}" data-once>{% csrf_token %}
-          <button class="btn block">Собрать в корзину</button></form>
-        <p class="muted small center">Скидки, доставка и проверка совместимости — при оформлении.</p>
-        {% if open_lead %}
-        <div class="handoff on">
-          <b>Проект у менеджера</b>
-          <span>Обращение #{{ open_lead.pk }} · {{ open_lead.get_status_display|lower }}{% if open_lead.assignee %} · ведёт {{ open_lead.assignee|staff_name }}{% endif %}</span>
-        </div>
-        {% endif %}
-        <details class="handoff"{% if send_form.errors %} open{% endif %}>
-          <summary>{% if open_lead %}Отправить изменения менеджеру{% else %}Обсудить проект с менеджером{% endif %}</summary>
-          <p class="muted small">Проверим совместимость и сроки, предложим установку. Ничего не списываем — это не заказ.</p>
-          <form method="post" action="{% url 'project_send' selected.pk %}" class="form compact" data-once>{% csrf_token %}
-            <label>Телефон для связи<input type="tel" name="phone" value="{{ send_form.phone.value|default:'' }}" required autocomplete="tel" placeholder="+7 900 000-00-00"></label>
-            <label>Комментарий<input name="comment" maxlength="500" placeholder="Сроки, бюджет, вопросы по деталям"></label>
-            <label class="check"><input type="checkbox" name="install"> Нужна установка</label>
-            <button class="btn secondary block">{% if open_lead %}Отправить изменения{% else %}Отправить проект{% endif %}</button>
-          </form>
-        </details>
-        {% else %}
-        <p class="muted small">Выберите детали в коллекции выше — здесь появятся состав, стоимость и сроки вашего проекта.</p>
-        <a class="btn secondary block" href="#tuning">Выбрать детали</a>
-        {% endif %}
-        {% if ordered %}
-        <details class="history">
-          <summary>Уже заказано: {{ ordered_qty }} · {{ ordered_total|rub }}</summary>
-          <ul>{% for item in ordered %}<li><a href="{% url 'account_order' item.order.number %}">{{ item.name }}</a><span>{{ item.order.get_status_display|lower }}</span></li>{% endfor %}</ul>
-        </details>
-        {% endif %}
-      </section>
-    </div>
-    {% endwith %}
-  </section>
-
-  <section class="garage__log" id="history">
-    <div class="section-title"><div><p class="garage__label">03 / Бортовой журнал</p><h2>История машины</h2>
-      <p class="muted">Заказы под {{ selected.version.body.code }} попадают сюда сами. Добавляйте установку, сервис и пробег — пригодится при подборе и продаже.</p></div></div>
-    <div class="log-grid">
-      {% if history %}
-      <ol class="timeline">
-        {% for row in history %}
-        <li class="timeline__item {{ row.kind }}">
-          <time datetime="{{ row.date|date:'Y-m-d' }}">{{ row.date|date:"j E Y" }}</time>
-          <div class="timeline__body">
-            <b>{% if row.url %}<a href="{{ row.url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</b>
-            {% if row.status %}<span class="tag">{{ row.status }}</span>{% endif %}
-            {% if row.sub %}<p>{{ row.sub }}</p>{% endif %}
-          </div>
-          {% if row.entry %}
-          <form method="post" action="{% url 'car_log_delete' selected.pk row.entry.pk %}">{% csrf_token %}
-            <button class="bag__remove" data-confirm="Удалить запись «{{ row.title }}»?" aria-label="Удалить запись «{{ row.title }}»">Удалить</button></form>
-          {% endif %}
-        </li>
-        {% endfor %}
-      </ol>
-      {% else %}
-      <div class="card empty"><p>Пока пусто. Первая запись — например, текущий пробег.</p></div>
-      {% endif %}
-      <form method="post" action="{% url 'car_log_add' selected.pk %}" class="panel form compact">{% csrf_token %}
-        <h3>Новая запись</h3>
-        <div class="row2">
-          <label>Дата<input type="date" name="date" value="{{ log_form.date.value|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" required></label>
-          <label>Пробег, км<input type="number" name="mileage" min="0" inputmode="numeric" placeholder="{{ mileage|default:'45000' }}"></label>
-        </div>
-        <label>Что сделано<input name="title" maxlength="120" required placeholder="Поставил выхлоп, прошёл ТО…"></label>
-        <label>Подробности<input name="note" maxlength="500" placeholder="Где ставили, что заметили"></label>
-        <button class="btn secondary block">Добавить в историю</button>
-      </form>
-    </div>
-  </section>
-  {% else %}
-  <section class="garage__empty">
-    {% include "includes/car_stage.html" with version=None %}
-    <h2>Поставьте машину в гараж</h2>
-    <p class="muted">Покажем детали, которые на неё встают, соберём проект тюнинга и сообщим о новинках именно для неё.</p>
-    <a class="btn" href="{% url 'garage_add' %}">Добавить машину</a>
-  </section>
-  {% endif %}
+{% if suggest %}
+<div class="g-suggest">
+  <span class="g-suggest__pic">{% if suggest.photo %}<img src="{{ suggest.photo.url }}" alt="">{% elif suggest.image %}<img src="{{ suggest.image.url }}" alt="">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+  <span class="g-suggest__text"><small>В подборе выбрана машина, которой нет в гараже</small><b>{{ suggest.label }}</b></span>
+  <a class="btn" href="{% url 'garage_add' %}?ver={{ suggest.version.pk }}">Добавить в гараж</a>
 </div>
-{% endblock %}
+{% endif %}
 
-{% block scripts %}<script src="{% static 'js/garage.js' %}?v=1" defer></script>{% endblock %}
+{% if cars %}
+<nav class="g-cars" aria-label="Машины в гараже">
+  {% for car in cars %}
+  <a href="{% url 'garage_select' car.pk %}" class="g-car{% if car.pk == selected.pk %} is-on{% endif %}"{% if car.pk == selected.pk %} aria-current="true"{% endif %}>
+    <span class="g-car__pic">{% if car.photo %}<img src="{{ car.photo.url }}" alt="">{% elif car.version.photo %}<img src="{{ car.version.photo.url }}" alt="">{% elif car.version.image %}<img src="{{ car.version.image.url }}" alt="">{% else %}{% include "includes/car_ghost.html" %}{% endif %}</span>
+    <span class="g-car__text"><b>{{ car.version.body.model.name }} <em>{{ car.version.body.code }}</em></b><small>{{ car.name|default:car.version.get_restyling_display }}{% if car.is_primary %} · основная{% endif %}</small></span>
+  </a>
+  {% endfor %}
+  <a href="{% url 'garage_add' %}" class="g-car g-car--add"><span class="g-car__plus" aria-hidden="true">+</span><span class="g-car__text"><b>Добавить машину</b><small>Через подбор по авто</small></span></a>
+</nav>
+{% endif %}
+
+{% if selected %}
+{% with v=selected.version %}
+<section class="g-hero" aria-label="Выбранная машина">
+  <figure class="g-hero__pic">
+    {% if selected.photo %}<img src="{{ selected.photo.url }}" alt="{{ selected.title }}">
+    {% elif v.photo %}<img src="{{ v.photo.url }}" alt="{{ selected.title }}">
+    {% elif v.image %}<img class="is-render" src="{{ v.image.url }}" alt="{{ selected.title }}">
+    {% else %}{% include "includes/car_stage.html" with version=None %}{% endif %}
+    {% if not selected.photo and v.photo and v.photo_credit %}<figcaption>{% if v.photo_url %}<a href="{{ v.photo_url }}" target="_blank" rel="noopener">{{ v.photo_credit }}</a>{% else %}{{ v.photo_credit }}{% endif %}</figcaption>{% endif %}
+  </figure>
+  <div class="g-hero__info">
+    <small class="g-hero__kicker">{{ v.brand.name }} · проект {{ position|stringformat:"02d" }}{% if selected.is_primary %} · основная{% endif %}</small>
+    <h2>{{ v.body.model.name }} <em>{{ v.body.code }}</em></h2>
+    {% if selected.name %}<p class="g-hero__name">«{{ selected.name }}»</p>{% endif %}
+    <dl class="g-specs">
+      <div><dt>Версия</dt><dd>{{ v.get_restyling_display }}{% if v.years %} · {{ v.years }}{% endif %}</dd></div>
+      <div><dt>Год выпуска</dt><dd>{{ selected.year|default:"не указан" }}</dd></div>
+      <div><dt>Пробег</dt><dd>{% if mileage %}{{ mileage|km }}{% else %}не указан{% endif %}</dd></div>
+      <div><dt>VIN</dt><dd>{{ selected.vin|default:"не указан" }}</dd></div>
+    </dl>
+    {% if not v.is_selectable %}<p class="cart-note is-warn">Кузов убран из справочника — детали для него больше не подбираются.</p>{% endif %}
+    {% if tune.of %}
+    <div class="g-tune">
+      <div class="g-tune__head"><span>Прокачка по зонам</span><b>{{ tune.pct }}%</b></div>
+      <ul>{% for g in groups %}{% if g.of %}<li><span>{{ g.label }}</span><i style="--p: {{ g.pct }}%"></i><small>{{ g.done }}/{{ g.of }}</small></li>{% endif %}{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="g-hero__actions">
+      {% if is_active %}<a class="btn" href="{{ showcase.links.parts }}">Детали для машины</a>
+      {% else %}<a class="btn" href="{% url 'garage_select' selected.pk %}?to=parts">Детали для машины</a>{% endif %}
+      <a class="btn secondary" href="{% url 'garage_edit' selected.pk %}">Изменить</a>
+    </div>
+    <p class="g-hero__hint">{% if is_active %}Эта машина выбрана в каталоге — цены и совместимость показываются для неё.{% else %}В каталоге сейчас выбрана другая машина. «Детали для машины» переключит каталог на эту.{% endif %}</p>
+  </div>
+</section>
+{% endwith %}
+
+<nav class="g-anchors" aria-label="Разделы"><a href="#tuning"><span class="co-num">1</span>Детали</a><a href="#build"><span class="co-num">2</span>Проект{% if project.qty %} <small>{{ project.qty }}</small>{% endif %}</a><a href="#history"><span class="co-num">3</span>История</a></nav>
+
+<section class="g-sec" id="tuning" aria-labelledby="g-tuning">
+  <div class="g-sec__head">
+    <h2 id="g-tuning"><span class="co-num">1</span>Детали для {{ selected.version.body.code }}</h2>
+    <p>{{ showcase.total }} {{ showcase.total|plural:"деталь подходит,детали подходят,деталей подходят" }} · {{ showcase.in_stock }} в наличии{% if showcase.sale %} · {{ showcase.sale }} на распродаже{% endif %}</p>
+    {% if showcase.total %}<a class="g-sec__more" href="{% url 'garage_select' selected.pk %}?to=parts">Весь каталог для машины →</a>{% endif %}
+  </div>
+  <nav class="collection-categories" aria-label="Разделы тюнинга">
+    <a href="?#tuning" {% if not tab %}aria-current="true"{% endif %}>Все детали <small>{{ showcase.total }}</small></a>
+    {% for c, n, state in menu %}
+    <a href="?cat={{ c.slug }}#tuning" class="is-{{ state }}" {% if tab == c.slug %}aria-current="true"{% endif %}>{% if state != 'free' %}<i aria-hidden="true" title="{% if state == 'installed' %}Уже заказано{% else %}Есть в проекте{% endif %}"></i>{% endif %}{{ c.name }} <small>{{ n }}</small></a>
+    {% endfor %}
+    {% if showcase.sale %}<a href="?cat=sale#tuning" {% if tab == 'sale' %}aria-current="true"{% endif %}>Распродажа <small>{{ showcase.sale }}</small></a>{% endif %}
+  </nav>
+  {% if shelf %}
+  <div class="gparts">{% for p in shelf %}{% include "includes/garage_part.html" %}{% endfor %}</div>
+  {% if active_category %}<p class="g-sec__foot"><a class="g-sec__more" href="{{ active_category.get_absolute_url }}?{{ selection.querystring }}">Все «{{ active_category.name }}» для этой машины в каталоге →</a></p>{% endif %}
+  {% else %}
+  <div class="cart-empty g-empty">
+    <h2>Деталей пока нет</h2>
+    <p>Для этого кузова ещё нет позиций с подтверждённой совместимостью. Подберём вручную.</p>
+    <div class="cart-empty__actions"><a class="btn" href="{% url 'lead_form' %}?kind=selection">Запросить подбор</a></div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="g-sec" id="build" aria-labelledby="g-build">
+  <div class="g-sec__head">
+    <h2 id="g-build"><span class="co-num">2</span>Проект {{ selected.version.body.code }}</h2>
+    <p>Соберите детали под машину и перенесите в корзину целиком — цены и доставка считаются так же, как в корзине.</p>
+  </div>
+  {% if project.lines or project.unavailable %}
+  <div class="cart">
+    <div class="cart-lines">
+      {% for line in project.lines %}
+      {% with p=line.product item=line.item %}
+      <article class="cart-line">
+        <a class="cart-line__img" href="{{ p.get_absolute_url }}" tabindex="-1" aria-hidden="true">{% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="" loading="lazy">{% else %}{% include "includes/car_ghost.html" %}{% endif %}{% endwith %}</a>
+        <div class="cart-line__main">
+          <small class="cart-line__meta">Арт. {{ p.sku }} · {% if p.sale_mode == 'on_order' %}<span class="is-order">под заказ{% if p.lead_time %}, {{ p.lead_time }}{% endif %}</span>{% else %}<span class="is-stock">в наличии</span>{% endif %}</small>
+          <a class="cart-line__name" href="{{ p.get_absolute_url }}">{{ p.name }}</a>
+          {% if line.compat %}<span class="cart-fit is-{{ line.compat.status }}"><span>{{ selected.version.body.model }} {{ selected.version.short_name }}</span><b>{% if line.compat.status == 'confirmed' %}подходит{% elif line.compat.status == 'universal' %}универсальный{% else %}проверит менеджер{% endif %}</b></span>{% endif %}
+          {% with req=p.requirement_list %}{% if req %}<p class="cart-note is-warn">Нужно: {{ req|join:", " }}</p>{% endif %}{% endwith %}
+        </div>
+        <form method="post" action="{% url 'project_toggle' selected.pk p.pk %}" class="cart-qty">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}#build">
+          <div class="stepper">
+            <button name="action" value="dec" aria-label="Меньше"{% if item.qty <= 1 %} disabled{% endif %}>−</button>
+            <span class="stepper__val" aria-label="Количество">{{ item.qty }}</span>
+            <button name="action" value="inc" aria-label="Больше"{% if item.qty >= line.max_qty %} disabled title="Больше нет в наличии"{% endif %}>+</button>
+          </div>
+          <button class="cart-qty__remove" name="action" value="remove" aria-label="Убрать «{{ p.name }}» из проекта">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 12.2A1.5 1.5 0 009 20.5h6a1.5 1.5 0 001.5-1.3l1-12.2M9.5 7V4.5h5V7"/></svg>
+            <span>Убрать</span>
+          </button>
+        </form>
+        <div class="cart-line__price">
+          {% if line.total is not None %}<b>{{ line.total|rub }}</b>{% if line.old_total %}<s>{{ line.old_total|rub }}</s>{% endif %}
+          {% if item.qty > 1 %}<small>{{ line.priced.unit_price|rub }} × {{ item.qty }}</small>{% endif %}
+          {% if line.priced.discount_percent %}<small class="is-disc">−{{ line.priced.discount_percent|floatformat:"-2" }}% накопительная</small>{% endif %}
+          {% else %}<b class="is-request">По запросу</b>{% endif %}
+        </div>
+      </article>
+      {% endwith %}
+      {% endfor %}
+      {% for d in project.missing %}
+      <div class="g-need">
+        <span>Для «{{ d.product.name }}» обязательно нужна «{{ d.depends_on.name }}»{% if d.reason %} — {{ d.reason }}{% endif %}.</span>
+        <form method="post" action="{% url 'project_toggle' selected.pk d.depends_on_id %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}#build"><button class="btn small">Добавить в проект</button></form>
+      </div>
+      {% endfor %}
+      {% for item in project.unavailable %}<p class="cart-note is-bad g-gone">«{{ item.product.name }}» больше не продаётся для этой машины — в корзину не попадёт.</p>{% endfor %}
+    </div>
+
+    <aside class="cart-sum">
+      <h2>Итого <small>{{ project.qty }} {{ project.qty|plural:"позиция,позиции,позиций" }}</small></h2>
+      <form method="post" action="{% url 'city' %}" class="cart-city">{% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'garage' %}#build">
+        <label for="g-city">Город получения</label>
+        <select id="g-city" name="city" data-autosubmit>
+          {% if not city %}<option value="">Выберите город</option>{% endif %}
+          {% for c in cities %}<option value="{{ c.pk }}"{% if c.pk == city.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </form>
+      {% if options %}
+      <form method="get" action="{% url 'garage' %}#build" class="cart-method">
+        {% if tab %}<input type="hidden" name="cat" value="{{ tab }}">{% endif %}
+        {% include "includes/delivery_options.html" with name="method" attr="data-autosubmit" %}
+      </form>
+      {% elif city %}<p class="cart-hint">Доставку в {{ city.name }} рассчитает менеджер.</p>
+      {% else %}<p class="cart-hint">Выберите город — покажем способы получения и стоимость доставки.</p>{% endif %}
+      <table class="totals">
+        <tr><td>Товары</td><td>{{ project.subtotal|rub }}</td></tr>
+        {% if project.discount %}<tr><td>Скидка</td><td>−{{ project.discount|rub }}</td></tr>{% endif %}
+        <tr><td>Доставка</td><td>{% if not quote %}—{% elif quote.cost is None %}Рассчитает менеджер{% elif quote.cost == 0 %}Бесплатно{% else %}{% if not quote.is_final %}≈ {% endif %}{{ quote.cost|rub }}{% endif %}</td></tr>
+        <tr><td>Срок</td><td>{% if project.all_in_stock %}всё в наличии{% elif project.eta_days %}до {{ project.eta_days }} дней{% else %}уточнит менеджер{% endif %}</td></tr>
+        <tr class="grand"><td>Предварительно</td><td>{{ project_full|rub }}</td></tr>
+      </table>
+      {% if not project.priced %}<p class="cart-hint">Позиции «по запросу» в сумму не входят и в корзину не попадут — их рассчитает менеджер.</p>{% endif %}
+      {% if project.lines %}
+      <form method="post" action="{% url 'project_to_cart' selected.pk %}" data-once>{% csrf_token %}
+        <button class="btn block cart-sum__go">Перенести в корзину</button></form>
+      {% endif %}
+      {% if open_lead %}
+      <div class="handoff on">
+        <b>Проект у менеджера</b>
+        <span>Обращение #{{ open_lead.pk }} · {{ open_lead.get_status_display|lower }}{% if open_lead.assignee %} · ведёт {{ open_lead.assignee|staff_name }}{% endif %}</span>
+      </div>
+      {% endif %}
+      <details class="handoff g-send"{% if send_form.errors %} open{% endif %}>
+        <summary>{% if open_lead %}Отправить изменения менеджеру{% else %}Обсудить проект с менеджером{% endif %}</summary>
+        <p class="cart-hint">Проверим совместимость и сроки, предложим установку. Это не заказ — ничего не списываем.</p>
+        <form method="post" action="{% url 'project_send' selected.pk %}" class="form compact" data-once>{% csrf_token %}
+          <label>Телефон для связи<input type="tel" name="phone" value="{{ send_form.phone.value|default:'' }}" required autocomplete="tel" placeholder="+7 900 000-00-00"></label>
+          <label>Комментарий<input name="comment" maxlength="500" placeholder="Сроки, бюджет, вопросы по деталям"></label>
+          <label class="check"><input type="checkbox" name="install"> Нужна установка</label>
+          <button class="btn secondary block">{% if open_lead %}Отправить изменения{% else %}Отправить проект{% endif %}</button>
+        </form>
+      </details>
+      <ul class="cart-trust">
+        <li>Цены — те же, что в корзине: с распродажей и вашей скидкой</li>
+        <li>Совместимость с этой машиной менеджер проверит до оплаты</li>
+      </ul>
+      {% if ordered %}
+      <details class="history">
+        <summary>Уже заказано: {{ ordered_qty }} · {{ ordered_total|rub }}</summary>
+        <ul>{% for item in ordered %}<li><a href="{% url 'account_order' item.order.number %}">{{ item.name }}</a><span>{{ item.order.get_status_display|lower }}</span></li>{% endfor %}</ul>
+      </details>
+      {% endif %}
+    </aside>
+  </div>
+  {% else %}
+  <div class="cart-empty g-empty">
+    <h2>Проект пока пустой</h2>
+    <p>Добавляйте детали кнопкой «В проект» — здесь соберутся состав, стоимость, доставка и сроки.</p>
+    <div class="cart-empty__actions"><a class="btn" href="#tuning">Выбрать детали</a>{% if ordered %}<span class="cart-hint">Уже заказано: {{ ordered_qty }} · {{ ordered_total|rub }}</span>{% endif %}</div>
+  </div>
+  {% endif %}
+</section>
+
+<section class="g-sec" id="history" aria-labelledby="g-history">
+  <div class="g-sec__head">
+    <h2 id="g-history"><span class="co-num">3</span>История машины</h2>
+    <p>Заказы под {{ selected.version.body.code }} попадают сюда сами. Добавляйте установку, сервис и пробег — пригодится при подборе и продаже.</p>
+  </div>
+  <div class="log-grid">
+    {% if history %}
+    <ol class="timeline g-timeline">
+      {% for row in history %}
+      <li class="timeline__item {{ row.kind }}">
+        <time datetime="{{ row.date|date:'Y-m-d' }}">{{ row.date|date:"j E Y" }}</time>
+        <div class="timeline__body">
+          <b>{% if row.url %}<a href="{{ row.url }}">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</b>
+          {% if row.status %}<span class="tag">{{ row.status }}</span>{% endif %}
+          {% if row.sub %}<p>{{ row.sub }}</p>{% endif %}
+        </div>
+        {% if row.entry %}
+        <form method="post" action="{% url 'car_log_delete' selected.pk row.entry.pk %}">{% csrf_token %}
+          <button class="cart-qty__remove" data-confirm="Удалить запись «{{ row.title }}»?" aria-label="Удалить запись «{{ row.title }}»">Удалить</button></form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="cart-empty g-empty"><p>Пока пусто. Первая запись — например, текущий пробег.</p></div>
+    {% endif %}
+    <form method="post" action="{% url 'car_log_add' selected.pk %}" class="g-log form compact">{% csrf_token %}
+      <h3>Новая запись</h3>
+      <div class="row2">
+        <label>Дата<input type="date" name="date" value="{{ log_form.date.value|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" required></label>
+        <label>Пробег, км<input type="number" name="mileage" min="0" inputmode="numeric" placeholder="{{ mileage|default:'45000' }}"></label>
+      </div>
+      <label>Что сделано<input name="title" maxlength="120" required placeholder="Поставил выхлоп, прошёл ТО…"></label>
+      <label>Подробности<input name="note" maxlength="500" placeholder="Где ставили, что заметили"></label>
+      <button class="btn secondary block">Добавить в историю</button>
+    </form>
+  </div>
+</section>
+{% else %}
+<section class="cart-empty g-start">
+  <span class="cart-empty__ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5l2-5h14l2 5v4.5h-2a2 2 0 01-4 0H9a2 2 0 01-4 0H3z"/><path d="M3 12.5h18"/></svg></span>
+  <h2>Поставьте машину в гараж</h2>
+  <p>Покажем детали, которые на неё встают, соберём проект тюнинга и сообщим о новинках именно для неё.</p>
+  <div class="cart-empty__actions"><a class="btn" href="{% url 'garage_add' %}">Добавить машину</a></div>
+</section>
+{% endif %}
+{% endblock %}

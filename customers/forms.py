@@ -78,6 +78,7 @@ class GarageCarForm(forms.ModelForm):
         widgets = {"version": forms.HiddenInput}
 
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
         qs = selectable_versions()
         if self.instance.pk:
