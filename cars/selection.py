@@ -40,10 +40,13 @@ class CarSelection:
         return self.version.photo if self.version and self.version.photo else None
 
     def version_ids(self):
-        """Все версии кузова, попадающие под выбор (для частичного выбора — вся ветка)."""
+        """Все версии кузова, попадающие под выбор (для частичного выбора — вся ветка).
+
+        Точная версия (в т.ч. архивная машина из гаража) учитывается как есть; при неполном
+        выборе в каталоге берутся только опубликованные ветки — скрытые id из URL не расширяют фильтр."""
         if self.version:
             return [self.version.pk]
-        qs = BodyVersion.objects.all()
+        qs = selectable_versions()
         if self.body:
             qs = qs.filter(body=self.body)
         elif self.model:

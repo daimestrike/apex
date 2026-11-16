@@ -100,6 +100,19 @@ class PaymentModeTests(Base):
 
 
 class PublicSelectionTests(Base):
+    def test_partial_selection_does_not_match_hidden_versions_in_catalog(self):
+        from cars.selection import CarSelection
+        from catalog.services import filter_by_car, storefront_products
+
+        self.g30_rest.status = Visibility.HIDDEN
+        self.g30_rest.save()
+        exclusive = self.product("REST-ONLY", versions=[self.g30_rest])
+        broad = CarSelection(self.brand)
+        self.assertNotIn(self.g30_rest.pk, broad.version_ids())
+        self.assertFalse(filter_by_car(storefront_products(), broad).filter(pk=exclusive.pk).exists())
+        exact = CarSelection(self.brand, self.model, self.g30, self.g30_rest)
+        self.assertTrue(filter_by_car(storefront_products(), exact).filter(pk=exclusive.pk).exists())
+
     def test_hidden_branch_is_not_selectable_from_url_but_garage_car_still_restores(self):
         self.g30_rest.status = Visibility.HIDDEN
         self.g30_rest.save()

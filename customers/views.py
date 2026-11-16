@@ -351,6 +351,8 @@ def project_send(request, pk):
     form = ProjectSendForm(request.POST)
     if not car.project.exists():
         messages.error(request, "В проекте пока нет деталей — добавьте хотя бы одну.")
+    elif not garage_service.car_has_active_project(car):
+        messages.error(request, "В проекте нет актуальных деталей — удалите снятые с продажи или добавьте новые.")
     elif not form.is_valid():
         messages.error(request, "Проверьте телефон: " + " ".join(form.errors.get("phone", ["нужен для связи"])))
     elif rate_limited(request, "project", limit=5, window=3600):
