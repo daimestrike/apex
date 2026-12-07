@@ -20,6 +20,7 @@ class Customer(models.Model):
     notify_new = models.BooleanField("Новые совместимые товары", default=True)
     notify_stock = models.BooleanField("Поступление в наличие", default=True)
     notify_sale = models.BooleanField("Попадание в распродажу", default=True)
+    avatar = models.ImageField("Аватар", upload_to="avatars/", blank=True)
     merged_into = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="merged")
     created = models.DateTimeField(auto_now_add=True)
 
@@ -66,10 +67,21 @@ class GarageCar(models.Model):
     photo = models.ImageField("Своё фото", upload_to="garage/", blank=True)
     is_primary = models.BooleanField("Основная", default=False)
     notify = models.BooleanField("Уведомления по этой машине", default=True)
+    # Ссылка «Моя машина» (QR на карточке в приложении): открывает публичную страницу без данных владельца.
+    share_token = models.CharField("Токен публичной ссылки", max_length=32, null=True, blank=True,
+                                   unique=True, editable=False)
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-is_primary", "id"]
+
+    def ensure_share_token(self) -> str:
+        """Выдаёт токен публичной ссылки, создавая его при первом обращении."""
+        if not self.share_token:
+            import secrets
+            self.share_token = secrets.token_urlsafe(12)
+            type(self).objects.filter(pk=self.pk).update(share_token=self.share_token)
+        return self.share_token
 
     def __str__(self):
         return self.title

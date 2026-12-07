@@ -16,7 +16,7 @@
   <div class="stack">
     <div class="gallery" data-gallery>
       {% with images=product.images.all %}
-      <div class="main">{% if product.cover %}<img src="{{ product.cover.image.url }}" alt="{{ product.cover.alt|default:product.name }}">{% endif %}</div>
+      <div class="main">{% if product.cover %}<img src="{{ product.cover.image.url }}" alt="{{ product.cover.alt|default:product.name }}">{% else %}<span class="no-photo">Фото скоро появится</span>{% endif %}</div>
       {% if images|length > 1 %}<div class="thumbs">
         {% for img in images %}<button type="button" class="{% if forloop.first %}active{% endif %}" data-src="{{ img.image.url }}" data-alt="{{ img.alt }}"><img src="{{ img.image.url }}" alt="{{ img.alt|default:product.name }}"></button>{% endfor %}
       </div>{% endif %}
@@ -55,7 +55,7 @@
         <tr><th>SKU</th><td>{{ product.sku }}</td></tr>
         {% if product.supplier_article %}<tr><th>Артикул производителя</th><td>{{ product.supplier_article }}</td></tr>{% endif %}
         {% if product.manufacturer %}<tr><th>Производитель</th><td>{{ product.manufacturer }}{% if product.manufacturer.country %}, {{ product.manufacturer.country }}{% endif %}</td></tr>{% endif %}
-        <tr><th>Продаётся</th><td>{{ product.get_unit_display }}</td></tr>
+        {% if product.unit != "piece" %}<tr><th>Продаётся</th><td>{{ product.get_unit_display }}</td></tr>{% endif %}
         {% if product.material %}<tr><th>Материал</th><td>{{ product.material }}</td></tr>{% endif %}
         {% if product.finish %}<tr><th>Отделка</th><td>{{ product.finish }}</td></tr>{% endif %}
         {% if product.pack_weight_g %}<tr><th>Упаковка</th><td>{{ product.pack_places }} {{ product.pack_places|plural:"место,места,мест" }}, {% widthratio product.pack_weight_g 1000 1 %} кг{% if product.pack_length_cm %}, {{ product.pack_length_cm }}×{{ product.pack_width_cm|default:'?' }}×{{ product.pack_height_cm|default:'?' }} см{% endif %}</td></tr>{% endif %}
@@ -67,9 +67,9 @@
     <div class="card">
       <p class="page-kicker">{{ product.category.name }} / APEX Selection</p>
       <h1>{{ product.name }}</h1>
-      <div class="row small muted" style="margin-bottom:12px"><span>SKU {{ product.sku }}</span><span>·</span><span>{{ product.get_unit_display }}</span></div>
+      <div class="row small muted" style="margin-bottom:12px"><span>SKU {{ product.sku }}</span>{% if product.unit != "piece" %}<span>·</span><span>{{ product.get_unit_display }}</span>{% endif %}</div>
       <div class="row" style="margin-bottom:8px">
-        {% if product.sale_mode == 'in_stock' %}<span class="tag ok">В наличии{% if product.available_qty < 5 %}: {{ product.available_qty }} {{ product.get_unit_display }}{% endif %}</span>
+        {% if product.sale_mode == 'in_stock' %}<span class="tag ok">В наличии{% if product.available_qty < 5 %}: {{ product.available_qty }} {% if product.unit == "piece" %}шт.{% elif product.unit == "pair" %}{{ product.available_qty|plural:"пара,пары,пар" }}{% else %}{{ product.available_qty|plural:"комплект,комплекта,комплектов" }}{% endif %}{% endif %}</span>
         {% else %}<span class="tag dark">Под заказ</span>{% if product.lead_time %}<span class="small">ориентир {{ product.lead_time }}</span>{% endif %}{% endif %}
         {% if sale %}<span class="tag accent">Распродажа{% if sale.ends_at %} до {{ sale.ends_at|date:"d.m" }}{% endif %}</span>{% endif %}
       </div>
@@ -119,7 +119,7 @@
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
         {% if garage_car.has_product %}<input type="hidden" name="action" value="remove">
         <button class="btn secondary block on">✓ В проекте {{ garage_car.version.body.code }}</button>
-        <span class="small muted">Весь проект — в <a href="{% url 'garage' %}#project">гараже</a></span>
+        <span class="small muted">Весь проект — в <a href="{% url 'garage' %}#build">гараже</a></span>
         {% else %}<button class="btn secondary block">Добавить в проект {{ garage_car.version.body.code }}</button>{% endif %}
       </form>
       {% elif compat.status != 'confirmed' and compat.status != 'universal' %}

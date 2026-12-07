@@ -2,6 +2,7 @@ from django import forms
 from django.conf import settings
 
 from cars.models import BodyVersion
+from core.consent import consent_field
 from core.models import City
 from core.services import validate_image
 from crm.models import Lead, PartnerApplication
@@ -41,10 +42,11 @@ class LeadForm(forms.Form):
                            help_text="Что хотите изменить или какую деталь ищете")
     desired_date = forms.CharField(label="Пожелания по дате установки", required=False, max_length=100,
                                    widget=forms.TextInput(attrs={"placeholder": "Например: в выходные, в конце месяца"}))
-    sku = forms.CharField(required=False, widget=forms.HiddenInput)
-    source_url = forms.CharField(required=False, widget=forms.HiddenInput)
+    sku = forms.CharField(required=False, max_length=64, widget=forms.HiddenInput)
+    source_url = forms.CharField(required=False, max_length=500, widget=forms.HiddenInput)
     photos = MultipleFileField(label="Фото (необязательно)", required=False, widget=MultiFileInput(attrs={"accept": "image/*"}))
     website = forms.CharField(required=False, widget=forms.HiddenInput)  # ловушка для ботов
+    pd_consent = consent_field()
 
     def __init__(self, *args, files_list=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -69,6 +71,7 @@ class LeadForm(forms.Form):
 class PartnerForm(forms.ModelForm):
     phone = PhoneField(label="Телефон")
     website = forms.CharField(required=False, widget=forms.HiddenInput)
+    pd_consent = consent_field()
 
     class Meta:
         model = PartnerApplication

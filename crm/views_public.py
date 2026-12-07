@@ -5,7 +5,9 @@ from cars import selection as car_selection
 from cars.models import selectable_versions
 from catalog.models import Compatibility, Product
 from catalog.services import COMPAT_LABELS, compat_for
+from core.consent import record_consent
 from core.services import current_city, queue_email, rate_limited, track
+from crm import telegram
 from crm.forms_public import LeadForm, PartnerForm
 from crm.models import Lead, LeadPhoto
 from customers.services import get_customer
@@ -67,8 +69,10 @@ def lead_form(request):
             source_url=data.get("source_url", ""), utm_source=attribution.get("utm_source", ""),
             utm_campaign=attribution.get("utm_campaign", ""), landing_url=attribution.get("landing_url", ""),
         )
+        record_consent(request, lead, "lead")
         for f in files:
             LeadPhoto.objects.create(lead=lead, image=f)
+        telegram.notify_lead(lead)
         track(request, "lead_created", sku=lead.sku, lead_id=lead.pk, kind=lead.kind)
         queue_email(lead.email, f"Заявка #{lead.pk} принята", "Мы получили вашу заявку и скоро свяжемся.",
                     related=f"lead:{lead.pk}")
@@ -103,6 +107,8 @@ def partners(request):
         app = form.save(commit=False)
         app.customer = get_customer(request)
         app.save()
+        record_consent(request, app, "partner")
+        telegram.notify_partner(app)
         queue_email(app.email, "Заявка на сотрудничество принята",
                     "Спасибо! Менеджер рассмотрит заявку и свяжется с вами.", related=f"partner:{app.pk}")
         track(request, "partner_application")

@@ -32,10 +32,14 @@ urlpatterns = [
     path("podbor/", crm_public.lead_form, name="lead_form"),
     path("delivery/", core_views.delivery, name="delivery"),
     path("returns/", core_views.returns, name="returns"),
+    path("privacy/", core_views.privacy, name="privacy"),
+    path("consent/", core_views.pd_consent, name="pd_consent"),
     path("city/", core_views.city_select, name="city"),
     path("city/resolve/", core_views.city_resolve, name="city_resolve"),
     path("api/cars/", cars_views.api_options, name="api_cars"),
     path("api/cars/version/<int:pk>/", cars_views.api_version, name="api_car_version"),
+    # Мобильный REST API v1 (iOS-приложение APEX)
+    path("api/v1/", include("api.urls")),
     # корзина, заказ, оплата
     path("cart/", order_views.cart_view, name="cart"),
     path("cart/add/<int:product_id>/", order_views.cart_add, name="cart_add"),

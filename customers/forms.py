@@ -1,9 +1,11 @@
 from django import forms
+from django.db.models import Q
 from django.utils import timezone
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm
 
 from cars.models import BodyVersion, selectable_versions
+from core.consent import consent_field
 from core.models import City
 from customers.models import Address, CarLogEntry, Customer, GarageCar
 from orders.forms import PhoneField
@@ -26,10 +28,11 @@ class RegisterForm(forms.Form):
                                   empty_label="Выберу позже")
     password1 = forms.CharField(label="Пароль", widget=forms.PasswordInput, help_text="Не короче 8 символов")
     password2 = forms.CharField(label="Пароль ещё раз", widget=forms.PasswordInput)
+    pd_consent = consent_field()
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
-        if get_user_model().objects.filter(username__iexact=email).exists():
+        if get_user_model().objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
             raise forms.ValidationError("Аккаунт с этим email уже есть — войдите или восстановите пароль")
         return email
 
@@ -83,7 +86,7 @@ class GarageCarForm(forms.ModelForm):
         qs = selectable_versions()
         if self.instance.pk:
             # Архивная версия остаётся у старой машины, но новую на неё не создать.
-            qs = BodyVersion.objects.filter(pk__in=list(qs.values_list("pk", flat=True)) + [self.instance.version_id])
+            qs = BodyVersion.objects.filter(pk__in=[*list(qs.values_list("pk", flat=True)), self.instance.version_id])
         self.fields["version"].queryset = qs
         self.fields["version"].error_messages["required"] = "Выберите марку, модель, кузов и рестайлинг"
 

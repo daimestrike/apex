@@ -3,7 +3,7 @@ from collections import OrderedDict
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Count, Min, OuterRef, Q, Subquery
+from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,11 +12,12 @@ from django.utils.http import url_has_allowed_host_and_scheme
 
 from cars import selection as car_selection
 from cars.models import Restyling, selectable_versions
-from catalog.models import Category, Compatibility, Product, ProductDependency, Publication, SaleEntry, SaleMode, Section
+from catalog.models import (
+    Category, Compatibility, Product, ProductDependency, ProductImage, Publication, SaleEntry, SaleMode, Section,
+)
 from catalog.services import (
     COMPAT_LABELS, active_sale_q, car_picker_page, car_showcase, compat_for, filter_by_car, landing_showcase, normalize_query,
-    popular_models, search,
-    storefront_products,
+    popular_models, search, storefront_products, with_current_price,
 )
 from core.services import available_methods, current_city, quote_delivery, rub_to_kop, track
 from customers.services import get_customer, loyalty_state
@@ -25,10 +26,11 @@ from orders.cart import price_product
 PAGE_SIZE = 24
 SORTS = OrderedDict([
     ("new", ("Новинки", ["-published_at", "-id"])),
-    ("price", ("Сначала дешевле", ["price", "id"])),
-    ("-price", ("Сначала дороже", ["-price", "id"])),
+    ("price", ("Сначала дешевле", ["effective_price", "id"])),
+    ("-price", ("Сначала дороже", ["-effective_price", "id"])),
     ("name", ("По названию", ["name"])),
 ])
+PRICE_SORTS = ("price", "-price")
 FILTER_PARAMS = ("q", "cat", "mode", "pmin", "pmax", "material", "sort", "page")
 
 
@@ -36,7 +38,7 @@ FILTER_PARAMS = ("q", "cat", "mode", "pmin", "pmax", "material", "sort", "page")
 # Координаты — в пикселях исходного кадра 852×543: рамка подписи и точка начала текста (x, центр строки по y).
 HERO_FRAME = (852, 543)
 HERO_PARTS = [
-    ("kapoty", ("Капот",), (41, 88, 162, 122), (98, 101.5)),
+    ("kapoty", ("Капот",), (41, 88, 162, 122), (105, 105.0)),
     ("reshetki", ("Решетка", "радиатора"), (56, 181, 189, 222), (120, 201.5)),
     ("vstavki-vozduhozabornikov", ("Жабры", "в передний", "бампер"), (29, 262, 157, 315), (87, 287.5)),
     ("guby-i-splittery", ("Губа", "переднего", "бампера"), (16, 364, 156, 415), (86, 387.5)),
@@ -46,6 +48,9 @@ HERO_PARTS = [
     ("diski", ("Диски",), (708, 305, 832, 349), (778, 325)),
     ("lezviya-porogov", ("Лезвия", "порогов"), (691, 409, 836, 455), (771, 431.5)),
 ]
+
+# Подписи, которым тесно в своей плашке кадра: уменьшаем шрифт, чтобы текст не касался края.
+HERO_LABEL_SCALE = {"vstavki-vozduhozabornikov": 0.9}
 
 
 def hero_parts():
@@ -60,9 +65,21 @@ def hero_parts():
             "lines": lines, "url": category.get_absolute_url() if category else "",
             "title": category.name if category else " ".join(lines),
             "box": f"left:{x0 / fw * 100:.2f}%;top:{y0 / fh * 100:.2f}%;width:{w / fw * 100:.2f}%;height:{h / fh * 100:.2f}%",
-            "text": f"left:{(tx - x0) / w * 100:.1f}%;top:{(ty - y0) / h * 100:.1f}%",
+            "text": f"left:{(tx - x0) / w * 100:.1f}%;top:{(ty - y0) / h * 100:.1f}%"
+                    + (f";--k:{HERO_LABEL_SCALE[slug]}" if slug in HERO_LABEL_SCALE else ""),
         })
     return items
+
+
+def popular_picks(limit=8):
+    """«Популярное»: сначала отмеченные в CRM, затем свежие товары (с фото — первыми), чтобы ряд не пустовал."""
+    picks = list(storefront_products().filter(is_featured=True)[:limit])
+    if len(picks) < limit:
+        rest = (storefront_products().exclude(pk__in=[p.pk for p in picks])
+                .annotate(has_photo=Exists(ProductImage.objects.filter(product=OuterRef("pk"))))
+                .order_by("-has_photo", "-published_at", "-id"))
+        picks += list(rest[:limit - len(picks)])
+    return picks
 
 
 def home(request):
@@ -73,7 +90,7 @@ def home(request):
     customer = get_customer(request)
     garage_cars = list(customer.cars.select_related("version__body__model__brand")) if customer else []
     garage_car = next((c for c in garage_cars if selection and c.pk == selection.garage_car_id), None)
-    picks = [] if selection else list(storefront_products().filter(is_featured=True)[:8])
+    picks = [] if selection else popular_picks()
     sale = storefront_products().filter(active_sale_q())
     if selection:
         sale = filter_by_car(sale, selection)
@@ -120,7 +137,7 @@ def _resolve_selection(request):
     if request.GET.get("car") == "reset":
         car_selection.store(request, None)
         params = request.GET.copy()
-        for key in car_selection.PARAMS + ("car",):
+        for key in (*car_selection.PARAMS, "car"):
             params.pop(key, None)
         return None, redirect(request.path + (f"?{params.urlencode()}" if params else ""))
     selection = car_selection.from_params(request.GET)
@@ -147,9 +164,17 @@ def _resolve_selection(request):
 def _category_chips(base, section, current):
     """Чипы категорий со счётчиком товаров с учётом машины и фильтров. Пустые категории не показываем — они вели
     бы на пустую страницу; текущая остаётся, даже если в ней ничего нет."""
-    counts = dict(base.order_by().values("category").annotate(n=Count("pk", distinct=True)).values_list("category", "n"))
+    # Фильтр по вычисляемой цене добавляет её в GROUP BY, поэтому одна категория может вернуться
+    # несколькими строками (по группам цен). Суммируем их, чтобы счётчик не зависел от фильтра.
+    counts = {}
+    rows = base.order_by().values("category").annotate(n=Count("pk", distinct=True)).values_list("category", "n")
+    for category_id, n in rows:
+        counts[category_id] = counts.get(category_id, 0) + n
     chips = []
-    for c in Category.objects.filter(is_active=True, section=section):
+    qs = Category.objects.filter(is_active=True)
+    if section is not None:
+        qs = qs.filter(section=section)
+    for c in qs:
         c.count = counts.get(c.pk, 0)
         if c.count or (current and current.pk == c.pk):
             chips.append(c)
@@ -220,17 +245,23 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
     mode = request.GET.get("mode")
     if mode in SaleMode.values:
         products = products.filter(sale_mode=mode)
+    sort = request.GET.get("sort", "new")
+    if sort not in SORTS:
+        sort = "new"
     try:
         pmin = rub_to_kop(request.GET.get("pmin"))
         pmax = rub_to_kop(request.GET.get("pmax"))
-    except Exception:
+    except (TypeError, ValueError, ArithmeticError):  # «12,3,4» и подобный мусор просто игнорируем
         pmin = pmax = None
+    # Цена в карточке — с учётом распродажи; по ней же должны работать фильтр и сортировка.
+    if pmin or pmax or sort in PRICE_SORTS:
+        products = with_current_price(products)
     if pmin:
-        products = products.filter(price__gte=pmin)
+        products = products.filter(effective_price__gte=pmin)
     if pmax:
-        products = products.filter(price__lte=pmax)
+        products = products.filter(effective_price__lte=pmax)
     in_category = products.filter(category=category) if category else products
-    materials = sorted(set(m for m in in_category.values_list("material", flat=True) if m))
+    materials = sorted({m for m in in_category.values_list("material", flat=True) if m})
     material = request.GET.get("material")
     if material:
         products = products.filter(material=material)
@@ -239,9 +270,6 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
     if category:
         products = products.filter(category=category)
 
-    sort = request.GET.get("sort", "new")
-    if sort not in SORTS:
-        sort = "new"
     order = SORTS[sort][1]
     if sale and sort == "new":
         order = ["sale_position", "-id"]
@@ -259,7 +287,7 @@ def catalog(request, section=Section.PARTS, category_slug=None, sale=False, sear
             if selection:
                 elsewhere = search(storefront_products(), q).count()
 
-    section_for_cats = Section.PARTS if (sale or search_page) else section
+    section_for_cats = None if sale else (Section.PARTS if search_page else section)
     categories, total = ([], 0) if search_page else _category_chips(base, section_for_cats, category)
     has_filters = any(request.GET.get(k) for k in ("q", "cat", "mode", "pmin", "pmax", "material"))
     indexable = not search_page and not request.GET and (category is None or category_slug)
@@ -389,7 +417,12 @@ def product_detail(request, slug):
         "quotes": quotes,
         "city": city,
         "related": _with_compat(list(related[:4]), selection),
-        "jsonld": json.dumps(_jsonld(request, product), ensure_ascii=False),
+        "jsonld": (
+            json.dumps(_jsonld(request, product), ensure_ascii=False)
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+            .replace("&", "\\u0026")
+        ),
     })
 
 
@@ -409,12 +442,18 @@ def _jsonld(request, product):
         data["brand"] = {"@type": "Brand", "name": product.manufacturer.name}
     price = product.current_price()
     if price:
+        # Режим продажи сам по себе не гарантирует наличие: остаток мог закончиться уже после публикации.
+        if product.sale_mode == SaleMode.ON_ORDER:
+            availability = "https://schema.org/PreOrder"
+        elif product.available_qty > 0:
+            availability = "https://schema.org/InStock"
+        else:
+            availability = "https://schema.org/OutOfStock"
         data["offers"] = {
             "@type": "Offer",
             "priceCurrency": "RUB",
             "price": f"{price / 100:.2f}",
-            "availability": "https://schema.org/InStock" if product.sale_mode == SaleMode.IN_STOCK
-            else "https://schema.org/PreOrder",
+            "availability": availability,
             "url": request.build_absolute_uri(product.get_absolute_url()),
         }
     return data
@@ -434,7 +473,11 @@ def car_picker(request):
     to_q = "" if to == "parts" else f"?to={to}"
     if to == "garage" and request.GET.get("edit"):
         # Смена кузова у машины из гаража: после выбора версии вернёмся в её карточку, а не создадим новую.
-        car = customer.cars.filter(pk=request.GET["edit"]).first()
+        try:
+            edit_id = int(request.GET["edit"])
+        except (TypeError, ValueError):
+            edit_id = None
+        car = customer.cars.filter(pk=edit_id).first() if edit_id else None
         request.session["garage_edit"] = car.pk if car else None
     credits = page["results"] if page["results"] is not None else (page["bodies"] or page["models"] or page["brands"])
     return render(request, "catalog/car_picker.html", {

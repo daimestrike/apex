@@ -2,7 +2,7 @@
 {% block title %}Оформление заказа — {{ shop.company_name }}{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block page_class %}purchase-page{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/cart.css' %}?v=4">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/cart.css' %}?v=5">{% endblock %}
 {% block content %}
 {% include "includes/purchase_steps.html" with step=2 %}
 <header class="cart-head">
@@ -74,6 +74,7 @@
       </div>
     {% endif %}
     {% if summary.has_blockers %}<div class="notice bad">В корзине есть позиции, которые нельзя заказать. <a href="{% url 'cart' %}">Вернуться в корзину</a></div>{% endif %}
+    {% include "includes/pd_consent.html" with field=form.pd_consent %}
     <button class="btn block cart-sum__go" type="submit" {% if summary.has_blockers or not form.delivery_method.field.choices %}disabled{% endif %}>Отправить заказ</button>
     <ul class="cart-trust">
       <li>Оплата — после подтверждения менеджером: он проверит наличие, совместимость и доставку</li>

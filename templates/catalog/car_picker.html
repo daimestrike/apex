@@ -4,7 +4,7 @@
 {% block description %}Выберите марку, модель и кузов — покажем детали внешнего тюнинга, которые точно подходят вашей машине.{% endblock %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{% url 'car_picker' %}{% if brand %}?brand={{ brand.slug }}{% if model and not single_model %}&amp;model={{ model.pk }}{% endif %}{% endif %}">{% endblock %}
 {% block page_class %}carpick-page{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/picker.css' %}?v=4">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/picker.css' %}?v=5">{% endblock %}
 {% block content %}
 <section class="cp-head" aria-labelledby="cp-title">
   {% if to == 'garage' %}
@@ -145,4 +145,4 @@
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/picker.js' %}?v=3" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/picker.js' %}?v=4" defer></script>{% endblock %}

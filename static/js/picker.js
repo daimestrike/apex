@@ -36,7 +36,8 @@
         var popular = document.querySelector('.cp-popular');
         var nextPopular = doc.querySelector('.cp-popular');
         if (popular && !nextPopular) popular.hidden = true;
-        if (popular && nextPopular) popular.hidden = false;
+        else if (popular && nextPopular) popular.hidden = false;
+        else if (!popular && nextPopular) root.insertAdjacentElement('afterend', document.importNode(nextPopular, true));
         if (mode === 'push') history.pushState({ cp: 1 }, '', url);
         if (mode === 'replace') history.replaceState({ cp: 1 }, '', url);
         if (mode === 'push' && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });

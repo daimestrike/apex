@@ -22,6 +22,7 @@ urlpatterns = [
     path("partners/", views.partners, name="partners"),
     path("partners/<int:pk>/", views.partner_detail, name="partner"),
     path("outbox/", views.outbox, name="outbox"),
+    path("telegram/", views.telegram_settings, name="telegram"),
     path("analytics/", views.analytics, name="analytics"),
     path("audit/", views.audit_log, name="audit"),
     path("staff/", views.staff, name="staff"),

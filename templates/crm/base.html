@@ -2,14 +2,13 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>{% block title %}CRM{% endblock %} · {{ shop.company_name }}</title>
-<link rel="icon" href="{% static 'img/apex-crest.png' %}" type="image/png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29"><link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=10"><link rel="stylesheet" href="{% static 'css/crm.css' %}?v=1"></head>
+<link rel="icon" href="{% static 'img/apex-crest-64.png' %}" type="image/png">
+<link rel="stylesheet" href="{% static 'fonts/fonts.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'css/apex.css' %}?v=35"><link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=12"><link rel="stylesheet" href="{% static 'css/crm.css' %}?v=2"></head>
 <body class="crm">
 <div class="crm-shell">
   <aside class="crm-side">
-    <a class="logo" href="{% url 'crm:dashboard' %}" aria-label="{{ shop.company_name }} CRM — сводка"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="44" height="44" alt=""><span class="logo__word" aria-hidden="true"><b>APEX</b><i>CRM</i></span></a>
+    <a class="logo" href="{% url 'crm:dashboard' %}" aria-label="{{ shop.company_name }} CRM — сводка"><img class="logo__crest" src="{% static 'img/apex-crest-256.png' %}" width="44" height="44" alt=""><span class="logo__word" aria-hidden="true"><b>APEX</b><i>CRM</i></span></a>
     <form class="crm-search" method="get" action="{% url 'crm:search' %}" role="search">
       <input type="search" name="q" value="{% if request.resolver_match.url_name == 'search' %}{{ request.GET.q }}{% endif %}" placeholder="Поиск · /" aria-label="Поиск по CRM" data-crm-search>
     </form>
@@ -25,6 +24,7 @@
     <a href="{% url 'crm:projects' %}" class="{% if n == 'projects' %}active{% endif %}">Проекты в гаражах{% if c.projects %}<i class="badge muted">{{ c.projects }}</i>{% endif %}</a>
     <a href="{% url 'crm:partners' %}" class="{% if n == 'partners' or n == 'partner' %}active{% endif %}">Заявки партнёров{% if c.partners %}<i class="badge muted">{{ c.partners }}</i>{% endif %}</a>
     <a href="{% url 'crm:outbox' %}" class="{% if n == 'outbox' %}active{% endif %}">Очередь отправки{% if c.outbox %}<i class="badge bad">{{ c.outbox }}</i>{% endif %}</a>
+    <a href="{% url 'crm:telegram' %}" class="{% if n == 'telegram' %}active{% endif %}">Уведомления в Telegram</a>
     {% endif %}
     {% if perms_crm.can_content %}
     <h5>Каталог</h5>
@@ -57,6 +57,6 @@
     {% block content %}{% endblock %}
   </main>
 </div>
-<script src="{% static 'js/apex.js' %}?v=16"></script>
-<script src="{% static 'js/crm.js' %}?v=1"></script>
+<script src="{% static 'js/apex.js' %}?v=17"></script>
+<script src="{% static 'js/crm.js' %}?v=2"></script>
 </body></html>

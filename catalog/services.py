@@ -1,8 +1,7 @@
 import re
 from dataclasses import dataclass, field
-from typing import List
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q
+from django.db.models import BigIntegerField, Case, Count, Exists, F, OuterRef, Prefetch, Q, Subquery, When
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,6 +25,28 @@ def active_sale_q(now=None):
         Q(ends_at__isnull=True) | Q(ends_at__gt=now)
     )
     return Exists(entries)
+
+
+def with_current_price(qs, now=None):
+    """Добавляет alias effective_price — цена с учётом действующей распродажи.
+
+    Сортировка и фильтр по цене должны видеть ту же цену, что и карточка товара, а не базовый прайс:
+    иначе на распродаже «сначала дешевле» ставит вперёд товар, который на самом деле дороже.
+    """
+    now = now or timezone.now()
+    sale_price = (
+        SaleEntry.objects.filter(product=OuterRef("pk"), is_published=True, starts_at__lte=now)
+        .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now))
+        .order_by("sale_price")
+        .values("sale_price")[:1]
+    )
+    return qs.alias(sale_price=Subquery(sale_price, output_field=BigIntegerField())).alias(
+        effective_price=Case(
+            When(sale_price__gt=0, sale_price__lt=F("price"), then=F("sale_price")),
+            default=F("price"),
+            output_field=BigIntegerField(),
+        )
+    )
 
 
 def filter_by_car(qs, selection):
@@ -71,8 +92,8 @@ class CarShowcase:
     in_stock: int = 0
     sale: int = 0
     links: dict = field(default_factory=dict)
-    categories: List[tuple] = field(default_factory=list)  # (категория, количество, ссылка с машиной)
-    picks: List[Product] = field(default_factory=list)
+    categories: list[tuple] = field(default_factory=list)  # (категория, количество, ссылка с машиной)
+    picks: list[Product] = field(default_factory=list)
 
 
 def car_showcase(selection, limit=8):
@@ -111,11 +132,8 @@ def normalize_query(q):
     q = (q or "").strip().lower()
     if not q:
         return ""
-    words = []
     synonyms = {s.term.lower(): s.replacement.lower() for s in SearchSynonym.objects.all()}
-    for word in re.split(r"\s+", q):
-        words.append(synonyms.get(word, word))
-    return " ".join(words)
+    return " ".join(synonyms.get(word, word) for word in re.split(r"\s+", q))
 
 
 def search(qs, q):
@@ -358,8 +376,7 @@ def car_picker_page(data):
                 model = nodes[("model", model_id)]
                 for body_id in bodies:
                     body = nodes[("body", body_id)]
-                    text = " ".join([brand.name, brand.aliases, brand.slug, model.name, model.aliases, body.code,
-                                     body.title]).lower().replace("ё", "е")
+                    text = f"{brand.name} {brand.aliases} {brand.slug} {model.name} {model.aliases} {body.code} {body.title}".lower().replace("ё", "е")
                     words = SEARCH_SPLIT.split(text)
                     # Короткое слово («5», «e») — только начало слова: иначе «5» находит X5 и G15.
                     if not all(any(w.startswith(t) for w in words) if len(t) <= 2 else t in text for t in tokens):
@@ -383,7 +400,7 @@ def car_picker_page(data):
     try:
         model = next((m for m in result["models"] if m.pk == int(data.get("model") or 0)), None)
     except (TypeError, ValueError):
-        pass
+        model = None
     if model is None and len(result["models"]) == 1:
         model, result["single_model"] = result["models"][0], True
     if model is not None:

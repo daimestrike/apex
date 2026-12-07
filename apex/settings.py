@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "customers",
     "orders",
     "crm",
+    "api",
 ]
 
 MIDDLEWARE = [
@@ -86,7 +87,12 @@ def database_from_url(url):
     """postgres://user:pass@host:5432/name или sqlite:///path — без сторонних пакетов."""
     parsed = urlparse(url)
     if parsed.scheme == "sqlite":
-        return {"ENGINE": "django.db.backends.sqlite3", "NAME": unquote(parsed.path[1:]) or BASE_DIR / "db.sqlite3"}
+        # timeout: ждать снятия блокировки вместо мгновенного «database is locked»
+        # при параллельных запросах приложения (push/register + bootstrap + корзина).
+        return {
+            "ENGINE": "django.db.backends.sqlite3", "NAME": unquote(parsed.path[1:]) or BASE_DIR / "db.sqlite3",
+            "OPTIONS": {"timeout": 20},
+        }
     if parsed.scheme in ("postgres", "postgresql"):
         return {
             "ENGINE": "django.db.backends.postgresql", "NAME": unquote(parsed.path[1:]),
@@ -117,6 +123,10 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = Path(env("STATIC_ROOT", BASE_DIR / "staticfiles"))
 MEDIA_URL = "media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", BASE_DIR / "media"))
+# Явные права на загрузки: иначе они зависят от umask процесса, и nginx не может читать
+# новые папки вида media/products/2026/11 (отдаёт 403).
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -140,6 +150,20 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # `manage.py send_outbox --loop`: ответ клиенту не ждёт почтовый сервер, а сбои повторяются с паузами.
 EMAIL_SEND_INLINE = env_bool("EMAIL_SEND_INLINE", default=not PRODUCTION)
 OUTBOX_MAX_ATTEMPTS = 6
+
+# Уведомления сотрудникам в Telegram (crm/telegram.py). API_BASE — адрес Bot API или ретранслятора:
+# с российского сервера api.telegram.org недоступен напрямую.
+TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_API_BASE = env("TELEGRAM_API_BASE", "https://api.telegram.org")
+TELEGRAM_BOT_USERNAME = env("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+# Бот пишет сюда, когда последний раз достучался до Telegram: CRM предупреждает, если связи нет.
+TELEGRAM_STATUS_FILE = Path(env("TELEGRAM_STATUS_FILE", MEDIA_ROOT / ".telegram-status.json"))
+
+# iOS APNs Push-уведомления (api/push.py). Без ключа работает локальный dev-режим через Outbox + sync.
+APNS_KEY_PATH = env("APNS_KEY_PATH", "")
+APNS_KEY_ID = env("APNS_KEY_ID", "")
+APNS_TEAM_ID = env("APNS_TEAM_ID", "")
+APNS_BUNDLE_ID = env("APNS_BUNDLE_ID", "ru.apexstyle.app")
 
 # Ограничения вложений (FR09, FR19).
 UPLOAD_IMAGE_MAX_BYTES = 8 * 1024 * 1024
@@ -172,7 +196,10 @@ if PRODUCTION:
     if PAYMENT_PROVIDER not in ("none", "mock"):
         problems.append(f"APEX_PAYMENT_PROVIDER: «{PAYMENT_PROVIDER}» не подключён в коде — пока только none (оплата по счёту)")
     if PAYMENT_PROVIDER == "mock" and not ALLOW_MOCK_PAYMENTS:
-        problems.append("APEX_PAYMENT_PROVIDER=none — тестовая оплата «mock» на боевом сервере запрещена")
+        problems.append(
+            "APEX_PAYMENT_PROVIDER: тестовая оплата «mock» на боевом сервере запрещена — "
+            "укажите none (оплата по счёту) или включите ALLOW_MOCK_PAYMENTS=1 осознанно"
+        )
     if PAYMENT_PROVIDER != "none" and PAYMENT_WEBHOOK_SECRET == DEV_WEBHOOK_SECRET:
         problems.append("APEX_PAYMENT_WEBHOOK_SECRET — секрет из личного кабинета платёжного провайдера")
     if DEBUG:

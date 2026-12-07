@@ -1,13 +1,16 @@
 """Жизненный цикл заказа: создание, подтверждение, резерв, исполнение, отмена, возврат."""
+import contextlib
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import F
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from catalog.models import Product, SaleMode
 from core.models import DeliveryMethod, ShopSettings
 from core.services import audit, format_rub, queue_email, track
+from crm import telegram
 from customers.models import Customer
 from customers.services import accrue_for_order, notify_order, reverse_for_refund
 from orders.models import (
@@ -49,11 +52,27 @@ def resolve_customer(request, name, phone, email, city):
     return customer
 
 
+def _owns_order(request, order):
+    from customers.services import get_customer
+
+    customer = get_customer(request)
+    if customer is not None:
+        return order.customer_id == customer.pk
+    guest_id = request.session.get("guest_customer_id")
+    if guest_id is not None and order.customer_id == guest_id:
+        return True
+    return order.number in request.session.get("my_orders", [])
+
+
 @transaction.atomic
 def create_order(request, data, summary, idempotency_key):
     """Создаёт заказ из пересчитанной сервером корзины. Повторный запрос возвращает тот же заказ."""
+    if not idempotency_key or len(idempotency_key) > 64:
+        raise OrderError("Некорректный ключ идемпотентности")
     existing = Order.objects.filter(idempotency_key=idempotency_key).first()
     if existing:
+        if not _owns_order(request, existing):
+            raise OrderError("Ключ идемпотентности уже использован. Обновите страницу и попробуйте снова.")
         return existing, False
     if summary.is_empty:
         raise OrderError("Корзина пуста")
@@ -94,7 +113,10 @@ def create_order(request, data, summary, idempotency_key):
         with transaction.atomic():
             order.save()
     except IntegrityError:
-        return Order.objects.get(idempotency_key=idempotency_key), False
+        existing = Order.objects.get(idempotency_key=idempotency_key)
+        if not _owns_order(request, existing):
+            raise OrderError("Ключ идемпотентности уже использован. Обновите страницу и попробуйте снова.")
+        return existing, False
 
     from catalog.services import compat_for
     from cars.selection import CarSelection
@@ -132,10 +154,8 @@ def create_order(request, data, summary, idempotency_key):
         order.lead = lead
         order.save(update_fields=["lead"])
     elif can_auto_confirm(order):
-        try:
+        with contextlib.suppress(OrderError):
             confirm_order(order, actor=None, note="Автоматическое подтверждение")
-        except OrderError:
-            pass
 
     queue_email(
         order.email, f"Заказ {order.number} принят",
@@ -144,14 +164,15 @@ def create_order(request, data, summary, idempotency_key):
         related=f"order:{order.pk}",
     )
     notify_order(order, f"Заказ {order.number} принят", "Менеджер проверит наличие, совместимость и доставку.")
+    telegram.notify_order(order)
     return order, True
 
 
 def recalc(order):
-    items = list(order.items.all())
+    items = list(order.items.all())  # один запрос на обе суммы
     order.items_subtotal = sum((i.base_price or 0) * i.qty for i in items)
     order.items_total = sum(i.line_total for i in items)
-    order.discount_total = order.items_subtotal - order.items_total
+    order.discount_total = max(order.items_subtotal - order.items_total, 0)
     order.save(update_fields=["items_subtotal", "items_total", "discount_total", "updated"])
 
 
@@ -297,7 +318,8 @@ def settle_after_change(order, actor=None):
 
 
 def set_status(order, status, actor, reason=""):
-    order = Order.objects.get(pk=order.pk)
+    if status not in OrderStatus.values:
+        raise OrderError("Неизвестный статус заказа")
     if status == OrderStatus.CANCELLED:
         return cancel_order(order, actor, reason)
     if status == OrderStatus.CONFIRMED:
@@ -308,19 +330,23 @@ def set_status(order, status, actor, reason=""):
         OrderStatus.READY: (OrderStatus.PICKING, OrderStatus.CONFIRMED),
         OrderStatus.FULFILLED: (OrderStatus.READY,),
     }
-    if order.status not in allowed.get(status, ()):
-        raise OrderError(f"Переход «{order.get_status_display()}» → «{OrderStatus(status).label}» недоступен")
-    # По деньгам, а не по статусу: после возврата части позиций статус «частичный возврат», но остальное оплачено.
-    if status in (OrderStatus.READY, OrderStatus.FULFILLED) and order.payment_terms == PaymentTerms.PREPAY \
-            and (order.payment_status == PaymentStatus.REFUNDED or not order.fully_paid):
-        raise OrderError("Отгрузка возможна после оплаты по согласованным условиям")
     with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status not in allowed.get(status, ()):
+            raise OrderError(f"Переход «{order.get_status_display()}» → «{OrderStatus(status).label}» недоступен")
+        # По деньгам, а не по статусу: после возврата части позиций статус «частичный возврат», но остальное оплачено.
+        if status in (OrderStatus.READY, OrderStatus.FULFILLED) and order.payment_terms == PaymentTerms.PREPAY \
+                and (order.payment_status == PaymentStatus.REFUNDED or not order.fully_paid):
+            raise OrderError("Отгрузка возможна после оплаты по согласованным условиям")
         old = order.status
         if status == OrderStatus.FULFILLED:
             for item in order.items.all():
                 if item.sale_mode == SaleMode.IN_STOCK and order.reserved:
+                    # Возвращённые до отгрузки позиции не уходят со склада: списываем только то, что реально отдаём.
+                    shipped = max(item.qty - item.refunded_qty, 0)
                     Product.objects.filter(pk=item.product_id).update(
-                        stock=F("stock") - item.qty, reserved=F("reserved") - item.qty
+                        stock=Greatest(F("stock") - shipped, 0),
+                        reserved=Greatest(F("reserved") - item.qty, 0),
                     )
             order.reserved = False
         order.status = status
@@ -384,6 +410,7 @@ def mark_paid_manual(order, actor, amount, method, document=""):
 @transaction.atomic
 def refund(order, quantities, reason, actor):
     """Возврат денег — отдельная операция; уменьшает накопленный оборот на возвращённые позиции."""
+    order = Order.objects.select_for_update().get(pk=order.pk)
     if not reason:
         raise OrderError("Укажите причину возврата")
     if order.payment_status not in (PaymentStatus.PAID, PaymentStatus.PARTIAL_REFUND, PaymentStatus.PARTIAL):

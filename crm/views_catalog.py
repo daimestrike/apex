@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, F, ProtectedError, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -24,12 +24,20 @@ from core.models import AuditLog, City, DeliveryTariff, ShopSettings
 from core.services import audit, format_rub, make_slug, validate_image
 from crm import forms as f
 from crm.permissions import require
-from crm.services import apply_import, decode_upload, parse_csv
+from crm.services import apply_import, parse_upload
 from customers.models import DiscountRule
 
 
 def _page(request, qs, size=40):
     return Paginator(qs, size).get_page(request.GET.get("page"))
+
+
+def _pk(value):
+    """ID из формы: мусор превращается в None, и запись просто не находится (404, а не 500)."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 # --- товары ------------------------------------------------------------------------
@@ -44,15 +52,17 @@ def products(request):
     if request.GET.get("category"):
         qs = qs.filter(category__slug=request.GET["category"])
     if request.GET.get("nocompat"):
-        qs = qs.filter(n_compat=0, is_universal=False)
+        qs = qs.filter(is_universal=False).exclude(compatibility__status__in=Compatibility.LISTED)
     if request.GET.get("zero_stock"):
-        qs = qs.filter(sale_mode="in_stock", stock=0)
+        # Свободный остаток: stock минус резерв. Иначе товар, весь остаток которого уже в заказах,
+        # не попадает в список «нет в наличии» и остаётся опубликованным без доступных единиц.
+        qs = qs.filter(sale_mode="in_stock", stock__lte=F("reserved"))
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(supplier_article__icontains=q))
     return render(request, "crm/products.html", {
         "page": _page(request, qs.order_by("-updated")), "publications": Publication.choices,
-        "categories": Category.objects.all(),
+        "categories": Category.objects.all(),  # порядок из Meta: раздел, ручной «Порядок», название
     })
 
 
@@ -118,8 +128,8 @@ def _save_product(request, form, image_formset, compat_formset, dep_form, upload
     start = (product.images.order_by("-position").values_list("position", flat=True).first() or 0) + 1
     for i, upload in enumerate(uploads):
         ProductImage.objects.create(product=product, image=upload, alt=product.name, position=start + i)
-    cover_id = request.POST.get("cover")
-    if cover_id:
+    cover_id = request.POST.get("cover", "")
+    if cover_id and cover_id.isdigit():
         product.images.update(is_cover=False)
         product.images.filter(pk=cover_id).update(is_cover=True)
     if not product.images.filter(is_cover=True).exists():
@@ -158,7 +168,8 @@ def _save_product(request, form, image_formset, compat_formset, dep_form, upload
         else:
             messages.error(request, f"Связанный товар {dep['sku']} не найден")
     for dep_id in request.POST.getlist("dep_delete"):
-        product.dependencies.filter(pk=dep_id).delete()
+        if dep_id.isdigit():
+            product.dependencies.filter(pk=dep_id).delete()
     audit(product, "saved", "Карточка сохранена", actor=request.user)
     return product
 
@@ -240,11 +251,9 @@ def car_brand(request, pk):
                 form.save()
                 handled = True
         elif not handled and request.POST.get("form") == "model":
-            model_form = f.CarModelForm(request.POST, prefix="model")
+            model_form = f.CarModelForm(request.POST, instance=CarModel(brand=brand), prefix="model")
             if model_form.is_valid():
-                model = model_form.save(commit=False)
-                model.brand = brand
-                model.save()
+                model = model_form.save()
                 return redirect("crm:car_model", pk=model.pk)
         if handled:
             return redirect("crm:car_brand", pk=brand.pk)
@@ -263,9 +272,9 @@ def car_model(request, pk):
         target = request.POST.get("target")
         obj = model
         if target == "body":
-            obj = get_object_or_404(Body, pk=request.POST.get("id"), model=model)
+            obj = get_object_or_404(Body, pk=_pk(request.POST.get("id")), model=model)
         elif target == "version":
-            obj = get_object_or_404(BodyVersion, pk=request.POST.get("id"), body__model=model)
+            obj = get_object_or_404(BodyVersion, pk=_pk(request.POST.get("id")), body__model=model)
         handled, response = _status_or_delete(request, obj, reverse("crm:car_brand", args=[model.brand_id]))
         if response and obj is model:
             return response
@@ -277,17 +286,15 @@ def car_model(request, pk):
                     form.save()
                     handled = True
             elif kind == "body":
-                body_form = f.BodyForm(request.POST, prefix="body")
+                body_form = f.BodyForm(request.POST, instance=Body(model=model), prefix="body")
                 if body_form.is_valid():
-                    body = body_form.save(commit=False)
-                    body.model = model
-                    body.save()
+                    body = body_form.save()
                     messages.success(request, f"Кузов {body.code} добавлен — добавьте к нему версии (рестайлинг)")
                     handled = True
             elif kind == "version":
-                body = get_object_or_404(Body, pk=request.POST.get("body"), model=model)
-                version_id = request.POST.get("id")
-                instance = BodyVersion.objects.filter(pk=version_id, body=body).first() if version_id else None
+                body = get_object_or_404(Body, pk=_pk(request.POST.get("body")), model=model)
+                version_id = _pk(request.POST.get("id"))
+                instance = BodyVersion.objects.filter(pk=version_id, body=body).first() if version_id else BodyVersion(body=body)
                 vform = f.BodyVersionForm(request.POST, request.FILES, instance=instance, prefix=f"v{body.pk}-{version_id or 'new'}")
                 if vform.is_valid():
                     version = vform.save(commit=False)
@@ -359,7 +366,7 @@ def import_view(request):
         form = f.ImportForm()
     elif request.method == "POST" and form.is_valid():
         try:
-            parsed = parse_csv(decode_upload(form.cleaned_data["file"]), form.cleaned_data["empty_mode"])
+            parsed = parse_upload(form.cleaned_data["file"], form.cleaned_data["empty_mode"])
         except ValueError as exc:
             messages.error(request, str(exc))
         else:

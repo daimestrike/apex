@@ -17,6 +17,8 @@ body.crm {
 .crm .btn.secondary { background: var(--surface-3); color: var(--ink); box-shadow: none; filter: none; }
 .crm .btn.secondary:hover { background: #dcdce1; }
 .crm .btn.ghost { background: transparent; color: var(--ink-3); box-shadow: none; }
+.crm .btn.dark { background: var(--ink); color: #fff; box-shadow: none; filter: none; }
+.crm .btn.dark:hover { background: #2c2c2e; color: #fff; }
 .crm .btn.danger { background: var(--bad); color: #fff; box-shadow: none; }
 .crm .btn:disabled { filter: grayscale(1) opacity(.5); box-shadow: none; cursor: not-allowed; }
 .crm input:focus, .crm select:focus, .crm textarea:focus { border-color: var(--lime-2); box-shadow: 0 0 0 3px rgba(126, 211, 33, .22); }

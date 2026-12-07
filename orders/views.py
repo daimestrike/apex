@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from cars import selection as car_selection
 from catalog.models import Product, Publication
 from core.models import City, DeliveryMethod
+from core.consent import record_consent
 from core.services import available_methods, current_city, quote_delivery, track
 from customers.services import get_customer, loyalty_state
 from orders import cart as cart_service
@@ -108,11 +109,14 @@ def cart_update(request, item_id):
         messages.error(request, f"Количество должно быть от 1 до {cart_service.MAX_QTY}")
     else:
         limit = cart_service.qty_limit(item.product)
-        if 0 < limit < qty:
-            messages.warning(request, f"«{item.product.name}»: в наличии только {limit}")
-            qty = limit
-        item.qty = qty
-        item.save(update_fields=["qty"])
+        if limit == 0:
+            messages.warning(request, f"«{item.product.name}»: товара нет в наличии")
+        else:
+            if 0 < limit < qty:
+                messages.warning(request, f"«{item.product.name}»: в наличии только {limit}")
+                qty = limit
+            item.qty = qty
+            item.save(update_fields=["qty"])
     return redirect("cart")
 
 
@@ -126,7 +130,11 @@ def checkout(request):
     data = request.POST if request.method == "POST" else None
     city = current_city(request)
     if data and data.get("city"):
-        city = City.objects.filter(pk=data.get("city"), is_active=True).first() or city
+        try:
+            city_id = int(data.get("city"))
+        except (TypeError, ValueError):
+            city_id = None  # мусор в поле города не должен ронять оформление
+        city = City.objects.filter(pk=city_id, is_active=True).first() or city
     methods = available_methods(city)
     method = (data.get("delivery_method") if data else None) or request.session.get("delivery_method")
     if method not in methods:
@@ -175,6 +183,7 @@ def checkout(request):
             messages.error(request, str(exc))
         else:
             if created:
+                record_consent(request, order, "order")
                 cart.items.all().delete()
             request.session["delivery_method"] = method
             request.session.setdefault("my_orders", [])
@@ -241,8 +250,6 @@ def mock_provider(request, external_id):
 def payment_webhook(request):
     try:
         result = process_webhook(request.body, request.headers.get("X-Signature", ""))
-    except PaymentError:
-        return HttpResponseBadRequest("bad signature")
-    except (KeyError, ValueError):
-        return HttpResponseBadRequest("bad payload")
+    except PaymentError as exc:
+        return HttpResponseBadRequest(str(exc) or "bad webhook")
     return HttpResponse(result)

@@ -104,7 +104,7 @@ def from_params(data, public=True) -> Optional[CarSelection]:
         try:
             selection.garage_car_id = int(garage)
         except (TypeError, ValueError):
-            pass
+            selection.garage_car_id = None
     return selection
 
 

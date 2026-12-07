@@ -1,7 +1,8 @@
 """Корзина и расчёт цен. Сервер всегда пересчитывает цену и доступность сам (FR05)."""
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import List, Optional
 
 from catalog.models import Publication, SaleMode
 from catalog.services import compat_for
@@ -11,32 +12,38 @@ from customers.models import DiscountRule
 from orders.models import Cart, CartItem
 
 
-def get_cart(request, create=False) -> Optional[Cart]:
+def get_cart(request, create=False) -> Cart | None:
     cart = None
     cart_id = request.session.get("cart_id")
     if cart_id:
         cart = Cart.objects.filter(pk=cart_id).first()
-    if cart is not None and cart.customer_id is None and getattr(request, "user", None) and request.user.is_authenticated:
+    user = getattr(request, "user", None)
+    customer = None
+    if user is not None and user.is_authenticated:
         from customers.services import get_customer
 
-        customer = get_customer(request)  # корзины, заведённые до привязки к аккаунту
-        if customer:
+        customer = get_customer(request)
+    if cart is not None:
+        if cart.customer_id is None and customer is not None:
+            # Корзина, заведённая до входа, переходит к аккаунту.
             Cart.objects.filter(pk=cart.pk).update(customer=customer)
             cart.customer = customer
+        elif cart.customer_id != (customer.pk if customer else None):
+            # В сессии осталась корзина другого человека — не показываем и не присваиваем её.
+            cart = None
+            request.session.pop("cart_id", None)
     if cart is None and create:
-        from customers.services import get_customer
-
         # Корзина вошедшего покупателя сразу принадлежит аккаунту — вернётся к нему после выхода и на другом устройстве.
-        cart = Cart.objects.create(customer=get_customer(request))
+        cart = Cart.objects.create(customer=customer)
         request.session["cart_id"] = cart.pk
     return cart
 
 
 def cart_count(request) -> int:
-    cart_id = request.session.get("cart_id")
-    if not cart_id:
+    cart = get_cart(request)
+    if cart is None:
         return 0
-    return sum(CartItem.objects.filter(cart_id=cart_id).values_list("qty", flat=True))
+    return sum(cart.items.values_list("qty", flat=True))
 
 
 MAX_QTY = 99
@@ -61,7 +68,7 @@ def add_item(request, product, qty, version=None):
     if limit <= 0:
         return None, 0
     item = CartItem.objects.filter(cart=cart, product=product, version=version).first()
-    already = item.qty if item else 0
+    already = sum(CartItem.objects.filter(cart=cart, product=product).values_list("qty", flat=True))
     added = max(min(qty, limit - already), 0)
     if item is None:
         if not added:
@@ -78,8 +85,8 @@ def add_item(request, product, qty, version=None):
 
 @dataclass
 class PricedLine:
-    base_price: Optional[int]
-    unit_price: Optional[int]
+    base_price: int | None
+    unit_price: int | None
     is_sale: bool
     discount_percent: Decimal
 
@@ -87,7 +94,7 @@ class PricedLine:
         return (self.unit_price or 0) * qty
 
 
-def price_product(product, loyalty_percent: Decimal, rule: Optional[DiscountRule] = None, now=None) -> PricedLine:
+def price_product(product, loyalty_percent: Decimal, rule: DiscountRule | None = None, now=None) -> PricedLine:
     """Цена позиции: распродажа и накопительная скидка по утверждённому правилу сочетания."""
     base = product.price if product.has_price else None
     if base is None:
@@ -119,9 +126,9 @@ def price_product(product, loyalty_percent: Decimal, rule: Optional[DiscountRule
 class Line:
     item: CartItem
     priced: PricedLine
-    compat: Optional[dict]
-    warnings: List[str] = field(default_factory=list)
-    blockers: List[str] = field(default_factory=list)
+    compat: dict | None
+    warnings: list[str] = field(default_factory=list)
+    blockers: list[str] = field(default_factory=list)
     price_changed: bool = False
 
     @property
@@ -154,8 +161,8 @@ class Line:
 
 @dataclass
 class Summary:
-    lines: List[Line]
-    quote: Optional[DeliveryQuote]
+    lines: list[Line]
+    quote: DeliveryQuote | None
     loyalty_percent: Decimal
 
     @property
@@ -195,13 +202,16 @@ class Summary:
         return sum(line.qty for line in self.lines)
 
 
-def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, method=None) -> Summary:
+def summarize(cart: Cart | None, loyalty_percent=Decimal("0"), city=None, method=None) -> Summary:
     rule = DiscountRule.get()
     lines = []
     if cart is not None:
-        items = cart.items.select_related(
+        items = list(cart.items.select_related(
             "product__category", "version__body__model__brand"
-        ).prefetch_related("product__compatibility", "product__images", "product__sale_entries")
+        ).prefetch_related("product__compatibility", "product__images", "product__sale_entries"))
+        totals_by_product = {}
+        for item in items:
+            totals_by_product[item.product_id] = totals_by_product.get(item.product_id, 0) + item.qty
         for item in items:
             product = item.product
             priced = price_product(product, loyalty_percent, rule)
@@ -214,7 +224,7 @@ def summarize(cart: Optional[Cart], loyalty_percent=Decimal("0"), city=None, met
                 line.blockers.append("Товар снят с продажи — удалите его из корзины")
             if priced.unit_price is None:
                 line.blockers.append("Цена по запросу — оформите запрос расчёта")
-            if product.sale_mode == SaleMode.IN_STOCK and item.qty > product.available_qty:
+            if product.sale_mode == SaleMode.IN_STOCK and totals_by_product[item.product_id] > product.available_qty:
                 line.blockers.append(
                     f"В наличии только {product.available_qty} — уменьшите количество" if product.available_qty
                     else "Закончился на складе — удалите из корзины или запросите поставку")

@@ -99,7 +99,7 @@ def ellipse_mask(size, box, scale=S):
 
 
 def glow(img, mask, color, radius, strength=1.0):
-    layer = Image.new("RGBA", img.size, rgb(color) + (0,))
+    layer = Image.new("RGBA", img.size, (*rgb(color), 0))
     layer.putalpha(mask.filter(ImageFilter.GaussianBlur(radius * S)).point(lambda v: min(255, int(v * strength))))
     return Image.alpha_composite(img, layer)
 
@@ -146,8 +146,8 @@ def finish(img, final_size, crop=False, fmt="PNG", name=None):
     if crop:
         bbox = img.getbbox()
         if bbox:
-            l, t, r, b = bbox
-            img = img.crop((max(0, l - 20), max(0, t - 20), min(final_size[0], r + 20), min(final_size[1], b + 6)))
+            left, top, right, bottom = bbox
+            img = img.crop((max(0, left - 20), max(0, top - 20), min(final_size[0], right + 20), min(final_size[1], bottom + 6)))
     buf = io.BytesIO()
     if fmt == "JPEG":
         img.convert("RGB").save(buf, "JPEG", quality=88)
@@ -339,7 +339,7 @@ def car_image(shape, color, seed=0):
     for dy, color_k, alpha in ((-2, 1.7, 200), (1, .45, 160)):
         line = Image.new("L", size, 0)
         ImageDraw.Draw(line).line([(x0 * S, (crease + dy) * S), (x1 * S, (crease + dy - 6) * S)], fill=alpha, width=2 * S)
-        layer = Image.new("RGBA", size, rgb(paint, color_k, (255, 255, 255), .25 if color_k > 1 else 0) + (0,))
+        layer = Image.new("RGBA", size, (*rgb(paint, color_k, (255, 255, 255), 0.25 if color_k > 1 else 0), 0))
         layer.putalpha(ImageChops.multiply(line, body))
         img = paste(img, layer)
     d = ImageDraw.Draw(img)
@@ -373,11 +373,11 @@ def car_image(shape, color, seed=0):
     d.line([(x * S, y * S) for x, y in trim + trim[:1]], fill=(150, 154, 162, 170), width=2 * S)
 
     # двери, ручки, зеркало
-    door_c = rgb(paint, .32) + (220,)
+    door_c = (*rgb(paint, 0.32), 220)
     doors = Image.new("L", size, 0)
     for x in (spec["rear_door"], gx2 + 4, spec["front_door"]):
         ImageDraw.Draw(doors).line([(x * S, (spec["belt"] + 6) * S), ((x + 4) * S, (rocker - 4) * S)], fill=220, width=2 * S)
-    layer = Image.new("RGBA", size, door_c[:3] + (0,))
+    layer = Image.new("RGBA", size, (*door_c[:3], 0))
     layer.putalpha(ImageChops.multiply(doors, body))
     img = paste(img, layer)
     for x in (gx2 - 120, spec["front_door"] - 110):

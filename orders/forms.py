@@ -1,6 +1,7 @@
 from django import forms
 
 from cars.models import BodyVersion
+from core.consent import consent_field
 from core.models import City, DeliveryMethod
 from core.services import normalize_phone
 
@@ -31,7 +32,8 @@ class CheckoutForm(forms.Form):
                                      empty_label="Не указан")
     comment = forms.CharField(label="Комментарий", required=False, widget=forms.Textarea(attrs={"rows": 3}))
     accept_prices = forms.BooleanField(label="Согласен с новым итогом", required=False)
-    idempotency_key = forms.CharField(widget=forms.HiddenInput)
+    pd_consent = consent_field()
+    idempotency_key = forms.CharField(max_length=64, widget=forms.HiddenInput)
 
     def __init__(self, *args, methods=None, addresses=None, car_choices=None, **kwargs):
         kwargs.setdefault("label_suffix", "")
