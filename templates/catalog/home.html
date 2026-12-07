@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load static apex %}
 {% block canonical %}<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}/">{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=11">{% endblock %}
-{% block scripts %}<script src="{% static 'js/home.js' %}?v=7"></script>{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/home.css' %}?v=13">{% endblock %}
+{% block scripts %}<script src="{% static 'js/home.js' %}?v=8"></script>{% endblock %}
 {% block page_class %}home-page{% endblock %}
 {% block content %}
 {% if selection %}
@@ -70,7 +70,7 @@
 {% endif %}
 
 {% if not selection %}
-<div class="section-title"><div><p class="eyebrow">Каталог</p><h2>{% if selection %}Все категории{% else %}Категории{% endif %}</h2></div></div>
+<div class="section-title"><div><p class="eyebrow">Каталог</p><h2>Категории</h2></div></div>
 <div class="chips">
   {% for c in categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}
   {% for c in bodykit_categories %}<a class="chip" href="{{ c.get_absolute_url }}">{{ c.name }}</a>{% endfor %}

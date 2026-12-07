@@ -16,6 +16,7 @@ from django.views.decorators.http import require_POST
 from cars import selection as car_selection
 from cars.models import selectable_versions
 from catalog.models import Product
+from core.consent import record_consent
 from core.models import City
 from core.models import DeliveryMethod
 from core.services import current_city, queue_email, quote_delivery, rate_limited, track
@@ -27,6 +28,7 @@ from customers.services import get_customer, loyalty_state, notification_link
 from core.templatetags.apex import plural
 from orders.cart import add_item as add_to_cart, qty_limit
 from orders.models import Order
+from orders.payments import online_enabled
 from orders.views import _default_method
 
 EMAIL_SALT = "apex-email-confirm"
@@ -80,12 +82,16 @@ def _attach_cart_on_login(request, customer):
     from orders.models import Cart
 
     cart_id = request.session.get("cart_id")
-    if cart_id and Cart.objects.filter(pk=cart_id, items__isnull=False).exists():
-        Cart.objects.filter(pk=cart_id).update(customer=customer)
+    cart = Cart.objects.filter(pk=cart_id, items__isnull=False).first() if cart_id else None
+    if cart and cart.customer_id in (None, customer.pk):
+        Cart.objects.filter(pk=cart.pk).update(customer=customer)
         return
     saved = Cart.objects.filter(customer=customer, items__isnull=False).order_by("-updated").first()
     if saved:
         request.session["cart_id"] = saved.pk
+    elif cart_id:
+        # Чужая корзина в сессии: не отдаём её новому аккаунту.
+        request.session.pop("cart_id", None)
 
 
 class ApexLoginView(LoginView):
@@ -117,6 +123,7 @@ def register(request):
             customer = Customer.objects.create(
                 user=user, name=data["name"], email=data["email"], phone=data.get("phone") or "", city=city
             )
+            record_consent(request, customer, "register")
         _send_confirmation(request, customer)
         login(request, user, backend="customers.auth.EmailBackend")
         messages.success(request, "Аккаунт создан. Подтвердите email по ссылке из письма.")
@@ -124,11 +131,17 @@ def register(request):
     return render(request, "customers/register.html", {"form": form})
 
 
-def _send_confirmation(request, customer):
+def queue_email_confirmation(request, customer):
+    """Письмо со ссылкой подтверждения email. Используется сайтом и мобильным API."""
     token = signing.dumps({"c": customer.pk, "e": customer.email}, salt=EMAIL_SALT)
     link = request.build_absolute_uri(reverse("confirm_email", args=[token]))
     queue_email(customer.email, "Подтвердите email в APEX", f"Подтвердите адрес по ссылке: {link}",
                 related=f"customer:{customer.pk}")
+    return link
+
+
+def _send_confirmation(request, customer):
+    link = queue_email_confirmation(request, customer)
     from django.conf import settings
 
     if settings.DEBUG:
@@ -150,7 +163,11 @@ def confirm_email(request, token):
 
 
 @customer_required
+@require_POST
 def resend_confirmation(request):
+    if rate_limited(request, "confirm_resend", 3, 600):
+        messages.error(request, "Письмо уже отправлялось недавно — подождите несколько минут")
+        return redirect("account")
     _send_confirmation(request, request.customer)
     messages.success(request, "Письмо отправлено повторно")
     return redirect("account")
@@ -169,7 +186,7 @@ def account(request):
     return render(request, "customers/account.html", {
         "customer": customer,
         "loyalty": loyalty_state(customer),
-        "orders": customer.orders.all()[:5],
+        "orders": customer.orders.select_related("customer", "manager", "city", "version", "lead")[:5],
         "cars": customer.cars.select_related("version__body__model__brand")[:6],
         "addresses": customer.addresses.select_related("city"),
         "guest_orders": _guest_orders(customer),
@@ -206,13 +223,17 @@ def link_guest_orders(request):
 
 @customer_required
 def account_orders(request):
-    return render(request, "customers/orders.html", {"orders": request.customer.orders.all()})
+    return render(request, "customers/orders.html", {
+        "orders": request.customer.orders.select_related("customer", "manager", "city", "version", "lead")
+    })
 
 
 @customer_required
 def account_order(request, number):
     order = get_object_or_404(Order, number=number, customer=request.customer)
-    return render(request, "orders/order_detail.html", {"order": order, "items": order.items.all(), "in_account": True})
+    return render(request, "orders/order_detail.html", {
+        "order": order, "items": order.items.all(), "in_account": True, "online_payment": online_enabled(),
+    })
 
 
 @customer_required
@@ -293,11 +314,18 @@ def project_toggle(request, pk, product_id):
         # Степпер количества, как в корзине: не больше остатка для товаров «в наличии», ноль убирает позицию.
         item = get_object_or_404(ProjectItem, car=car, product=product)
         qty = item.qty + (1 if action == "inc" else -1)
+        limit = qty_limit(product)
         if qty <= 0:
             item.delete()
             messages.info(request, f"«{product.name}» убрана из проекта {car.title}")
+        elif action == "dec":
+            item.qty = qty  # уменьшать можно всегда, даже если товар уже кончился
+            item.save(update_fields=["qty"])
+        elif limit <= 0:
+            # Товар «в наличии» закончился: не даём положить в проект больше, чем есть на складе.
+            messages.warning(request, f"«{product.name}» сейчас нет в наличии")
         else:
-            item.qty = min(qty, max(qty_limit(product), 1))
+            item.qty = min(qty, limit)
             item.save(update_fields=["qty"])
         return _back_to_garage(request)
     if action == "remove":
@@ -329,8 +357,12 @@ def project_to_cart(request, pk):
                 short.append(product.name)
                 continue
             if added < item.qty:
+                # Перенесли только часть — остаток оставляем в проекте, иначе он молча пропадает.
                 short.append(f"{product.name} (в корзине {added} из {item.qty})")
-            item.delete()
+                item.qty -= added
+                item.save(update_fields=["qty"])
+            else:
+                item.delete()
             moved += 1
     car_selection.store(request, garage_service.selection_for(car))
     if moved:
@@ -402,7 +434,12 @@ def car_log_delete(request, pk, entry_id):
 def garage_edit(request, pk=None):
     car = get_object_or_404(GarageCar, pk=pk, customer=request.customer) if pk else None
     # Кузов выбирается на странице подбора (/car/?to=garage) и приходит сюда параметром ver.
-    version = selectable_versions().filter(pk=request.GET.get("ver") or 0).select_related("body__model__brand").first()
+    try:
+        ver_id = int(request.GET.get("ver"))
+    except (TypeError, ValueError):
+        ver_id = None
+    version = (selectable_versions().filter(pk=ver_id).select_related("body__model__brand").first()
+               if ver_id else None)
     if car is None and request.method == "GET" and version is None:
         request.session.pop("garage_edit", None)
         return redirect(f"{reverse('car_picker')}?to=garage")

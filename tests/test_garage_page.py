@@ -80,6 +80,15 @@ class GarageProjectAsCartTests(Base):
         self.client.post(url, {"action": "dec"})
         self.assertFalse(ProjectItem.objects.filter(car=self.car).exists())
 
+    def test_stepper_still_decrements_when_part_is_out_of_stock(self):
+        item = ProjectItem.objects.create(car=self.car, product=self.p, qty=2)
+        self.p.stock = 0
+        self.p.save(update_fields=["stock"])
+        url = reverse("project_toggle", args=[self.car.pk, self.p.pk])
+        self.client.post(url, {"action": "dec"})
+        item.refresh_from_db()
+        self.assertEqual(item.qty, 1)
+
     def test_project_total_matches_the_cart(self):
         on_order = self.product("ORD", versions=[self.g30_rest], sale_mode=SaleMode.ON_ORDER, price=5000_00)
         ProjectItem.objects.create(car=self.car, product=self.p, qty=2)
@@ -91,6 +100,17 @@ class GarageProjectAsCartTests(Base):
         cart = self.client.get(reverse("cart")).context["summary"]
         self.assertEqual(cart.items_total, project.total)
         self.assertEqual(CartItem.objects.filter(version=self.g30_rest).count(), 2)
+
+    def test_shortage_keeps_the_rest_in_the_project(self):
+        item = ProjectItem.objects.create(car=self.car, product=self.p, qty=3)
+        self.p.stock = 1
+        self.p.save(update_fields=["stock"])
+
+        self.client.post(reverse("project_to_cart", args=[self.car.pk]))
+
+        self.assertEqual(CartItem.objects.get(version=self.g30_rest).qty, 1)
+        item.refresh_from_db()
+        self.assertEqual(item.qty, 2)  # остаток не пропадает при частичном переносе
 
     def test_delivery_options_for_the_city(self):
         ProjectItem.objects.create(car=self.car, product=self.p)

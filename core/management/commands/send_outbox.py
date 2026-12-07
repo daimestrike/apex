@@ -34,7 +34,7 @@ class Command(BaseCommand):
                 last_expiry = time.monotonic()
                 try:
                     expired = expire_offers()
-                except Exception as exc:  # сбой в заказах не должен останавливать отправку писем
+                except Exception as exc:  # noqa: BLE001 — сбой в заказах не должен останавливать отправку писем
                     self.stderr.write(f"Не удалось обработать истёкшие предложения: {exc}")
                 else:
                     if expired:

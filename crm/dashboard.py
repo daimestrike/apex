@@ -1,9 +1,10 @@
 """Сводка CRM: задачи сотрудника, показатели продаж, воронка заказов и то, что требует внимания."""
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import List, Optional
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
@@ -25,25 +26,24 @@ class Task:
     title: str
     subtitle: str
     note: str
-    due: Optional[datetime]
+    due: datetime | None
     url: str
     overdue: bool
     mine: bool
     pk: int = 0
 
 
-def tasks_for(user, now=None, limit=12) -> List[Task]:
+def tasks_for(user, now=None, limit=12) -> list[Task]:
     """Следующие действия до конца дня: свои и ничьи, просроченные сверху. Новые обращения без ответственного — тоже задача."""
     now = now or timezone.now()
     end_of_day = timezone.localtime(now).replace(hour=23, minute=59, second=59)
     mine_or_free = Q(manager=user) | Q(manager__isnull=True)
-    tasks = []
     orders = (Order.objects.filter(mine_or_free, next_action_at__lte=end_of_day).exclude(status__in=CLOSED_ORDERS)
               .select_related("manager")[:limit])
-    for o in orders:
-        tasks.append(Task("order", f"Заказ {o.number}", f"{o.name} · {o.get_status_display().lower()}",
-                          o.next_action_note or "Следующее действие", o.next_action_at,
-                          reverse("crm:order", args=[o.pk]), o.next_action_at < now, o.manager_id == user.pk, o.pk))
+    tasks = [Task("order", f"Заказ {o.number}", f"{o.name} · {o.get_status_display().lower()}",
+                  o.next_action_note or "Следующее действие", o.next_action_at,
+                  reverse("crm:order", args=[o.pk]), o.next_action_at < now, o.manager_id == user.pk, o.pk)
+             for o in orders]
     leads = (Lead.objects.filter(Q(assignee=user) | Q(assignee__isnull=True))
              .filter(Q(next_action_at__lte=end_of_day) | Q(status=Lead.Status.NEW, assignee__isnull=True))
              .exclude(status__in=CLOSED_LEADS)[:limit])
@@ -132,20 +132,30 @@ def attention(now=None):
          reverse("crm:partners") + "?status=new"),
         ("muted", free_projects(), "проектов в гаражах без обращения", reverse("crm:projects") + "?state=free"),
     ]
+    from crm import telegram
+
+    down = telegram.health(now)
+    if down:
+        since = timezone.localtime(down["since"]).strftime("%d.%m %H:%M")
+        items.insert(0, ("bad", 1, f"Telegram-бот без связи с {since} — уведомления не уходят", reverse("crm:telegram")))
     return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
 
 
 def catalog_attention():
-    from catalog.models import Product, Publication
+    from catalog.models import Compatibility, Product, Publication
 
     url = reverse("crm:products")
+    # Наличие — это свободный остаток, а не складской: товар с полностью зарезервированным остатком
+    # покупателю недоступен, хотя stock > 0. Проверка совместимости — только по «показываемым» статусам,
+    # иначе опубликованный товар с единственной связью «не подходит» выпадает из контроля.
     items = [
         ("muted", Product.objects.filter(publication=Publication.DRAFT).count(), "черновиков товаров",
          f"{url}?publication=draft"),
-        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, sale_mode="in_stock", stock=0).count(),
-         "в наличии с нулевым остатком", f"{url}?publication=published&zero_stock=1"),
-        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, compatibility__isnull=True,
-                                        is_universal=False).count(),
+        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, sale_mode="in_stock",
+                                        stock__lte=F("reserved")).count(),
+         "в наличии, но свободного остатка нет", f"{url}?publication=published&zero_stock=1"),
+        ("warn", Product.objects.filter(publication=Publication.PUBLISHED, is_universal=False)
+         .exclude(compatibility__status__in=Compatibility.LISTED).count(),
          "опубликованных без привязки к кузову", f"{url}?publication=published&nocompat=1"),
     ]
     return [{"tone": tone, "n": n, "label": label, "url": url} for tone, n, label, url in items if n]
@@ -169,7 +179,7 @@ def sidebar_counters():
     }
 
 
-STEPS = PIPELINE + [OrderStatus.FULFILLED]
+STEPS = [*PIPELINE, OrderStatus.FULFILLED]
 
 
 def order_steps(order):
@@ -267,5 +277,5 @@ def take(obj, user):
     if isinstance(obj, Lead) and obj.status == Lead.Status.NEW:
         obj.status = Lead.Status.IN_PROGRESS
         update.append("status")
-    obj.save(update_fields=update + ["updated"])
+    obj.save(update_fields=[*update, "updated"])
     return True

@@ -22,8 +22,10 @@
   <form method="post" enctype="multipart/form-data" class="card form">{% csrf_token %}{{ form.as_div }}<button class="btn">Проверить файл</button>
     <p class="small muted" style="margin-top:10px">Сначала показывается предварительный результат — в базу ничего не пишется до подтверждения. Повтор того же файла обновляет товары по SKU, не создавая дубликаты.</p></form>
   <div class="card small"><h3>Колонки</h3>
-    <p><b>sku</b> — обязательно. Для нового товара также <b>name</b> и <b>category</b> (URL категории).</p>
-    <p>section (запчасти / боди кит), sale_mode (в наличии / под заказ), unit (шт / пара / комплект), price, old_price (₽), stock, lead_time, manufacturer, material, finish, description, kit_contents (через |), supplier_article, synonyms, pack_weight_g, pack_length_cm, compat (коды версий кузова через ;), publication (опубликован / черновик / скрыт).</p>
+    <p><b>Удобнее всего — Excel-шаблон</b> с русскими заголовками и выпадающими списками: он загружается как есть, лист «Товары». Обязательны SKU, а для нового товара — название и категория (название или URL категории).</p>
+    <p>В шаблоне можно заполнить всё, кроме фото и связанных товаров: SEO, галочки доработок («да» / «нет»), вес и габариты упаковки, совместимость (коды версий кузова) и её статус.</p>
+    <p>Для CSV — английские заголовки:</p>
+    <p>section (запчасти / боди кит), sale_mode (в наличии / под заказ), unit (шт / пара / комплект), price, old_price (₽), stock, lead_time, manufacturer, material, finish, description, kit_contents (через |), supplier_article, synonyms, requirements_note, needs_painting / needs_fasteners / needs_adapters / needs_coding / needs_other_parts (да / нет), is_featured, seo_title, seo_description, on_order_note, weight_g, pack_places, pack_weight_g, pack_length_cm, pack_width_cm, pack_height_cm, compat (коды версий кузова через ;), compat_status (подтверждена / требует проверки), publication (опубликован / черновик / скрыт).</p>
     <p>Колонки, которых нет в файле, не изменяются. Опубликовать можно только товар с фото и совместимостью — иначе он останется черновиком с предупреждением.</p>
   </div>
 </div>

@@ -16,7 +16,8 @@
   <form method="post" class="card form" data-once>{% csrf_token %}
     <h2>Заявка</h2>
     {{ form.non_field_errors }}{{ form.website }}
-    {% for field in form.visible_fields %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endfor %}
+    {% for field in form.visible_fields %}{% if field.name != "pd_consent" %}<div>{{ field.label_tag }}{{ field.errors }}{{ field }}</div>{% endif %}{% endfor %}
+    {% include "includes/pd_consent.html" with field=form.pd_consent %}
     <button class="btn block">Отправить заявку</button>
     <p class="small muted" style="margin-top:10px">Партнёрские условия назначаются после рассмотрения заявки.</p>
   </form>

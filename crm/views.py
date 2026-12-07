@@ -1,6 +1,7 @@
 """CRM: рабочее место сотрудников — заказы, обращения, клиенты, партнёры, очередь, аналитика."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
@@ -15,7 +16,8 @@ from django.views.decorators.http import require_POST
 from core.models import AnalyticsEvent, AuditLog, Outbox
 from core.services import audit, deliver, format_rub, normalize_phone, rub_to_kop
 from crm import forms as f
-from crm.models import Lead, PartnerApplication, StaffComment
+from crm import telegram
+from crm.models import Lead, PartnerApplication, StaffComment, TelegramChat
 from crm import dashboard as board
 from crm.permissions import can_admin, can_content, can_prices, can_sales, require
 from crm.services import create_manual_order, merge_customers, possible_duplicates
@@ -26,6 +28,30 @@ from orders import services as order_services
 from orders.models import Order, OrderItem, OrderStatus, PaymentStatus, PaymentTerms
 from orders.payments import reconcile
 from orders.services import OrderError
+
+
+def _as_int(value, default=0):
+    """Число из формы без 500 на мусоре: «abc» превращается в default."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _as_money(value):
+    """Копейки из поля ввода; нераспознанная сумма — None (форма покажет ошибку)."""
+    try:
+        return rub_to_kop(value)
+    except (ArithmeticError, ValueError):
+        return None
+
+
+def _pk(value):
+    """ID из формы или ссылки: мусор превращается в None, и объект просто не находится (404, а не 500)."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _page(request, qs, size=30):
@@ -53,8 +79,8 @@ def dashboard(request):
             "chart": board.daily_chart(14, now),
             "pipeline": board.pipeline(),
             "attention": board.attention(now),
-            "recent_orders": Order.objects.select_related("customer")[:6],
-            "recent_leads": Lead.objects.all()[:6],
+            "recent_orders": Order.objects.select_related("customer", "manager", "city")[:6],
+            "recent_leads": Lead.objects.select_related("assignee", "customer", "version", "garage_car")[:6],
         })
     if can_content(request.user):
         ctx["catalog_attention"] = board.catalog_attention()
@@ -77,9 +103,10 @@ def search(request):
             by_phone = Q(phone=phone) if phone else Q(pk__in=[])
             results["orders"] = Order.objects.filter(
                 Q(number__icontains=q) | Q(name__icontains=q) | Q(email__icontains=q) | by_phone).distinct()[:10]
+            by_pk = Q(pk=int(q)) if (q.isascii() and q.isdigit() and len(q) <= 9) else Q(pk__in=[])
             results["leads"] = Lead.objects.filter(
                 Q(name__icontains=q) | Q(email__icontains=q) | Q(sku__iexact=q) | Q(car_text__icontains=q)
-                | (Q(pk=q) if q.isdigit() else Q(pk__in=[])) | by_phone)[:10]
+                | by_pk | by_phone)[:10]
             results["clients"] = Customer.objects.filter(
                 Q(name__icontains=q) | Q(email__icontains=q) | by_phone).annotate(n_orders=Count("orders"))[:10]
         if can_content(request.user):
@@ -138,7 +165,7 @@ def orders(request):
     if request.GET.get("delivery") == "unknown":
         qs = qs.filter(delivery_cost__isnull=True).exclude(status__in=board.CLOSED_ORDERS)
     counts = dict(Order.objects.values_list("status").annotate(n=Count("id")))
-    tabs = [("", "Все", sum(counts.values()))] + [(v, l, counts.get(v, 0)) for v, l in OrderStatus.choices]
+    tabs = [("", "Все", sum(counts.values()))] + [(v, label, counts.get(v, 0)) for v, label in OrderStatus.choices]
     return render(request, "crm/orders.html", {
         "page": _page(request, qs), "statuses": OrderStatus.choices, "pay_statuses": PaymentStatus.choices,
         "tabs": tabs, "now": timezone.now(),
@@ -180,6 +207,11 @@ def _order_action(request, order):
     action = request.POST.get("action")
     user = request.user
     post = request.POST
+    if action in ("item", "delivery", "compat", "terms") and order.status in (
+        OrderStatus.FULFILLED, OrderStatus.CANCELLED
+    ):
+        # Формы этих действий скрыты для закрытых заказов; проверка на сервере не даёт обойти интерфейс.
+        raise OrderError("Закрытый заказ нельзя менять")
     if action == "comment":
         _add_comment(request, "order", order.pk)
     elif action == "assign":
@@ -204,7 +236,7 @@ def _order_action(request, order):
                                  f"{order.get_delivery_payer_display()}", actor=user)
         order_services.settle_after_change(order, user)
     elif action == "compat":
-        item = get_object_or_404(OrderItem, pk=post.get("item"), order=order)
+        item = get_object_or_404(OrderItem, pk=_pk(post.get("item")), order=order)
         status, reason = post.get("compat_status"), post.get("compat_reason", "").strip()
         if status not in OrderItem.Compat.values or not reason:
             raise OrderError("Выберите решение и укажите основание")
@@ -216,19 +248,22 @@ def _order_action(request, order):
     elif action == "item":
         if not can_prices(user):
             raise OrderError("Изменять цены может только старший менеджер или администратор")
-        item = get_object_or_404(OrderItem, pk=post.get("item"), order=order)
-        price, qty = rub_to_kop(post.get("unit_price")), int(post.get("qty") or 0)
+        item = get_object_or_404(OrderItem, pk=_pk(post.get("item")), order=order)
+        price, qty = _as_money(post.get("unit_price")), _as_int(post.get("qty"))
         if price is None or price < 0 or qty < 1:
             raise OrderError("Цена и количество должны быть положительными")
         order = order_services.reopen_for_changes(order, user, f"Изменена позиция {item.sku}")
         audit(order, "item", f"{item.sku}: {format_rub(item.unit_price)} × {item.qty} → {format_rub(price)} × {qty}",
               actor=user)
+        if item.base_price is None or price > item.base_price:
+            item.base_price = price
         item.unit_price, item.qty, item.line_total = price, qty, price * qty
         item.save()
         order_services.recalc(order)
         order_services.settle_after_change(order, user)
     elif action == "confirm":
-        hours = int(post.get("valid_hours") or 0) or None
+        hours = _as_int(post.get("valid_hours"))
+        hours = hours if hours > 0 else None  # отрицательный срок сделал бы предложение сразу просроченным
         order_services.confirm_order(order, user, hours)
         messages.success(request, "Заказ подтверждён, клиент уведомлён")
     elif action == "status":
@@ -249,7 +284,7 @@ def _order_action(request, order):
             order.save(update_fields=["payment_terms", "updated"])
             audit(order, "terms", PaymentTerms(terms).label, actor=user)
     elif action == "mark_paid":
-        amount = rub_to_kop(post.get("amount"))
+        amount = _as_money(post.get("amount"))
         if not amount or amount <= 0:
             raise OrderError("Укажите сумму")
         order_services.mark_paid_manual(order, user, amount, post.get("method", "cash"), post.get("document", ""))
@@ -258,8 +293,8 @@ def _order_action(request, order):
             raise OrderError("Возвраты оформляет старший менеджер или администратор")
         quantities = {}
         for item in order.items.all():
-            raw = post.get(f"refund_{item.pk}", "0") or "0"
-            quantities[item.pk] = int(raw) if raw.isdigit() else 0
+            raw = (post.get(f"refund_{item.pk}", "0") or "0").strip()
+            quantities[item.pk] = max(_as_int(raw, 0), 0)
         order_services.refund(order, quantities, post.get("reason", "").strip(), user)
         messages.success(request, "Возврат оформлен")
     elif action == "reconcile":
@@ -270,8 +305,8 @@ def _order_action(request, order):
 
 @require("sales")
 def order_create(request):
-    customer = Customer.objects.filter(pk=request.GET.get("customer") or request.POST.get("customer")).first()
-    lead = Lead.objects.filter(pk=request.GET.get("lead") or request.POST.get("lead")).first()
+    customer = Customer.objects.filter(pk=_pk(request.GET.get("customer") or request.POST.get("customer"))).first()
+    lead = Lead.objects.filter(pk=_pk(request.GET.get("lead") or request.POST.get("lead"))).first()
     initial = {}
     source = lead or customer
     if source:
@@ -339,7 +374,7 @@ def lead_detail(request, pk):
                 audit(lead, "update", f"{old} → {lead.get_status_display()} {lead.close_reason}", actor=request.user)
                 return redirect("crm:lead", pk=lead.pk)
         elif action == "link_customer":
-            customer = Customer.objects.filter(pk=request.POST.get("customer")).first()
+            customer = Customer.objects.filter(pk=_pk(request.POST.get("customer"))).first()
             if request.POST.get("create"):
                 customer = Customer.objects.create(name=lead.name, phone=lead.phone, email=lead.email, city=lead.city)
             if customer:
@@ -359,7 +394,7 @@ def lead_detail(request, pk):
 @require("sales")
 def lead_create(request):
     form = f.LeadCreateForm(request.POST or None, initial={"customer": request.GET.get("customer")})
-    customer = Customer.objects.filter(pk=request.GET.get("customer") or request.POST.get("customer")).first()
+    customer = Customer.objects.filter(pk=_pk(request.GET.get("customer") or request.POST.get("customer"))).first()
     if customer and request.method == "GET":
         form = f.LeadCreateForm(initial={"name": customer.name, "phone": customer.phone, "email": customer.email,
                                          "city": customer.city})
@@ -404,7 +439,7 @@ def client_detail(request, pk):
             if not can_admin(request.user):
                 messages.error(request, "Корректировать оборот может только администратор")
             else:
-                amount, reason = rub_to_kop(request.POST.get("amount")), request.POST.get("reason", "").strip()
+                amount, reason = _as_money(request.POST.get("amount")), request.POST.get("reason", "").strip()
                 if not amount or not reason:
                     messages.error(request, "Укажите сумму и причину")
                 else:
@@ -412,14 +447,14 @@ def client_detail(request, pk):
                                                 reason=reason, author=request.user)
                     audit(customer, "loyalty_manual", f"{format_rub(amount)}: {reason}", actor=request.user)
         elif action == "merge":
-            source = get_object_or_404(Customer, pk=request.POST.get("source"))
+            source = get_object_or_404(Customer, pk=_pk(request.POST.get("source")))
             try:
                 merge_customers(customer, source, request.user)
                 messages.success(request, f"Клиент #{source.pk} объединён с этой карточкой")
             except ValueError as exc:
                 messages.error(request, str(exc))
         return redirect("crm:client", pk=customer.pk)
-    orders = customer.orders.all()
+    orders = customer.orders.select_related("customer", "manager", "city", "version", "lead").all()
     live = orders.exclude(status=OrderStatus.CANCELLED)
     paid = live.filter(payment_status__in=board.PAID)
     spent = paid.aggregate(s=Sum("items_total"))["s"] or 0
@@ -489,7 +524,7 @@ def partner_detail(request, pk):
 @require("sales")
 def outbox(request):
     if request.method == "POST":
-        message = get_object_or_404(Outbox, pk=request.POST.get("id"))
+        message = get_object_or_404(Outbox, pk=_pk(request.POST.get("id")))
         deliver(message)
         messages.info(request, f"Повторная отправка: {message.get_status_display()}")
         return redirect("crm:outbox")
@@ -499,12 +534,46 @@ def outbox(request):
     return render(request, "crm/outbox.html", {"page": _page(request, qs)})
 
 
+@require("sales")
+def telegram_settings(request):
+    """Подключение чатов Telegram для уведомлений. Менеджер видит свои чаты, администратор — все."""
+    chats = TelegramChat.objects.select_related("user")
+    if not can_admin(request.user):
+        chats = chats.filter(user=request.user)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "off":
+            chat = get_object_or_404(chats, pk=_pk(request.POST.get("id")))
+            telegram.disconnect(chat.chat_id, actor=request.user, why="Отключено в CRM")
+            messages.info(request, f"Уведомления в «{chat}» отключены")
+        elif action == "add" and can_admin(request.user):
+            raw = request.POST.get("chat_id", "").strip().replace(" ", "")
+            digits = raw[1:] if raw.startswith("-") else raw
+            if not (digits.isascii() and digits.isdigit() and 5 <= len(digits) <= 16):
+                messages.error(request, "Telegram ID — это число, например 320556174")
+            else:
+                chat, _created = telegram.add_by_id(int(raw), request.user)
+                if chat.confirmed:
+                    messages.info(request, f"Чат {raw} уже подключён")
+                else:
+                    messages.info(request, f"Чат {raw} добавлен. Уведомления пойдут, когда в нём нажмут «Старт» "
+                                           f"в боте @{settings.TELEGRAM_BOT_USERNAME}")
+        elif action == "test":
+            sent = telegram.queue("✅ Проверка: уведомления APEX STYLE приходят в этот чат.", related="telegram:test",
+                                  chats=chats)
+            messages.info(request, f"Тестовое сообщение поставлено в очередь: {len(sent)} чат(ов). Придёт в течение минуты.")
+        return redirect("crm:telegram")
+    return render(request, "crm/telegram.html", {"chats": chats, "links": telegram.link_urls(request.user) if telegram.enabled() else None,
+                                                  "bot": settings.TELEGRAM_BOT_USERNAME,
+                                                  "can_add": can_admin(request.user), "down": telegram.health()})
+
+
 FUNNEL = ["product_view", "add_to_cart", "checkout_start", "order_created", "payment_confirmed"]
 
 
 @require("admin")
 def analytics(request):
-    days = int(request.GET.get("days", 30))
+    days = min(max(_as_int(request.GET.get("days"), 30), 1), 3650)  # мусор в ?days= не должен ронять отчёт
     since = timezone.now() - timedelta(days=days)
     events = AnalyticsEvent.objects.filter(created__gte=since)
     counts = dict(events.values_list("name").annotate(n=Count("id")))
@@ -512,13 +581,15 @@ def analytics(request):
     empty = events.filter(name="empty_search").values_list("data__query").annotate(n=Count("id")).order_by("-n")[:15]
     top_skus = events.filter(name="product_view").values_list("sku").annotate(n=Count("id")).order_by("-n")[:10]
     orders = Order.objects.filter(created__gte=since)
+    live = orders.exclude(status=OrderStatus.CANCELLED)
     sources = orders.values_list("utm_source").annotate(n=Count("id")).order_by("-n")
     return render(request, "crm/analytics.html", {
         "days": days, "counts": sorted(counts.items(), key=lambda kv: -kv[1]),
         "funnel": [(name, counts.get(name, 0), visitors.get(name, 0)) for name in FUNNEL],
         "empty": empty, "top_skus": top_skus, "sources": sources,
-        "revenue": sum(o.items_total for o in orders.filter(payment_status=PaymentStatus.PAID)),
-        "orders_count": orders.count(),
+        # Как в сводке: оплаченным считаем и частичный возврат — деньги по заказу уже поступили.
+        "revenue": live.filter(payment_status__in=board.PAID).aggregate(s=Sum("items_total"))["s"] or 0,
+        "orders_count": live.count(),
     })
 
 
@@ -548,7 +619,9 @@ def staff_edit(request, pk=None):
     if request.method == "POST" and form.is_valid():
         if user is None and not form.cleaned_data.get("password"):
             form.add_error("password", "Задайте пароль новому сотруднику")
-        elif User.objects.filter(username=form.cleaned_data["email"].lower()).exclude(pk=getattr(user, "pk", None)).exists():
+        elif User.objects.filter(
+            Q(username__iexact=form.cleaned_data["email"]) | Q(email__iexact=form.cleaned_data["email"])
+        ).exclude(pk=getattr(user, "pk", None)).exists():
             form.add_error("email", "Пользователь с таким email уже есть")
         else:
             with transaction.atomic():

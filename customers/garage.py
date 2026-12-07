@@ -1,9 +1,10 @@
 """Логика гаража: зоны машины, проект тюнинга, прокачка по группам и отправка проекта в корзину."""
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Dict, List, Optional
 
 from django.urls import reverse
 from django.utils import timezone
@@ -63,7 +64,7 @@ def fits(car: GarageCar, product: Product) -> bool:
     return filter_by_car(Product.objects.filter(pk=product.pk), selection_for(car)).exists()
 
 
-def _max_days(text: str) -> Optional[int]:
+def _max_days(text: str) -> int | None:
     numbers = [int(n) for n in re.findall(r"\d+", text or "")]
     return max(numbers) if numbers else None
 
@@ -75,22 +76,22 @@ class SlotState:
     category: object
     count: int
     state: str
-    x: Optional[float]  # None — зону на фото не отмечаем, она есть только в меню
-    y: Optional[float]
+    x: float | None  # None — зону на фото не отмечаем, она есть только в меню
+    y: float | None
 
 
 @dataclass
 class Project:
-    items: List[ProjectItem] = field(default_factory=list)
+    items: list[ProjectItem] = field(default_factory=list)
     total: int = 0
     priced: bool = True  # у всех ли позиций есть цена
     qty: int = 0
-    eta_days: Optional[int] = None
+    eta_days: int | None = None
     all_in_stock: bool = True
-    missing: List[ProductDependency] = field(default_factory=list)  # обязательные детали, которых нет в проекте
-    unavailable: List[ProjectItem] = field(default_factory=list)  # сняты с продажи или больше не подходят
+    missing: list[ProductDependency] = field(default_factory=list)  # обязательные детали, которых нет в проекте
+    unavailable: list[ProjectItem] = field(default_factory=list)  # сняты с продажи или больше не подходят
     subtotal: int = 0  # без скидок — как «Товары» в корзине
-    lines: List[Dict] = field(default_factory=list)  # позиция с ценой по тем же правилам, что и корзина
+    lines: list[dict] = field(default_factory=list)  # позиция с ценой по тем же правилам, что и корзина
 
     @property
     def discount(self):
@@ -136,7 +137,7 @@ def build_project(car: GarageCar, ordered_ids, loyalty_percent=Decimal("0"), rul
     return project
 
 
-def ordered_items(customer, car: GarageCar) -> List[OrderItem]:
+def ordered_items(customer, car: GarageCar) -> list[OrderItem]:
     """Детали, заказанные клиентом под кузов этой машины (без отменённых заказов), новые сверху."""
     return list(
         OrderItem.objects.filter(order__customer=customer, order__version=car.version)
@@ -157,7 +158,7 @@ class HistoryRow:
     entry: object = None
 
 
-def history(car: GarageCar, ordered: List[OrderItem], limit=30) -> List[HistoryRow]:
+def history(car: GarageCar, ordered: list[OrderItem], limit=30) -> list[HistoryRow]:
     """История машины: заказы под неё и записи владельца в одной ленте, новые сверху."""
     rows, orders = [], {}
     for item in ordered:
@@ -173,7 +174,7 @@ def history(car: GarageCar, ordered: List[OrderItem], limit=30) -> List[HistoryR
     return rows[:limit]
 
 
-def project_brief(car: GarageCar) -> Dict:
+def project_brief(car: GarageCar) -> dict:
     """Короткая сводка проекта для CRM: позиции, количество и сумма по текущим ценам (без проверки совместимости)."""
     items = list(car.project.all())
     total, priced = 0, True
@@ -224,10 +225,13 @@ def project_lead(car: GarageCar, phone: str, install=False, comment="", actor=No
         source_url="Гараж клиента · проект машины",
     )
     audit(lead, "project_lead", "Обращение по проекту из гаража", actor)
+    from crm import telegram
+
+    telegram.notify_lead(lead)
     return lead, True
 
 
-def garage_state(customer, car: GarageCar, tab: str = "") -> Dict:
+def garage_state(customer, car: GarageCar, tab: str = "") -> dict:
     """Всё для экрана гаража выбранной машины."""
     selection = selection_for(car)
     showcase = car_showcase(selection, limit=12)

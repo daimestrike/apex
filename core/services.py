@@ -34,11 +34,13 @@ def rub_to_kop(value) -> Optional[int]:
 def format_rub(kopecks) -> str:
     if kopecks is None:
         return ""
-    rub, kop = divmod(int(kopecks), 100)
-    text = f"{rub:,}".replace(",", " ")
+    value = int(kopecks)
+    sign = "-" if value < 0 else ""
+    rub, kop = divmod(abs(value), 100)
+    text = f"{rub:,}".replace(",", "\u00a0")
     if kop:
         text += f",{kop:02d}"
-    return f"{text} ₽"
+    return f"{sign}{text}\u00a0₽"
 
 
 def percent_of(amount: int, percent) -> int:
@@ -91,11 +93,14 @@ def visitor_id(request) -> str:
 def rate_limited(request, key, limit=5, window=600):
     """Ограничение частоты форм: не больше limit отправок за окно с одного посетителя."""
     cache_key = f"rl:{key}:{visitor_id(request)}"
-    count = cache.get(cache_key, 0)
-    if count >= limit:
-        return True
-    cache.set(cache_key, count + 1, window)
-    return False
+    if cache.add(cache_key, 1, window):
+        return limit <= 0
+    try:
+        count = cache.incr(cache_key)
+    except ValueError:  # запись успела истечь между add и incr
+        cache.set(cache_key, 1, window)
+        return False
+    return count > limit
 
 
 def track(request, name, sku="", order_id="", lead_id="", **data):
@@ -129,17 +134,27 @@ def queue_email(to, subject, body, related=""):
 def deliver(message: Outbox):
     message.attempts += 1
     try:
-        send_mail(message.subject, message.body, None, [message.to])
-    except Exception as exc:  # сбой отправки не теряет обращение — оно уже сохранено
+        if message.channel == "telegram":
+            from crm.telegram import send as send_telegram
+
+            send_telegram(message)
+        elif message.channel == "push":
+            from api.push import send as send_push
+
+            send_push(message)
+        else:
+            send_mail(message.subject, message.body, None, [message.to])
+    except Exception as exc:  # noqa: BLE001 — сбой отправки не теряет обращение — оно уже сохранено
+        permanent = getattr(exc, "permanent", False)  # TelegramError: чат удалён или бот заблокирован
         message.last_error = str(exc)[:1000]
-        if message.attempts < settings.OUTBOX_MAX_ATTEMPTS:
+        if message.attempts < settings.OUTBOX_MAX_ATTEMPTS and not permanent:
             pause = RETRY_MINUTES[min(message.attempts, len(RETRY_MINUTES)) - 1]
             message.status = Outbox.Status.PENDING
             message.next_attempt_at = timezone.now() + timedelta(minutes=pause)
         else:
             message.status = Outbox.Status.FAILED
             message.next_attempt_at = None
-            logger.error("Письмо #%s не отправлено после %s попыток: %s", message.pk, message.attempts, exc)
+            logger.error("Сообщение #%s (%s) не отправлено после %s попыток: %s", message.pk, message.channel, message.attempts, exc)
     else:
         message.status = Outbox.Status.SENT
         message.sent_at = timezone.now()
@@ -157,9 +172,13 @@ def send_due(limit=50, now=None):
     due = (Outbox.objects.filter(Q(next_attempt_at__lte=now) | Q(next_attempt_at__isnull=True), status=Outbox.Status.PENDING)
            .order_by("next_attempt_at").values_list("pk", "next_attempt_at")[:limit])
     for pk, at in due:
-        if not Outbox.objects.filter(pk=pk, next_attempt_at=at).update(next_attempt_at=now + timedelta(minutes=10)):
+        if not Outbox.objects.filter(pk=pk, status=Outbox.Status.PENDING, next_attempt_at=at).update(
+            next_attempt_at=now + timedelta(minutes=10)
+        ):
             continue
-        message = Outbox.objects.get(pk=pk)
+        message = Outbox.objects.filter(pk=pk).first()
+        if message is None:  # запись удалили между выборкой и отправкой
+            continue
         deliver(message)
         sent += message.status == Outbox.Status.SENT
     return sent
@@ -224,7 +243,8 @@ def quote_delivery(city: Optional[City], method: str, products_with_qty) -> Deli
             return DeliveryQuote(method, None, False, tariff.payer, tariff.carrier, "Крупногабаритный груз — рассчитает менеджер")
         if tariff.max_length_cm is not None and product.pack_length_cm > tariff.max_length_cm:
             return DeliveryQuote(method, None, False, tariff.payer, tariff.carrier, "Крупногабаритный груз — рассчитает менеджер")
-        total_g += product.pack_weight_g * max(qty or 1, 1)
+        # pack_weight_g — вес одного места; товар может занимать несколько мест (pack_places).
+        total_g += product.pack_weight_g * max(product.pack_places or 1, 1) * max(qty or 1, 1)
     # Цена тарифа — за одно место. Если вся посылка тяжелее лимита места (десять деталей по 3 кг при лимите 20 кг),
     # в одно место она не уложится и фиксированная цена неверна.
     if method != DeliveryMethod.PICKUP and tariff.max_weight_kg is not None and Decimal(total_g) / 1000 > tariff.max_weight_kg:
@@ -261,8 +281,8 @@ def validate_image(upload, max_bytes=None):
         with Image.open(upload) as img:
             fmt = img.format
             img.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
-        raise ValidationError(f"Файл «{upload.name}» повреждён или не является изображением")
+    except (UnidentifiedImageError, OSError, SyntaxError) as exc:
+        raise ValidationError(f"Файл «{upload.name}» повреждён или не является изображением") from exc
     finally:
         upload.seek(0)
     if fmt not in ALLOWED_IMAGE_FORMATS:

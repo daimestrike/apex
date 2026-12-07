@@ -64,6 +64,9 @@ class PaymentTerms(models.TextChoices):
     ON_RECEIPT = "on_receipt", "Оплата при получении"
 
 
+TEMP_NUMBER_PREFIX = "tmp-"  # 4 + 16 символов = max_length номера
+
+
 class Order(models.Model):
     number = models.CharField(max_length=20, unique=True, blank=True)
     token = models.CharField(max_length=48, default=secrets.token_urlsafe, editable=False)
@@ -131,8 +134,13 @@ class Order(models.Model):
         return f"Заказ {self.number}"
 
     def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
+        """Номер строится из PK, поэтому заказ сначала сохраняется с временным номером. Временный номер
+        случайный: поле уникальное, и одинаковая заглушка у двух одновременных заказов дала бы IntegrityError,
+        который create_order принял бы за повтор той же формы."""
         if not self.number:
+            self.number = TEMP_NUMBER_PREFIX + secrets.token_hex(8)
+        super().save(*args, **kwargs)
+        if self.number.startswith(TEMP_NUMBER_PREFIX):
             self.number = f"A{timezone.localdate():%y}-{self.pk:05d}"
             super().save(update_fields=["number"])
 

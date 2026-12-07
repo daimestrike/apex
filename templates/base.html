@@ -7,13 +7,12 @@
   <meta name="description" content="{% block description %}{{ shop.tagline }}. Подбор по марке, модели и кузову, доставка по России.{% endblock %}">
   {% block robots %}{% endblock %}
   {% block canonical %}{% endblock %}
-  <link rel="icon" href="{% static 'img/apex-crest.png' %}" type="image/png">
-  <link rel="apple-touch-icon" href="{% static 'img/apex-crest.png' %}">
+  <link rel="icon" href="{% static 'img/apex-crest-64.png' %}" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'img/apex-crest-180.png' %}">
   <meta name="theme-color" content="#f4f5f8">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,700;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=29">
-  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=10">
+  <link rel="stylesheet" href="{% static 'fonts/fonts.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'css/apex.css' %}?v=35">
+  <link rel="stylesheet" href="{% static 'css/storefront.css' %}?v=12">
   {% block head %}{% endblock %}
 </head>
 <body class="storefront {% block page_class %}{% endblock %} {% block body_class %}{% endblock %}">
@@ -31,7 +30,7 @@
 </div>
 <header class="header">
   <div class="wrap header__row">
-    <a class="logo" href="{% url 'home' %}" aria-label="{{ shop.company_name }} — на главную"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="52" height="52" alt=""><span class="logo__word" aria-hidden="true"><b>APEX</b><i>STYLE</i></span></a>
+    <a class="logo" href="{% url 'home' %}" aria-label="{{ shop.company_name }} — на главную"><img class="logo__crest" src="{% static 'img/apex-crest-256.png' %}" width="52" height="52" alt=""><span class="logo__word" aria-hidden="true"><b>APEX</b><i>STYLE</i></span></a>
     {% with path=request.path %}
     <nav class="nav" id="site-nav" aria-label="Основные разделы">
       <details class="nav-drop">
@@ -122,9 +121,10 @@
 <footer class="footer">
   <div class="wrap cols">
     <div>
-      <a class="logo" href="{% url 'home' %}"><img class="logo__crest" src="{% static 'img/apex-crest.png' %}" width="60" height="60" alt="{{ shop.company_name }}"></a>
+      <a class="logo" href="{% url 'home' %}"><img class="logo__crest" src="{% static 'img/apex-crest-256.png' %}" width="60" height="60" alt="{{ shop.company_name }}"></a>
       <p style="margin-top:12px">{{ shop.tagline }}.<br>{{ shop.address }} · {{ shop.working_hours }}</p>
       <p class="small">{{ shop.requisites }}</p>
+      <p class="small footer__docs"><a href="{% url 'privacy' %}">Политика обработки персональных данных</a><br><a href="{% url 'pd_consent' %}">Согласие на обработку персональных данных</a></p>
     </div>
     <div><h4>Каталог</h4><ul>
       <li><a href="{% url 'parts' %}">Запчасти</a></li><li><a href="{% url 'bodykit' %}">Боди кит</a></li>
@@ -137,8 +137,8 @@
       <li><a href="tel:{{ shop.phone }}">{{ shop.phone }}</a></li><li><a href="mailto:{{ shop.email }}">{{ shop.email }}</a></li></ul></div>
   </div>
 </footer>
-<script src="{% static 'js/apex.js' %}?v=16"></script>
-<script src="{% static 'js/storefront.js' %}?v=4" defer></script>
+<script src="{% static 'js/apex.js' %}?v=17"></script>
+<script src="{% static 'js/storefront.js' %}?v=5" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

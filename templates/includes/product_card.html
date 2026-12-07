@@ -1,7 +1,7 @@
 {% load apex %}
 <article class="pcard">
   <a class="thumb" href="{{ p.get_absolute_url }}" tabindex="-1">
-    {% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt|default:p.name }}" loading="lazy">{% endif %}{% endwith %}
+    {% with cover=p.cover %}{% if cover %}<img src="{{ cover.image.url }}" alt="{{ cover.alt|default:p.name }}" loading="lazy">{% else %}<span class="no-photo">Фото скоро появится</span>{% endif %}{% endwith %}
     <span class="product-view" aria-hidden="true">Смотреть деталь ↗</span>
     <span class="flags">
       {% if p.active_sale %}<span class="tag accent">Распродажа</span>{% endif %}
@@ -11,7 +11,7 @@
   <div class="body">
     <span class="product-category">{{ p.category.name }}</span>
     <a class="name" href="{{ p.get_absolute_url }}">{{ p.name }}</a>
-    <div class="meta">{{ p.sku }} · {{ p.get_unit_display }}{% if p.sale_mode == 'on_order' and p.lead_time %} · {{ p.lead_time }}{% endif %}</div>
+    <div class="meta">{{ p.sku }}{% if p.unit != "piece" %} · {{ p.get_unit_display }}{% endif %}{% if p.sale_mode == 'on_order' and p.lead_time %} · {{ p.lead_time }}{% endif %}</div>
     {% if p.compat %}<span class="tag {{ p.compat.status|compat_class }}">{% if p.compat.status == 'confirmed' %}✓ Подходит{% elif p.compat.status == 'universal' %}Универсальный{% else %}Требует проверки{% endif %}</span>
     {% elif p.is_universal %}<span class="tag muted">Универсальный</span>{% endif %}
     <div class="price">

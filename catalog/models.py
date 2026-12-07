@@ -176,17 +176,22 @@ class Product(models.Model):
         return self.sale_mode == SaleMode.ON_ORDER
 
     def active_sale(self, now=None):
+        # Кэш живёт в пределах одного запроса и только для «текущего» времени: явно переданный now
+        # (тесты, расчёт исторической цены) не должен получать устаревшую акцию из кэша.
+        explicit = now is not None
         now = now or timezone.now()
-        cache = getattr(self, "_sale_cache", None)
-        if cache is not None and cache[0] == now.date():
-            return cache[1]
+        if not explicit:
+            cache = getattr(self, "_sale_cache", None)
+            if cache is not None and cache[0] == now.date():
+                return cache[1]
         entry = (
             self.sale_entries.filter(is_published=True, starts_at__lte=now)
             .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now))
             .order_by("sale_price")
             .first()
         )
-        self._sale_cache = (now.date(), entry)
+        if not explicit:
+            self._sale_cache = (now.date(), entry)
         return entry
 
     def current_price(self, now=None):
@@ -242,8 +247,6 @@ class Product(models.Model):
             errors.append("Не заполнено название")
         if not self.sku.strip():
             errors.append("Не заполнен SKU")
-        if not self.pk or not self.images.exists():
-            errors.append("Нужна хотя бы одна фотография")
         if self.section == Section.BODYKIT and self.sale_mode != SaleMode.ON_ORDER:
             errors.append("Боди кит продаётся только под заказ")
         if self.sale_mode == SaleMode.IN_STOCK and self.available_qty <= 0:

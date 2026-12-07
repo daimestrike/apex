@@ -6,7 +6,12 @@
 <div class="card" style="max-width:520px;margin:0 auto">
   <h1>Регистрация</h1>
   <p class="muted">Гараж на любое количество машин, уведомления о совместимых деталях, история заказов и накопительная скидка.</p>
-  <form method="post" class="form">{% csrf_token %}{{ form.as_div }}<button class="btn block">Создать аккаунт</button></form>
+  <form method="post" class="form">{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form.visible_fields %}{% if field.name != "pd_consent" %}<div>{{ field.label_tag }}{% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}{{ field.errors }}{{ field }}</div>{% endif %}{% endfor %}
+    {% include "includes/pd_consent.html" with field=form.pd_consent %}
+    <button class="btn block">Создать аккаунт</button>
+  </form>
   <p class="small" style="margin-top:14px">Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
 </div>
 {% endblock %}

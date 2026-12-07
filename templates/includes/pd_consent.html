@@ -1,0 +1,8 @@
+<div class="pd-consent">
+  <div class="pd-consent__row">
+    <input type="checkbox" name="{{ field.html_name }}" id="{{ field.auto_id }}" required{% if field.value %} checked{% endif %}>
+    <label for="{{ field.auto_id }}">Даю <a href="{% url 'pd_consent' %}" target="_blank" rel="noopener">согласие на обработку персональных данных</a></label>
+  </div>
+  {{ field.errors }}
+  <p class="pd-consent__note">Как мы храним и защищаем данные — в <a href="{% url 'privacy' %}" target="_blank" rel="noopener">политике обработки персональных данных</a>.</p>
+</div>

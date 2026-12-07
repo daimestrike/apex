@@ -20,9 +20,9 @@ from catalog.models import (
 )
 from catalog.services import compat_for, emit_product_events, filter_by_car, snapshot, storefront_products
 from core.models import City, DeliveryMethod, DeliveryPayer, DeliveryTariff
-from core.services import normalize_phone, quote_delivery
+from core.services import format_rub, normalize_phone, quote_delivery
 from crm.permissions import CONTENT, MANAGER
-from crm.services import apply_import, parse_csv
+from crm.services import apply_import, parse_csv, parse_upload
 from customers.models import Customer, DiscountRule, GarageCar, LoyaltyEntry, Notification, ProjectItem
 from customers.services import loyalty_state
 from orders import services
@@ -124,6 +124,30 @@ class CompatibilityTests(Base):
         self.product("G30ONLY", versions=[self.g30_pre])
         sel_f10 = CarSelection(self.brand, self.model, self.f10, self.f10_pre)
         self.assertFalse(filter_by_car(storefront_products(), sel_f10).exists())
+
+    def test_product_without_photo_can_be_published_and_shows_placeholder(self):
+        p = self.product("NOPHOTO", versions=[self.g30_pre], publish=False)
+        p.images.all().delete()
+        self.assertFalse(p.images.exists())
+        self.assertEqual(p.publish_errors(), [])
+        p.publication = Publication.PUBLISHED
+        p.save()
+        response = self.client.get(p.get_absolute_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Фото скоро появится")
+
+    def test_home_popular_tops_up_with_fresh_products(self):
+        self.product("FEAT", versions=[self.g30_pre], is_featured=True)
+        self.product("PLAIN", versions=[self.g30_pre])
+        response = self.client.get("/")
+        skus = [p.sku for p in response.context["picks"]]
+        self.assertEqual(skus[0], "FEAT")
+        self.assertIn("PLAIN", skus)
+
+    def test_empty_section_without_filters_says_coming_soon(self):
+        response = self.client.get(reverse("sale"))
+        self.assertContains(response, "Сейчас нет товаров со скидкой")
+        self.assertNotContains(response, "Попробуйте убрать часть фильтров")
 
     def test_bodykit_cannot_be_published_in_stock(self):
         kit = self.product("KIT", versions=[self.g30_pre], section=Section.BODYKIT, category=self.kit_cat,
@@ -468,7 +492,7 @@ class LoyaltyTests(Base):
 class OrderFlowTests(Base):
     def _checkout(self, key="k1", **extra):
         data = {"name": "Иван", "phone": "8 918 123-45-67", "city": self.city.pk, "delivery_method": "pickup",
-                "idempotency_key": key}
+                "idempotency_key": key, "pd_consent": "on"}
         data.update(extra)
         return self.client.post(reverse("checkout"), data)
 
@@ -576,6 +600,15 @@ class PaymentTests(Base):
         self.assertEqual(process_webhook(tampered, sign(tampered)), "amount mismatch")
         self.order.refresh_from_db()
         self.assertEqual(self.order.payment_status, PaymentStatus.AWAITING)
+
+    def test_webhook_rejects_malformed_payload_without_500(self):
+        for body in (b"not json", b"[]", b"{}", b'{"event_id": "x"}'):
+            with self.subTest(body=body), self.assertRaises(PaymentError):
+                process_webhook(body, sign(body))
+        body = b"[]"
+        response = self.client.post(reverse("payment_webhook"), data=body, content_type="application/json",
+                                    HTTP_X_SIGNATURE=sign(body))
+        self.assertEqual(response.status_code, 400)
 
     def test_return_from_payment_page_does_not_mark_paid(self):
         url = start_payment(self.order, "/")
@@ -739,6 +772,19 @@ class MoneyIntegrityTests(Base):
         with self.assertRaises(services.OrderError):
             services.refund(order, {order.items.get().pk: 1}, "брак", None)
 
+    def test_negative_money_is_formatted_with_correct_kopecks(self):
+        self.assertEqual(format_rub(-1234550), "-12\u00a0345,50\u00a0₽")
+        self.assertEqual(format_rub(-1), "-0,01\u00a0₽")
+        self.assertEqual(format_rub(1234550), "12\u00a0345,50\u00a0₽")
+
+    def test_unknown_status_from_crm_is_rejected_without_crash(self):
+        order = services.confirm_order(self.make_order(self.product("BAD", versions=[self.g30_pre])), None)
+        response = self._crm(order, action="status", status="not-a-status", reason="")
+        self.assertEqual(response.status_code, 302)
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.CONFIRMED)
+        self.assertContains(self.client.get(response["Location"]), "Неизвестный статус заказа")
+
     def test_tariff_weight_limit_applies_to_whole_parcel(self):
         part = self.product("HEAVY", versions=[self.g30_pre])
         part.pack_weight_g = 3000  # 3 кг, лимит тарифа 20 кг
@@ -754,6 +800,18 @@ class MoneyIntegrityTests(Base):
         order = services.set_status(order, OrderStatus.READY, None)
         services.set_status(order, OrderStatus.FULFILLED, None)
         self.assertEqual(LoyaltyEntry.objects.filter(order=order).aggregate(s=Sum("amount"))["s"], 1000_00)
+
+    def test_refunded_before_shipment_units_stay_in_stock(self):
+        p = self.product("PART3", versions=[self.g30_pre], stock=5)
+        order = services.confirm_order(self.make_order(p, qty=2), None)
+        self.client.post(start_payment(order, "/"), {"result": "success"})
+        order.refresh_from_db()
+        services.refund(order, {order.items.get().pk: 1}, "брак", self.senior)
+        services.set_status(order, OrderStatus.PICKING, None)
+        services.set_status(order, OrderStatus.READY, None)
+        services.set_status(order, OrderStatus.FULFILLED, None)
+        p.refresh_from_db()
+        self.assertEqual((p.stock, p.reserved), (4, 0))  # вернули одну штуку, а не две
 
     def test_saved_cart_follows_customer_across_logins(self):
         u = self.user("cart@test.local")
@@ -796,6 +854,53 @@ class ImportAndRolesTests(Base):
         p = Product.objects.get(sku="IMP-1")
         self.assertEqual((p.price, p.name), (200000, "Фара"))
 
+    def xlsx_upload(self, headers, *rows):
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Товары"
+        ws.append(headers)
+        for row in rows:
+            ws.append(row)
+        buf = io.BytesIO()
+        wb.save(buf)
+        return SimpleUploadedFile("cards.xlsx", buf.getvalue())
+
+    def test_import_xlsx_template_with_russian_headers(self):
+        headers = ["SKU *", "Название *", "Категория *", "Цена, ₽", "Старая цена, ₽", "Остаток", "Требуется окраска",
+                   "SEO title", "Состав поставки", "Вес места брутто, г", "Ширина места, см",
+                   "Совместимость (коды через ;)", "Статус совместимости", "Код фабрики"]
+        upload = self.xlsx_upload(
+            headers,
+            ["X-1", "Фара", "Оптика", 7700, 8000, 5, "да", "Фара BMW", "Фара — 1 шт.\nКрепёж", 2500, 30,
+             "bmw-g30-pre; bmw-g30-rest", "Требует проверки", "ZST-1"],
+            ["X-2", "Длинные", "optika", 100, None, 1, "может быть", "x" * 161, None, None, None, "bmw-nope", None, None],
+            [None, None, None, None, None, None, None, None, None, None, None, None, None, None],  # пустая строка
+        )
+        parsed = parse_upload(upload)
+        self.assertEqual(parsed["unknown_columns"], ["Код фабрики"])
+        self.assertEqual(len(parsed["rows"]), 2)
+        ok, bad = parsed["rows"]
+        self.assertEqual(ok["errors"], [])
+        self.assertEqual(len(bad["errors"]), 3)  # окраска, длина SEO title, неизвестный кузов
+        apply_import(parsed, None)
+        p = Product.objects.get(sku="X-1")
+        self.assertEqual((p.category, p.price, p.old_price, p.stock), (self.cat, 770000, 800000, 5))
+        self.assertTrue(p.needs_painting)
+        self.assertEqual((p.seo_title, p.kit_contents, p.pack_weight_g, p.pack_width_cm),
+                         ("Фара BMW", "Фара — 1 шт.\nКрепёж", 2500, 30))
+        self.assertEqual(set(p.compatibility.values_list("status", flat=True)), {"needs_check"})
+        self.assertEqual(p.compatibility.count(), 2)
+        self.assertFalse(Product.objects.filter(sku="X-2").exists())
+
+    def test_import_page_accepts_xlsx(self):
+        u = self.user("content2@test.local", groups=[CONTENT], staff=True)
+        self.client.login(username=u.username, password="pass-12345")
+        upload = self.xlsx_upload(["SKU", "Название", "Категория"], ["X-3", "Фара", "Оптика"])
+        resp = self.client.post(reverse("crm:import"), {"file": upload, "empty_mode": "ignore"})
+        self.assertContains(resp, "Применить 1 строк")
+
     def test_content_manager_has_no_order_access(self):
         u = self.user("content@test.local", groups=[CONTENT], staff=True)
         self.client.login(username=u.username, password="pass-12345")
@@ -831,7 +936,7 @@ class LeadFormTests(Base):
 
         r = self.client.post(reverse("lead_form") + "?kind=install", {
             "kind": "install", "name": "Пётр", "phone": "+7 918 555-44-33", "car_text": "BMW X5 2020",
-            "task": "Установить обвес", "sku": "SKU-X", "photos": [png("a.png"), png("b.png")],
+            "task": "Установить обвес", "sku": "SKU-X", "photos": [png("a.png"), png("b.png")], "pd_consent": "on",
         })
         self.assertEqual(r.status_code, 200)
         lead = Lead.objects.get()
@@ -841,7 +946,7 @@ class LeadFormTests(Base):
         from crm.models import Lead
 
         self.client.post(reverse("lead_form"), {
-            "kind": "selection", "name": "Пётр", "phone": "+79185554433", "car_text": "x", "task": "y",
+            "kind": "selection", "name": "Пётр", "phone": "+79185554433", "car_text": "x", "task": "y", "pd_consent": "on",
             "photos": [SimpleUploadedFile("fake.jpg", b"not an image", content_type="image/jpeg")],
         })
         self.assertFalse(Lead.objects.exists())
@@ -886,6 +991,15 @@ class CrmWorkspaceTests(Base):
         self.mgr = self.user("mgr@test.local", groups=[MANAGER], staff=True)
         self.client.login(username=self.mgr.username, password="pass-12345")
         self.lamp = self.product("LAMP", versions=[self.g30_rest], price=50000_00)
+
+    def test_customer_cannot_be_merged_with_itself(self):
+        from crm.services import merge_customers
+
+        customer = Customer.objects.create(name="X", phone="+79180000002")
+        with self.assertRaises(ValueError):
+            merge_customers(customer, customer, self.mgr)
+        customer.refresh_from_db()
+        self.assertIsNone(customer.merged_into_id)
 
     def test_dashboard_shows_my_tasks_kpi_and_overdue(self):
         from datetime import timedelta

@@ -178,6 +178,9 @@
 .g-form__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .g-form__actions .btn:first-child { min-width: 220px; height: 52px; font-size: 16px; }
 .g-delete { max-width: 860px; margin-top: 18px; }
+.g-delete .cart-qty__remove { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink-3);
+  font: inherit; font-size: 13px; cursor: pointer; transition: color .2s, background .2s; }
+.g-delete .cart-qty__remove:hover { color: var(--bad); background: var(--bad-soft); }
 @media (max-width: 600px) {
   .g-pick { grid-template-columns: 96px minmax(0, 1fr); }
   .g-pick .btn { grid-column: 1 / -1; }

@@ -30,7 +30,7 @@
   function initReveal() {
     if (reduceMotion || document.visibilityState !== "visible") return;
     var selector = ".apicker, .section-title, .models__grid > a:not([hidden]), .perks > li, .sections > a, " +
-      ".grid.products > *, .howto__steps > li, .cta-band, main > .chips";
+      ".grid.products > *, .howto__steps > li, .cta-band, main .chips";
     var items = Array.from(document.querySelectorAll(selector)).filter(function (el) {
       return el.getBoundingClientRect().top > window.innerHeight * 0.95;
     });

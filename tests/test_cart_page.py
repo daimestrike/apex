@@ -1,7 +1,7 @@
 """Корзина и оформление: степпер количества, город и способы получения с ценой, пустая корзина."""
 from django.urls import reverse
 
-from orders.models import CartItem
+from orders.models import Cart, CartItem
 
 from .test_acceptance import Base
 
@@ -49,6 +49,22 @@ class CartPageTests(Base):
         self.assertContains(r, "≈ 1\xa0500\xa0₽")
         self.assertContains(r, "оплата перевозчику")
         self.assertContains(r, "1 товар")
+
+    def test_cart_of_another_customer_is_not_shown_or_stolen_on_login(self):
+        p = self.product("MINE", versions=[self.g30_pre])
+        self.add(p)
+        cart = Cart.objects.get(pk=self.client.session["cart_id"])
+        other = self.user("other@test.local")
+        cart.customer = other.customer
+        cart.save(update_fields=["customer"])
+
+        buyer = self.user("buyer2@test.local")
+        self.client.login(username=buyer.username, password="pass-12345")
+        cart.refresh_from_db()
+        self.assertEqual(cart.customer_id, other.customer.pk)  # чужую корзину не присвоили
+        response = self.client.get(reverse("cart"))
+        self.assertFalse(response.context["summary"].lines)
+        self.assertNotIn("cart_id", self.client.session)
 
     def test_empty_cart_offers_parts_for_the_selected_car(self):
         r = self.client.get(reverse("cart"))

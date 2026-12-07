@@ -3,7 +3,7 @@
 {% block title %}{{ kind.title }} — {{ shop.company_name }}{% endblock %}
 {% block description %}{{ kind.lead }}{% endblock %}
 {% block page_class %}lead-page{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/lead.css' %}?v=2">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/lead.css' %}?v=3">{% endblock %}
 {% block content %}
 <nav class="breadcrumbs" aria-label="Навигация"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span>{% if product %}<a href="{{ product.get_absolute_url }}">{{ product.name }}</a><span aria-hidden="true">/</span>{% endif %}<span data-lf-title>{{ kind.title }}</span></nav>
 <header class="lf-head">
@@ -99,8 +99,9 @@
     </section>
 
     <div class="lf-submit">
+      {% include "includes/pd_consent.html" with field=form.pd_consent %}
       <button class="btn">Отправить заявку</button>
-      <p>VIN не обязателен — менеджер запросит его, если понадобится. Отправляя заявку, вы соглашаетесь на обработку контактных данных для ответа.</p>
+      <p>VIN не обязателен — менеджер запросит его, если понадобится.</p>
     </div>
   </form>
 
@@ -124,4 +125,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/lead.js' %}?v=2" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/lead.js' %}?v=3" defer></script>{% endblock %}

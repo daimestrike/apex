@@ -108,7 +108,10 @@
     function showImage(item) {
       if (!imageBox) return;
       if (item && item.image) {
-        imageBox.innerHTML = '<img src="' + item.image + '" alt="' + (item.caption || "") .replace(/"/g, "&quot;") + '">';
+        var img = document.createElement("img");
+        img.src = item.image;
+        img.alt = item.caption || "";
+        imageBox.replaceChildren(img);
       } else if (item) {
         imageBox.innerHTML = '<div>Изображение этого кузова пока не загружено</div>';
       } else {
@@ -226,13 +229,13 @@
     // Защита от двойного клика по кнопке отправки.
     document.querySelectorAll("form[data-once]").forEach(function (form) {
       form.addEventListener("submit", function () {
-        form.querySelectorAll("button[type=submit]").forEach(function (b) {
+        form.querySelectorAll('button:not([type]), button[type="submit"], input[type="submit"]').forEach(function (b) {
           setTimeout(function () { b.disabled = true; }, 0);
         });
       });
     });
     // Выпадающий подборщик в hero закрывается по клику мимо и по Esc.
-    document.querySelectorAll("details.car-hero__change").forEach(function (box) {
+    document.querySelectorAll("details.car-hero__change, details.home-intro__change").forEach(function (box) {
       document.addEventListener("click", function (e) { if (box.open && !box.contains(e.target)) box.open = false; });
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") box.open = false; });
     });

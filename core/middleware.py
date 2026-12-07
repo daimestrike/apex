@@ -3,7 +3,7 @@ class AttributionMiddleware:
 
     UTM = ("utm_source", "utm_medium", "utm_campaign")
     # Служебные адреса не заводят сессию: мониторинг и поисковые роботы иначе наполняют таблицу сессий.
-    SKIP = ("/crm/", "/static/", "/media/", "/healthz", "/robots.txt", "/favicon.ico", "/sitemap.xml", "/payments/webhook/")
+    SKIP = ("/crm/", "/api/", "/static/", "/media/", "/healthz", "/robots.txt", "/favicon.ico", "/sitemap.xml", "/payments/webhook/")
 
     def __init__(self, get_response):
         self.get_response = get_response

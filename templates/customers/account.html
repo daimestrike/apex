@@ -6,8 +6,9 @@
 {% include "customers/_head.html" with title="Личный кабинет" %}
   <div class="stack acc-body">
     {% if not customer.email_confirmed %}
-    <div class="notice warn row"><span class="grow">Email {{ customer.email }} не подтверждён. Подтверждение нужно для восстановления доступа и привязки гостевых заказов.</span>
-      <a class="btn small secondary" href="{% url 'confirm_resend' %}">Отправить письмо ещё раз</a></div>
+    <form class="notice warn row" method="post" action="{% url 'confirm_resend' %}">{% csrf_token %}
+      <span class="grow">Email {{ customer.email }} не подтверждён. Подтверждение нужно для восстановления доступа и привязки гостевых заказов.</span>
+      <button class="btn small secondary">Отправить письмо ещё раз</button></form>
     {% endif %}
     {% if guest_orders %}
     <form class="notice info row" method="post" action="{% url 'link_guest_orders' %}">{% csrf_token %}

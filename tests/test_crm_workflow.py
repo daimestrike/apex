@@ -118,7 +118,8 @@ class ListFilterTests(CrmBase):
         free = self.lead()
         late = self.lead(assignee=self.other, next_action_at=timezone.now() - timedelta(hours=1))
         url = reverse("crm:leads")
-        ids = lambda resp: {lead.pk for lead in resp.context["page"]}
+        def ids(resp):
+            return {lead.pk for lead in resp.context["page"]}
         self.assertEqual(ids(self.client.get(url, {"mine": 1})), {mine.pk})
         self.assertEqual(ids(self.client.get(url, {"free": 1})), {free.pk})
         self.assertEqual(ids(self.client.get(url, {"overdue": 1})), {late.pk})

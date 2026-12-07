@@ -155,12 +155,12 @@ body.storefront {
 .storefront:not(.garage-page) main h1 { font-family: var(--font-accent); font-style: italic; font-weight: 800; font-size: clamp(34px, 4.2vw, 56px);
   line-height: 1.04; letter-spacing: -.01em; color: var(--ink); margin-bottom: 28px; }
 /* заголовки разделов: Exo 2 курсивом с зелёными штрихами, как на главной */
+.storefront:not(.garage-page) main h2 { font-weight: 600; letter-spacing: -.025em; }
 .storefront main .section-title h2, .storefront .display-title { font-family: var(--font-accent); font-style: italic; font-weight: 800; letter-spacing: -.005em;
   display: flex; align-items: center; gap: 14px; }
 .storefront main .section-title h2::before, .storefront .display-title::before { content: ""; flex: none; width: .95em; height: .62em;
   background: linear-gradient(105deg, transparent 0 12%, var(--lime-2) 12% 34%, transparent 34% 46%, var(--lime) 46% 68%, transparent 68%);
   transform: skewX(-18deg); }
-.storefront:not(.garage-page) main h2 { font-weight: 600; letter-spacing: -.025em; }
 .storefront main h3 { font-weight: 600; letter-spacing: -.015em; }
 /* подписи над заголовками — обычным регистром, как у Apple, а не мелким капслоком */
 .storefront .page-kicker, .storefront main .eyebrow, .storefront .product-category, .storefront .filters h3 {
@@ -259,11 +259,12 @@ body.storefront {
 .catalog-page .filters .picker { padding: 0; background: none; }
 .catalog-page .filters .picker .steps { padding: 0; margin: 0; background: none; border-radius: 0; gap: 10px; }
 .catalog-page .filters .picker label { font-size: 12px; }
-.catalog-page .filters select, .catalog-page .filters input { width: 100%; min-width: 0; background: var(--surface-2); border-color: transparent; font-size: 14px; padding: 10px 12px; }
-.catalog-page .filters select:focus, .catalog-page .filters input:focus { background: #fff; border-color: var(--accent); }
+.catalog-page .filters select, .catalog-page .filters input { width: 100%; min-width: 0; background-color: var(--surface-2); border-color: transparent; font-size: 14px; padding: 10px 12px; }
+.catalog-page .filters select { padding-right: 34px; }
+.catalog-page .filters select:focus, .catalog-page .filters input:focus { background-color: #fff; border-color: var(--accent); }
 .catalog-page .filters .row > input { flex: 1 1 0; }
 .catalog-page .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; font-size: 14px; color: var(--ink-3); }
-.catalog-page .toolbar select { background: var(--surface); font-size: 14px; }
+.catalog-page .toolbar select { background-color: var(--surface); font-size: 14px; }
 .catalog-page .grid.products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .catalog-page .pcard .thumb { aspect-ratio: 1.15; }
 
@@ -471,3 +472,9 @@ body.crm { --radius: 5px; --radius-sm: 3px; --accent: #35422c; --accent-hover: #
 .fit-row a.fit-row__car:hover { color: var(--link); text-decoration-color: currentColor; }
 .fit-row.is-mine .fit-row__car { font-weight: 600; }
 .fit-row__mine { padding: 2px 8px; border-radius: 999px; background: var(--lime-grad); color: var(--lime-ink); font-size: 11px; font-weight: 700; }
+
+/* Юридические страницы: политика и согласие */
+.legal .card h2 { font-size: 20px; margin: 0 0 12px; }
+.legal .card h2:not(:first-child) { margin-top: 26px; }
+.legal .card ul { margin: 0 0 12px; padding-left: 20px; max-width: 75ch; line-height: 1.6; }
+.legal .card li + li { margin-top: 4px; }

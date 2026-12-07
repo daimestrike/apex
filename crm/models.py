@@ -117,3 +117,23 @@ class StaffComment(models.Model):
 
     class Meta:
         ordering = ["-created"]
+
+
+class TelegramChat(models.Model):
+    """Чат Telegram, куда бот присылает уведомления о новых заказах и обращениях. Подключает сотрудник из CRM."""
+
+    chat_id = models.BigIntegerField(unique=True)
+    title = models.CharField("Чат", max_length=120, blank=True)
+    kind = models.CharField("Тип", max_length=20, default="private")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="telegram_chats", verbose_name="Подключил")
+    is_active = models.BooleanField("Включено", default=True)
+    # Чат, добавленный по ID, ждёт, пока человек нажмёт «Старт» в боте: до этого бот не может ему писать.
+    confirmed = models.BooleanField("Бот запущен в чате", default=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_active", "-created"]
+
+    def __str__(self):
+        return self.title or str(self.chat_id)

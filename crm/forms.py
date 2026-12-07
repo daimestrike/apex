@@ -378,9 +378,13 @@ class ManualOrderForm(forms.Form):
             product = Product.objects.filter(sku=sku).first()
             if product is None:
                 raise forms.ValidationError(f"Строка {n}: SKU {sku} не найден")
-            if not qty.isdigit() or int(qty) < 1:
+            try:
+                qty_int = int(qty) if qty.isascii() else 0
+            except ValueError:
+                qty_int = 0
+            if qty_int < 1:
                 raise forms.ValidationError(f"Строка {n}: неверное количество")
-            rows.append((product, int(qty)))
+            rows.append((product, qty_int))
         if not rows:
             raise forms.ValidationError("Добавьте хотя бы одну позицию")
         return rows
@@ -397,7 +401,11 @@ class DeliveryStatusForm(forms.Form):
 
 
 class ImportForm(forms.Form):
-    file = forms.FileField(label="CSV-файл", help_text="UTF-8 или Windows-1251, разделитель «;» или «,»")
+    file = forms.FileField(
+        label="Файл Excel или CSV",
+        help_text="Excel (.xlsx) по шаблону — лист «Товары». CSV: UTF-8 или Windows-1251, разделитель «;» или «,»",
+        widget=forms.ClearableFileInput(attrs={"accept": ".xlsx,.csv"}),
+    )
     empty_mode = forms.ChoiceField(
         label="Пустые ячейки", initial="ignore",
         choices=[("ignore", "Не трогать значение в карточке"), ("clear", "Очищать значение")],

@@ -27,7 +27,7 @@
       <table class="data">
         <thead><tr><th>Позиция</th><th class="num">Цена</th><th class="num">Кол-во</th><th class="num">Сумма</th></tr></thead>
         <tbody>{% for item in items %}
-          <tr><td><b>{{ item.name }}</b><div class="small muted">{{ item.sku }} · {{ item.unit }} · {% if item.sale_mode == 'on_order' %}под заказ{% if item.lead_time %}, {{ item.lead_time }}{% endif %}{% else %}в наличии{% endif %}</div>
+          <tr><td><b>{{ item.name }}</b><div class="small muted">{{ item.sku }} · {% if item.unit != "штука" %}{{ item.unit }} · {% endif %}{% if item.sale_mode == 'on_order' %}под заказ{% if item.lead_time %}, {{ item.lead_time }}{% endif %}{% else %}в наличии{% endif %}</div>
             {% for w in item.warning_list %}<div class="small" style="color:var(--warn)">{{ w }}</div>{% endfor %}
             <div class="small">Совместимость: <span class="tag {{ item.compat_status|compat_class }}">{{ item.get_compat_status_display }}</span></div></td>
             <td class="num">{{ item.unit_price|rub }}</td><td class="num">{{ item.qty }}</td><td class="num">{{ item.line_total|rub }}</td></tr>

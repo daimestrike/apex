@@ -80,6 +80,14 @@ class CarPickerPageTests(Base):
         self.assertRedirects(self.client.get(self.url, {"reset": 1}), self.url)
         self.assertNotContains(self.client.get(self.url), "Сейчас выбрано")
 
+    def test_version_api_hides_unpublished_branch(self):
+        url = reverse("api_car_version", args=[self.g30_rest.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.g30.status = Visibility.HIDDEN
+        self.g30.save()
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("api_car_version", args=[999999])).status_code, 404)
+
     def test_header_points_to_picker_page(self):
         response = self.client.get(reverse("about"))
         self.assertContains(response, f'<a href="{self.url}" class="">Подбор по авто</a>', html=False)

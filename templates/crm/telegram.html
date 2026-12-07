@@ -1,0 +1,39 @@
+{% extends "crm/base.html" %}
+{% block title %}Уведомления в Telegram{% endblock %}
+{% block content %}
+<div class="crm-top"><h1>Уведомления в Telegram</h1></div>
+<div class="notice info" style="margin-bottom:14px">Бот присылает сообщение, когда на сайте оформляют заказ, оставляют обращение или заявку на сотрудничество. В сообщении — номер, сумма, товары, город и кнопка «Открыть в CRM». Имя и телефон покупателя в Telegram не отправляются: они видны в CRM после входа.</div>
+{% if down %}
+<div class="notice bad" style="margin-bottom:14px"><b>Бот без связи с Telegram с {{ down.since|date:"d.m.Y H:i" }} — уведомления сейчас не уходят.</b> Они ждут в «Очереди отправки» и уйдут, когда связь вернётся. Ошибка: {{ down.error }}. Обычно причина — сертификат или работа сервера-ретранслятора 185.253.47.84.</div>
+{% endif %}
+{% if not links %}
+<div class="notice">Бот не настроен на сервере: не заданы APEX_TELEGRAM_BOT_TOKEN и APEX_TELEGRAM_BOT_USERNAME.</div>
+{% else %}
+<div class="card stack">
+  <h2 style="margin:0">Подключить</h2>
+  <p class="muted" style="margin:0">Нажмите кнопку, в Telegram откроется бот <b>@{{ bot }}</b> — нажмите в нём «Старт». Ссылка личная и действует сутки.</p>
+  <div class="row" style="gap:10px;flex-wrap:wrap">
+    <a class="btn" href="{{ links.private }}" target="_blank" rel="noopener">Подключить мой Telegram</a>
+    <a class="btn secondary" href="{{ links.group }}" target="_blank" rel="noopener">Подключить групповой чат</a>
+  </div>
+  <p class="small muted" style="margin:0">Групповой чат: выберите группу, куда добавить бота, — уведомления будут видеть все её участники.</p>
+</div>
+{% if can_add %}
+<div class="card stack" style="margin-top:14px">
+  <h2 style="margin:0">Добавить по Telegram ID</h2>
+  <p class="muted" style="margin:0">Для сотрудника без доступа в CRM. Telegram не даёт боту писать первым: после добавления человек должен открыть <a href="https://t.me/{{ bot }}" target="_blank" rel="noopener">@{{ bot }}</a> и нажать «Старт».</p>
+  <form method="post" class="row" style="gap:10px">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <input name="chat_id" inputmode="numeric" placeholder="Например, 320556174" aria-label="Telegram ID" style="max-width:260px" required>
+    <button class="btn secondary">Добавить</button></form>
+</div>
+{% endif %}
+{% endif %}
+<div class="crm-top" style="margin-top:22px"><h2 style="margin:0">Подключённые чаты</h2>
+  {% if chats and links %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="test"><button class="btn secondary small">Отправить тестовое сообщение</button></form>{% endif %}
+</div>
+<div class="card table-wrap" style="padding:0"><table class="data"><thead><tr><th>Чат</th><th>Тип</th><th>Подключил</th><th>Когда</th><th>Статус</th><th></th></tr></thead>
+<tbody>{% for c in chats %}<tr><td>{{ c.title|default:c.chat_id }}</td><td>{% if c.kind == "private" %}личный{% else %}группа{% endif %}<div class="small muted">ID {{ c.chat_id }}</div></td><td>{{ c.user.first_name|default:c.user.username|default:"—" }}</td><td class="small">{{ c.created|date:"d.m.Y H:i" }}</td>
+<td>{% if c.is_active and not c.confirmed %}<span class="status awaiting">Ждёт «Старт» в боте</span>{% elif c.is_active %}<span class="status sent">Включено</span>{% else %}<span class="status failed">Отключено</span>{% endif %}</td>
+<td>{% if c.is_active %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="off"><input type="hidden" name="id" value="{{ c.pk }}"><button class="btn ghost small">Отключить</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="muted">Пока ни одного чата</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

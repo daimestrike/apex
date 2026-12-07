@@ -12,14 +12,18 @@ from customers.services import get_customer
 
 def _safe_next(request, fallback="/"):
     nxt = request.POST.get("next") or request.GET.get("next") or ""
-    if url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+    if url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return nxt
     return fallback
 
 
 def city_select(request):
     if request.method == "POST":
-        city = City.objects.filter(pk=request.POST.get("city"), is_active=True).first()
+        try:
+            city_id = int(request.POST.get("city"))
+        except (TypeError, ValueError):
+            city_id = None
+        city = City.objects.filter(pk=city_id, is_active=True).first() if city_id else None
         if city:
             request.session["city_id"] = city.pk
             request.session.pop("city_conflict", None)
@@ -59,6 +63,29 @@ def returns(request):
     return render(request, "core/returns.html")
 
 
+def _docs_context():
+    from datetime import date
+    from urllib.parse import urlsplit
+
+    from django.conf import settings
+
+    from core.consent import PD_DOCS_VERSION
+
+    months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября",
+              "ноября", "декабря"]
+    d = date.fromisoformat(PD_DOCS_VERSION)
+    return {"docs_date": f"{d.day} {months[d.month - 1]} {d.year} года",
+            "site_host": urlsplit(settings.SITE_URL).hostname or "сайта"}
+
+
+def privacy(request):
+    return render(request, "core/privacy.html", _docs_context())
+
+
+def pd_consent(request):
+    return render(request, "core/pd_consent.html", _docs_context())
+
+
 def robots(request):
     lines = [
         "User-agent: *",
@@ -88,7 +115,7 @@ class CategorySitemap(Sitemap):
 
 class StaticSitemap(Sitemap):
     def items(self):
-        return ["home", "parts", "bodykit", "sale", "car_picker", "partners", "about", "delivery", "returns"]
+        return ["home", "parts", "bodykit", "sale", "car_picker", "partners", "about", "delivery", "returns", "privacy", "pd_consent"]
 
     def location(self, item):
         return reverse(item)
@@ -105,7 +132,7 @@ def healthz(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
-    except Exception:  # база недоступна — балансировщик снимет сервер с раздачи
+    except Exception:  # noqa: BLE001 — база недоступна — балансировщик снимет сервер с раздачи
         return JsonResponse({"status": "error", "db": "unavailable"}, status=503)
     return JsonResponse({"status": "ok"})
 
