@@ -1,6 +1,7 @@
 """Удаление аккаунта из iOS-приложения (App Store 5.1.1(v)) и сборка APNs-сообщений."""
+import importlib.util
 import json
-from unittest import mock
+from unittest import mock, skipUnless
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -106,6 +107,7 @@ class PushPayloadTests(TestCase):
         self.assertEqual(payload["aps"]["badge"], 0)
         self.assertEqual(payload["order_number"], "A-1")
 
+    @skipUnless(importlib.util.find_spec("httpx"), "httpx ставится из requirements-prod.txt")
     def test_dead_token_deactivates_device(self):
         response = mock.Mock(status_code=400, text="", json=lambda: {"reason": "BadDeviceToken"})
         client = mock.MagicMock()
